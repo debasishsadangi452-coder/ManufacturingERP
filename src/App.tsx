@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AIProvider } from "@/contexts/AIContext";
+import { AIChatbot } from "@/components/ai/AIChatbot";
 import Index from "./pages/Index";
 import Production from "./pages/Production";
 import Inventory from "./pages/Inventory";
@@ -14,6 +15,7 @@ import Logistics from "./pages/Logistics";
 import Workforce from "./pages/Workforce";
 import AIAutomation from "./pages/AIAutomation";
 import Finance from "./pages/Finance";
+import Sales from "./pages/Sales";
 import Placeholder from "./pages/Placeholder";
 import NotFound from "./pages/NotFound";
 
@@ -37,10 +39,12 @@ const App = () => (
             <Route path="/workforce" element={<Workforce />} />
             <Route path="/ai" element={<AIAutomation />} />
             <Route path="/finance" element={<Finance />} />
+            <Route path="/sales" element={<Sales />} />
             <Route path="/settings" element={<Placeholder title="Settings" subtitle="System configuration" />} />
             <Route path="/help" element={<Placeholder title="Help & Support" subtitle="Get help and documentation" />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          <AIChatbot />
         </BrowserRouter>
       </TooltipProvider>
     </AIProvider>
