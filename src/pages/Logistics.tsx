@@ -31,13 +31,15 @@ import {
   Printer,
 } from "lucide-react";
 import { MainLayout } from "@/components/layout/MainLayout";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
 
 interface Shipment {
   id: string;
@@ -206,6 +208,12 @@ export default function Logistics() {
   const [selectedShipment, setSelectedShipment] = useState<Shipment | null>(null);
   const [shipments, setShipments] = useState(shipmentsData);
   const [vehicles, setVehicles] = useState(vehiclesData);
+  const [routes, setRoutes] = useState(routesData);
+  const [showFilterModal, setShowFilterModal] = useState(false);
+  const [showNewShipmentModal, setShowNewShipmentModal] = useState(false);
+  const [showNewVehicleModal, setShowNewVehicleModal] = useState(false);
+  const [showNewRouteModal, setShowNewRouteModal] = useState(false);
+  const [filterStatus, setFilterStatus] = useState<string>("all");
 
   const stats = {
     totalShipments: shipments.length,
@@ -222,33 +230,51 @@ export default function Logistics() {
   };
 
   const handleStartRoute = (routeId: string) => {
-    toast.success("Route Started", {
-      description: `Route ${routeId} is now active`,
-    });
+    setRoutes(routes.map(r => r.id === routeId ? { ...r, status: "active" as const, efficiency: 85 } : r));
+    toast.success("Route Started", { description: `Route ${routeId} is now active` });
   };
 
   const handleDispatchVehicle = (vehicleId: string) => {
-    setVehicles(vehicles.map(v => 
-      v.id === vehicleId ? { ...v, status: "in-use" as const } : v
-    ));
-    toast.success("Vehicle Dispatched", {
-      description: `${vehicleId} has been dispatched`,
-    });
+    setVehicles(vehicles.map(v => v.id === vehicleId ? { ...v, status: "in-use" as const } : v));
+    toast.success("Vehicle Dispatched", { description: `${vehicleId} has been dispatched` });
   };
 
   const handleUpdateStatus = (shipmentId: string, newStatus: Shipment["status"]) => {
     setShipments(shipments.map(s => 
       s.id === shipmentId ? { ...s, status: newStatus, progress: newStatus === "delivered" ? 100 : s.progress } : s
     ));
-    toast.success("Status Updated", {
-      description: `Shipment ${shipmentId} marked as ${newStatus}`,
-    });
+    toast.success("Status Updated", { description: `Shipment ${shipmentId} marked as ${newStatus}` });
   };
 
-  const filteredShipments = shipments.filter((shipment) =>
-    shipment.orderNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    shipment.customer.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const handleExport = () => {
+    const csvContent = [
+      ["Shipment ID", "Customer", "Status", "Driver", "Vehicle", "Progress"],
+      ...shipments.map(s => [s.id, s.customer, s.status, s.driver, s.vehicle, s.progress])
+    ].map(row => row.join(",")).join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "shipments.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("Export Complete", { description: "Shipments exported to CSV" });
+  };
+
+  const handleCallDriver = (phone: string) => {
+    toast.info("Calling Driver", { description: `Dialing driver...` });
+  };
+
+  const handlePrint = () => {
+    toast.success("Print Job Sent", { description: "Shipment details sent to printer" });
+  };
+
+  const filteredShipments = shipments.filter((shipment) => {
+    const matchesSearch = shipment.orderNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                         shipment.customer.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesStatus = filterStatus === "all" || shipment.status === filterStatus;
+    return matchesSearch && matchesStatus;
+  });
 
   return (
     <MainLayout title="Logistics & Delivery" subtitle="Manage shipments, fleet, and delivery routes">
@@ -324,15 +350,15 @@ export default function Logistics() {
                   />
                 </div>
                 <div className="flex items-center gap-3">
-                  <Button variant="outline" size="sm">
+                  <Button variant="outline" size="sm" onClick={() => setShowFilterModal(true)}>
                     <Filter className="mr-2 h-4 w-4" />
                     Filter
                   </Button>
-                  <Button variant="outline" size="sm">
+                  <Button variant="outline" size="sm" onClick={handleExport}>
                     <Download className="mr-2 h-4 w-4" />
                     Export
                   </Button>
-                  <Button variant="premium" size="sm">
+                  <Button variant="premium" size="sm" onClick={() => setShowNewShipmentModal(true)}>
                     <Plus className="mr-2 h-4 w-4" />
                     New Shipment
                   </Button>
@@ -471,7 +497,7 @@ export default function Logistics() {
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-semibold text-foreground">Vehicle Fleet</h3>
-                <Button variant="premium" size="sm">
+                <Button variant="premium" size="sm" onClick={() => setShowNewVehicleModal(true)}>
                   <Plus className="mr-2 h-4 w-4" />
                   Add Vehicle
                 </Button>
@@ -601,7 +627,7 @@ export default function Logistics() {
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-semibold text-foreground">Delivery Routes</h3>
-                <Button variant="premium" size="sm">
+                <Button variant="premium" size="sm" onClick={() => setShowNewRouteModal(true)}>
                   <Plus className="mr-2 h-4 w-4" />
                   Plan Route
                 </Button>
@@ -784,18 +810,131 @@ export default function Logistics() {
                   </div>
 
                   <div className="flex items-center gap-3 mt-6 pt-4 border-t border-border">
-                    <Button variant="outline" className="flex-1">
+                    <Button variant="outline" className="flex-1" onClick={() => handleCallDriver(selectedShipment.driver)}>
                       <Phone className="mr-2 h-4 w-4" />
                       Call Driver
                     </Button>
-                    <Button variant="default" className="flex-1">
+                    <Button variant="default" className="flex-1" onClick={() => toast.success("Live Tracking", { description: "Opening GPS tracking..." })}>
                       <Navigation className="mr-2 h-4 w-4" />
                       Live Track
                     </Button>
-                    <Button variant="ghost" size="icon">
+                    <Button variant="ghost" size="icon" onClick={handlePrint}>
                       <Printer className="h-4 w-4" />
                     </Button>
                   </div>
+                </Card>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Filter Modal */}
+        <AnimatePresence>
+          {showFilterModal && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm"
+              onClick={() => setShowFilterModal(false)}
+            >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="w-full max-w-md mx-4"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Card variant="glass" className="p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-semibold text-foreground">Filter Shipments</h3>
+                    <Button variant="ghost" size="icon-sm" onClick={() => setShowFilterModal(false)}>
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <div className="space-y-4">
+                    <div>
+                      <Label>Status</Label>
+                      <Select value={filterStatus} onValueChange={setFilterStatus}>
+                        <SelectTrigger><SelectValue placeholder="Select status" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Status</SelectItem>
+                          <SelectItem value="preparing">Preparing</SelectItem>
+                          <SelectItem value="loading">Loading</SelectItem>
+                          <SelectItem value="in-transit">In Transit</SelectItem>
+                          <SelectItem value="delivered">Delivered</SelectItem>
+                          <SelectItem value="delayed">Delayed</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="flex gap-3 pt-4">
+                      <Button variant="outline" className="flex-1" onClick={() => { setFilterStatus("all"); setShowFilterModal(false); }}>Clear</Button>
+                      <Button className="flex-1" onClick={() => setShowFilterModal(false)}>Apply</Button>
+                    </div>
+                  </div>
+                </Card>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* New Shipment Modal */}
+        <AnimatePresence>
+          {showNewShipmentModal && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm"
+              onClick={() => setShowNewShipmentModal(false)}>
+              <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }}
+                className="w-full max-w-md mx-4" onClick={(e) => e.stopPropagation()}>
+                <Card variant="glass" className="p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-semibold text-foreground">New Shipment</h3>
+                    <Button variant="ghost" size="icon-sm" onClick={() => setShowNewShipmentModal(false)}><X className="h-4 w-4" /></Button>
+                  </div>
+                  <p className="text-muted-foreground text-sm mb-4">Create shipment from pending orders in Procurement.</p>
+                  <Button className="w-full" onClick={() => { setShowNewShipmentModal(false); toast.success("Redirecting to Orders"); }}>View Pending Orders</Button>
+                </Card>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* New Vehicle Modal */}
+        <AnimatePresence>
+          {showNewVehicleModal && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm"
+              onClick={() => setShowNewVehicleModal(false)}>
+              <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }}
+                className="w-full max-w-md mx-4" onClick={(e) => e.stopPropagation()}>
+                <Card variant="glass" className="p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-semibold text-foreground">Add Vehicle</h3>
+                    <Button variant="ghost" size="icon-sm" onClick={() => setShowNewVehicleModal(false)}><X className="h-4 w-4" /></Button>
+                  </div>
+                  <p className="text-muted-foreground text-sm mb-4">Vehicle registration requires fleet management approval.</p>
+                  <Button className="w-full" onClick={() => { setShowNewVehicleModal(false); toast.success("Request Submitted", { description: "Fleet manager will be notified" }); }}>Submit Request</Button>
+                </Card>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* New Route Modal */}
+        <AnimatePresence>
+          {showNewRouteModal && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm"
+              onClick={() => setShowNewRouteModal(false)}>
+              <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }}
+                className="w-full max-w-md mx-4" onClick={(e) => e.stopPropagation()}>
+                <Card variant="glass" className="p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-semibold text-foreground">Plan New Route</h3>
+                    <Button variant="ghost" size="icon-sm" onClick={() => setShowNewRouteModal(false)}><X className="h-4 w-4" /></Button>
+                  </div>
+                  <p className="text-muted-foreground text-sm mb-4">Route planning optimizes delivery based on pending shipments.</p>
+                  <Button className="w-full" onClick={() => { setShowNewRouteModal(false); toast.success("Route Planned", { description: "New route added to queue" }); }}>Auto-Plan Route</Button>
                 </Card>
               </motion.div>
             </motion.div>
