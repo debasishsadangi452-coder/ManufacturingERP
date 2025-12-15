@@ -10,31 +10,35 @@ import {
   Search,
   Filter,
   Download,
-  MoreHorizontal,
   CheckCircle,
   Clock,
   AlertTriangle,
   DollarSign,
-  Calendar,
   Phone,
   Mail,
-  MapPin,
-  ExternalLink,
-  Edit2,
-  Trash2,
   Eye,
   Send,
   Package,
   RefreshCcw,
+  X,
+  ExternalLink,
 } from "lucide-react";
 import { MainLayout } from "@/components/layout/MainLayout";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
 
 interface Vendor {
   id: string;
@@ -98,7 +102,27 @@ export default function Procurement() {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState<"orders" | "vendors" | "analytics">("orders");
   const [purchaseOrders, setPurchaseOrders] = useState(purchaseOrdersData);
+  const [vendors, setVendors] = useState(vendorsData);
   const [selectedVendor, setSelectedVendor] = useState<Vendor | null>(null);
+  const [showFilterModal, setShowFilterModal] = useState(false);
+  const [showNewOrderModal, setShowNewOrderModal] = useState(false);
+  const [showNewVendorModal, setShowNewVendorModal] = useState(false);
+  const [showViewOrderModal, setShowViewOrderModal] = useState(false);
+  const [selectedOrder, setSelectedOrder] = useState<PurchaseOrder | null>(null);
+  const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [filterPriority, setFilterPriority] = useState<string>("all");
+  const [newOrder, setNewOrder] = useState({
+    vendorId: "",
+    items: [{ name: "", quantity: 0, unitPrice: 0 }],
+    priority: "normal" as "normal" | "high" | "urgent",
+    expectedDelivery: "",
+  });
+  const [newVendor, setNewVendor] = useState({
+    name: "",
+    category: "Raw Materials",
+    contact: { name: "", email: "", phone: "" },
+    address: "",
+  });
 
   const stats = {
     totalOrders: purchaseOrders.length,
@@ -134,12 +158,96 @@ export default function Procurement() {
     });
   };
 
-  const filteredOrders = purchaseOrders.filter((order) =>
-    order.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    order.vendorName.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const handleExport = () => {
+    const csvContent = [
+      ["Order ID", "Vendor", "Total Amount", "Status", "Priority", "Expected Delivery"],
+      ...purchaseOrders.map(o => [o.id, o.vendorName, o.totalAmount, o.status, o.priority, o.expectedDelivery])
+    ].map(row => row.join(",")).join("\n");
 
-  const filteredVendors = vendorsData.filter((vendor) =>
+    const blob = new Blob([csvContent], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "purchase_orders.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("Export Complete", { description: "Purchase orders exported to CSV" });
+  };
+
+  const handleCreateOrder = () => {
+    const vendor = vendors.find(v => v.id === newOrder.vendorId);
+    if (!vendor || !newOrder.items[0].name) {
+      toast.error("Please fill all required fields");
+      return;
+    }
+
+    const totalAmount = newOrder.items.reduce((sum, item) => sum + (item.quantity * item.unitPrice), 0);
+    const order: PurchaseOrder = {
+      id: `PO-2024-${String(purchaseOrders.length + 6).padStart(3, '0')}`,
+      vendorId: newOrder.vendorId,
+      vendorName: vendor.name,
+      items: newOrder.items,
+      totalAmount,
+      status: "draft",
+      createdDate: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+      expectedDelivery: newOrder.expectedDelivery || "TBD",
+      priority: newOrder.priority,
+    };
+
+    setPurchaseOrders([...purchaseOrders, order]);
+    setShowNewOrderModal(false);
+    setNewOrder({ vendorId: "", items: [{ name: "", quantity: 0, unitPrice: 0 }], priority: "normal", expectedDelivery: "" });
+    toast.success("Order Created", { description: `Purchase order ${order.id} has been created` });
+  };
+
+  const handleCreateVendor = () => {
+    if (!newVendor.name || !newVendor.contact.email) {
+      toast.error("Please fill all required fields");
+      return;
+    }
+
+    const vendor: Vendor = {
+      id: `V-${String(vendors.length + 7).padStart(3, '0')}`,
+      ...newVendor,
+      rating: 0,
+      onTimeDelivery: 0,
+      qualityScore: 0,
+      totalOrders: 0,
+      totalSpend: 0,
+      status: "pending",
+    };
+
+    setVendors([...vendors, vendor]);
+    setShowNewVendorModal(false);
+    setNewVendor({ name: "", category: "Raw Materials", contact: { name: "", email: "", phone: "" }, address: "" });
+    toast.success("Vendor Added", { description: `${vendor.name} has been added` });
+  };
+
+  const handleCancelOrder = (orderId: string) => {
+    setPurchaseOrders(purchaseOrders.map(o => 
+      o.id === orderId ? { ...o, status: "cancelled" as const } : o
+    ));
+    toast.success("Order Cancelled", { description: `Purchase order ${orderId} has been cancelled` });
+  };
+
+  const handleCallVendor = (vendor: Vendor) => {
+    toast.info("Calling Vendor", { description: `Dialing ${vendor.contact.phone}...` });
+  };
+
+  const handleEmailVendor = (vendor: Vendor) => {
+    window.open(`mailto:${vendor.contact.email}?subject=Purchase Order Inquiry`);
+    toast.success("Email Client Opened", { description: `Sending email to ${vendor.contact.email}` });
+  };
+
+  const filteredOrders = purchaseOrders.filter((order) => {
+    const matchesSearch = order.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                         order.vendorName.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesStatus = filterStatus === "all" || order.status === filterStatus;
+    const matchesPriority = filterPriority === "all" || order.priority === filterPriority;
+    return matchesSearch && matchesStatus && matchesPriority;
+  });
+
+  const filteredVendors = vendors.filter((vendor) =>
     vendor.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     vendor.category.toLowerCase().includes(searchQuery.toLowerCase())
   );
@@ -217,15 +325,15 @@ export default function Procurement() {
                   />
                 </div>
                 <div className="flex items-center gap-3">
-                  <Button variant="outline" size="sm">
+                  <Button variant="outline" size="sm" onClick={() => setShowFilterModal(true)}>
                     <Filter className="mr-2 h-4 w-4" />
                     Filter
                   </Button>
-                  <Button variant="outline" size="sm">
+                  <Button variant="outline" size="sm" onClick={handleExport}>
                     <Download className="mr-2 h-4 w-4" />
                     Export
                   </Button>
-                  <Button variant="premium" size="sm">
+                  <Button variant="premium" size="sm" onClick={() => setShowNewOrderModal(true)}>
                     <Plus className="mr-2 h-4 w-4" />
                     New Order
                   </Button>
@@ -326,12 +434,14 @@ export default function Procurement() {
                                     Receive
                                   </Button>
                                 )}
-                                <Button variant="ghost" size="icon-sm">
+                                <Button variant="ghost" size="icon-sm" onClick={() => { setSelectedOrder(order); setShowViewOrderModal(true); }}>
                                   <Eye className="h-4 w-4" />
                                 </Button>
-                                <Button variant="ghost" size="icon-sm">
-                                  <MoreHorizontal className="h-4 w-4" />
-                                </Button>
+                                {order.status !== "received" && order.status !== "cancelled" && (
+                                  <Button variant="ghost" size="icon-sm" onClick={() => handleCancelOrder(order.id)}>
+                                    <X className="h-4 w-4" />
+                                  </Button>
+                                )}
                               </div>
                             </td>
                           </motion.tr>
@@ -363,7 +473,7 @@ export default function Procurement() {
                     className="pl-10 bg-card/50"
                   />
                 </div>
-                <Button variant="premium" size="sm">
+                <Button variant="premium" size="sm" onClick={() => setShowNewVendorModal(true)}>
                   <Plus className="mr-2 h-4 w-4" />
                   Add Vendor
                 </Button>
@@ -612,14 +722,372 @@ export default function Procurement() {
                   </div>
 
                   <div className="flex items-center gap-3 pt-4 border-t border-border">
-                    <Button variant="outline" className="flex-1">
+                    <Button variant="outline" className="flex-1" onClick={() => { setSelectedVendor(null); setActiveTab("orders"); setSearchQuery(selectedVendor.name); }}>
                       <FileText className="mr-2 h-4 w-4" />
                       View Orders
                     </Button>
-                    <Button variant="default" className="flex-1">
+                    <Button variant="default" className="flex-1" onClick={() => { setNewOrder({...newOrder, vendorId: selectedVendor.id}); setSelectedVendor(null); setShowNewOrderModal(true); }}>
                       <Plus className="mr-2 h-4 w-4" />
                       New Order
                     </Button>
+                  </div>
+                </Card>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Filter Modal */}
+        <AnimatePresence>
+          {showFilterModal && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm"
+              onClick={() => setShowFilterModal(false)}
+            >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="w-full max-w-md mx-4"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Card variant="glass" className="p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-semibold text-foreground">Filter Orders</h3>
+                    <Button variant="ghost" size="icon-sm" onClick={() => setShowFilterModal(false)}>
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <div className="space-y-4">
+                    <div>
+                      <Label>Status</Label>
+                      <Select value={filterStatus} onValueChange={setFilterStatus}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select status" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Status</SelectItem>
+                          <SelectItem value="draft">Draft</SelectItem>
+                          <SelectItem value="pending">Pending</SelectItem>
+                          <SelectItem value="approved">Approved</SelectItem>
+                          <SelectItem value="ordered">Ordered</SelectItem>
+                          <SelectItem value="received">Received</SelectItem>
+                          <SelectItem value="cancelled">Cancelled</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label>Priority</Label>
+                      <Select value={filterPriority} onValueChange={setFilterPriority}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select priority" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Priorities</SelectItem>
+                          <SelectItem value="normal">Normal</SelectItem>
+                          <SelectItem value="high">High</SelectItem>
+                          <SelectItem value="urgent">Urgent</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="flex gap-3 pt-4">
+                      <Button variant="outline" className="flex-1" onClick={() => { setFilterStatus("all"); setFilterPriority("all"); setShowFilterModal(false); }}>
+                        Clear Filters
+                      </Button>
+                      <Button className="flex-1" onClick={() => setShowFilterModal(false)}>
+                        Apply Filters
+                      </Button>
+                    </div>
+                  </div>
+                </Card>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* New Order Modal */}
+        <AnimatePresence>
+          {showNewOrderModal && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm"
+              onClick={() => setShowNewOrderModal(false)}
+            >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Card variant="glass" className="p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-semibold text-foreground">Create Purchase Order</h3>
+                    <Button variant="ghost" size="icon-sm" onClick={() => setShowNewOrderModal(false)}>
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <div className="space-y-4">
+                    <div>
+                      <Label>Vendor</Label>
+                      <Select value={newOrder.vendorId} onValueChange={(v) => setNewOrder({...newOrder, vendorId: v})}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select vendor" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {vendors.filter(v => v.status === "active").map(v => (
+                            <SelectItem key={v.id} value={v.id}>{v.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label>Item Name</Label>
+                      <Input 
+                        value={newOrder.items[0].name}
+                        onChange={(e) => setNewOrder({...newOrder, items: [{...newOrder.items[0], name: e.target.value}]})}
+                        placeholder="Enter item name"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label>Quantity</Label>
+                        <Input 
+                          type="number"
+                          value={newOrder.items[0].quantity}
+                          onChange={(e) => setNewOrder({...newOrder, items: [{...newOrder.items[0], quantity: parseInt(e.target.value) || 0}]})}
+                        />
+                      </div>
+                      <div>
+                        <Label>Unit Price ($)</Label>
+                        <Input 
+                          type="number"
+                          step="0.01"
+                          value={newOrder.items[0].unitPrice}
+                          onChange={(e) => setNewOrder({...newOrder, items: [{...newOrder.items[0], unitPrice: parseFloat(e.target.value) || 0}]})}
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label>Priority</Label>
+                        <Select value={newOrder.priority} onValueChange={(v: "normal" | "high" | "urgent") => setNewOrder({...newOrder, priority: v})}>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="normal">Normal</SelectItem>
+                            <SelectItem value="high">High</SelectItem>
+                            <SelectItem value="urgent">Urgent</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div>
+                        <Label>Expected Delivery</Label>
+                        <Input 
+                          type="date"
+                          value={newOrder.expectedDelivery}
+                          onChange={(e) => setNewOrder({...newOrder, expectedDelivery: e.target.value})}
+                        />
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-lg bg-muted/30">
+                      <p className="text-sm text-muted-foreground">Total Amount</p>
+                      <p className="text-xl font-bold text-foreground">
+                        ${(newOrder.items[0].quantity * newOrder.items[0].unitPrice).toLocaleString()}
+                      </p>
+                    </div>
+                    <div className="flex gap-3 pt-4">
+                      <Button variant="outline" className="flex-1" onClick={() => setShowNewOrderModal(false)}>
+                        Cancel
+                      </Button>
+                      <Button className="flex-1" onClick={handleCreateOrder}>
+                        Create Order
+                      </Button>
+                    </div>
+                  </div>
+                </Card>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* New Vendor Modal */}
+        <AnimatePresence>
+          {showNewVendorModal && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm"
+              onClick={() => setShowNewVendorModal(false)}
+            >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="w-full max-w-lg mx-4"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Card variant="glass" className="p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-semibold text-foreground">Add New Vendor</h3>
+                    <Button variant="ghost" size="icon-sm" onClick={() => setShowNewVendorModal(false)}>
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label>Company Name</Label>
+                        <Input 
+                          value={newVendor.name}
+                          onChange={(e) => setNewVendor({...newVendor, name: e.target.value})}
+                          placeholder="Enter company name"
+                        />
+                      </div>
+                      <div>
+                        <Label>Category</Label>
+                        <Select value={newVendor.category} onValueChange={(v) => setNewVendor({...newVendor, category: v})}>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="Raw Materials">Raw Materials</SelectItem>
+                            <SelectItem value="Packaging">Packaging</SelectItem>
+                            <SelectItem value="Equipment">Equipment</SelectItem>
+                            <SelectItem value="Services">Services</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    <div>
+                      <Label>Contact Person</Label>
+                      <Input 
+                        value={newVendor.contact.name}
+                        onChange={(e) => setNewVendor({...newVendor, contact: {...newVendor.contact, name: e.target.value}})}
+                        placeholder="Contact name"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label>Email</Label>
+                        <Input 
+                          type="email"
+                          value={newVendor.contact.email}
+                          onChange={(e) => setNewVendor({...newVendor, contact: {...newVendor.contact, email: e.target.value}})}
+                          placeholder="email@company.com"
+                        />
+                      </div>
+                      <div>
+                        <Label>Phone</Label>
+                        <Input 
+                          value={newVendor.contact.phone}
+                          onChange={(e) => setNewVendor({...newVendor, contact: {...newVendor.contact, phone: e.target.value}})}
+                          placeholder="+1-555-0000"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <Label>Address</Label>
+                      <Input 
+                        value={newVendor.address}
+                        onChange={(e) => setNewVendor({...newVendor, address: e.target.value})}
+                        placeholder="Full address"
+                      />
+                    </div>
+                    <div className="flex gap-3 pt-4">
+                      <Button variant="outline" className="flex-1" onClick={() => setShowNewVendorModal(false)}>
+                        Cancel
+                      </Button>
+                      <Button className="flex-1" onClick={handleCreateVendor}>
+                        Add Vendor
+                      </Button>
+                    </div>
+                  </div>
+                </Card>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* View Order Modal */}
+        <AnimatePresence>
+          {showViewOrderModal && selectedOrder && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm"
+              onClick={() => { setShowViewOrderModal(false); setSelectedOrder(null); }}
+            >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="w-full max-w-lg mx-4"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <Card variant="glass" className="p-6">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-semibold text-foreground">{selectedOrder.id}</h3>
+                    <Button variant="ghost" size="icon-sm" onClick={() => { setShowViewOrderModal(false); setSelectedOrder(null); }}>
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <p className="text-xs text-muted-foreground">Vendor</p>
+                        <p className="text-sm font-semibold text-foreground">{selectedOrder.vendorName}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Status</p>
+                        <Badge className={statusConfig[selectedOrder.status].color}>
+                          {statusConfig[selectedOrder.status].label}
+                        </Badge>
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Created Date</p>
+                        <p className="text-sm text-foreground">{selectedOrder.createdDate}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Expected Delivery</p>
+                        <p className="text-sm text-foreground">{selectedOrder.expectedDelivery}</p>
+                      </div>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground mb-2">Items</p>
+                      <div className="space-y-2">
+                        {selectedOrder.items.map((item, i) => (
+                          <div key={i} className="flex justify-between p-2 rounded-lg bg-muted/30">
+                            <span className="text-sm text-foreground">{item.name}</span>
+                            <span className="text-sm text-muted-foreground">
+                              {item.quantity} x ${item.unitPrice.toFixed(2)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-lg bg-primary/10">
+                      <p className="text-sm text-muted-foreground">Total Amount</p>
+                      <p className="text-2xl font-bold text-foreground">${selectedOrder.totalAmount.toLocaleString()}</p>
+                    </div>
+                    <div className="flex gap-3 pt-4">
+                      <Button variant="outline" className="flex-1" onClick={() => { setShowViewOrderModal(false); setSelectedOrder(null); }}>
+                        Close
+                      </Button>
+                      {selectedOrder.status === "pending" && (
+                        <Button className="flex-1" onClick={() => { handleApproveOrder(selectedOrder.id); setShowViewOrderModal(false); setSelectedOrder(null); }}>
+                          Approve Order
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </Card>
               </motion.div>
