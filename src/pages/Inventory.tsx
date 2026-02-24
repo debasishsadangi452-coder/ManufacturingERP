@@ -68,6 +68,7 @@ const initialInventoryData: InventoryItem[] = [
   { id: "6", name: "Orange Juice 1L", sku: "FG-ORJ-1000", category: "Finished Goods", currentStock: 12000, minStock: 8000, maxStock: 40000, unit: "units", location: "Distribution Center", lastUpdated: "1 hour ago", expiryDate: "2025-02-28", status: "ok" },
   { id: "7", name: "Natural Flavoring Extract", sku: "RM-FLV-001", category: "Raw Materials", currentStock: 120, minStock: 100, maxStock: 500, unit: "L", location: "Cold Storage", lastUpdated: "6 hours ago", status: "low" },
   { id: "8", name: "Aluminum Cans 330ml", sku: "PK-ALU-330", category: "Packaging", currentStock: 85000, minStock: 20000, maxStock: 80000, unit: "units", location: "Warehouse B", lastUpdated: "2 days ago", status: "overstocked" },
+  { id: "9", name: "Wheat Noodles", sku: "RM-NOD-001", category: "Raw Materials", currentStock: 1500, minStock: 1000, maxStock: 5000, unit: "kg", location: "Warehouse A", lastUpdated: "Just now", status: "ok" },
 ];
 
 const categories = ["All", "Raw Materials", "Packaging", "Finished Goods"];

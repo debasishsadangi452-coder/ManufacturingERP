@@ -65,8 +65,8 @@ export default function Production() {
     // Simulate reordering
     setTimeout(() => {
       const optimized = [...tasks].map(t => {
-        if (t.id === "7") return { ...t, startHour: 14, status: "scheduled" as const }; // Resolve delay
-        if (t.id === "5") return { ...t, startHour: 18 }; // Swap
+        if (t.id === "7") return { ...t, startHour: 16, status: "scheduled" as const }; // Move after BTH-003 (which is 11-16)
+        if (t.id === "5") return { ...t, startHour: 18 };
         return t;
       });
       setDisplayTasks(optimized);
