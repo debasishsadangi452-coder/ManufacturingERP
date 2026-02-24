@@ -304,22 +304,22 @@ const Sales = () => {
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}>
               <Card className="glass-card">
                 <CardContent className="p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div className="flex items-center gap-3">
-                      <div className="relative">
+                  <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1">
+                      <div className="relative flex-1">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                         <input
                           type="text"
                           placeholder="Search leads..."
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
-                          className="pl-9 pr-4 py-2 bg-secondary/50 border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 w-64"
+                          className="pl-9 pr-4 py-2 bg-secondary/50 border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 w-full"
                         />
                       </div>
                       <select
                         value={filterStatus}
                         onChange={(e) => setFilterStatus(e.target.value)}
-                        className="px-3 py-2 bg-secondary/50 border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
+                        className="px-3 py-2 bg-secondary/50 border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 w-full sm:w-48"
                       >
                         <option value="all">All Status</option>
                         <option value="new">New</option>
@@ -331,20 +331,20 @@ const Sales = () => {
                         <option value="lost">Lost</option>
                       </select>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Button variant="outline" size="sm" onClick={syncHubSpot} disabled={hubspotSyncing}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button variant="outline" size="sm" className="flex-1 sm:flex-none" onClick={syncHubSpot} disabled={hubspotSyncing}>
                         <RefreshCw className={cn("h-4 w-4 mr-2", hubspotSyncing && "animate-spin")} />
                         Sync HubSpot
                       </Button>
-                      <Button variant="outline" size="sm" onClick={handleBulkEmail}>
+                      <Button variant="outline" size="sm" className="flex-1 sm:flex-none" onClick={handleBulkEmail}>
                         <MailPlus className="h-4 w-4 mr-2" />
                         Bulk Email ({selectedLeads.length})
                       </Button>
-                      <Button variant="outline" size="sm" onClick={() => setShowAssignModal(true)} disabled={selectedLeads.length === 0}>
+                      <Button variant="outline" size="sm" className="flex-1 sm:flex-none" onClick={() => setShowAssignModal(true)} disabled={selectedLeads.length === 0}>
                         <UserPlus className="h-4 w-4 mr-2" />
                         Assign
                       </Button>
-                      <Button size="sm" onClick={() => setShowAddLead(true)}>
+                      <Button size="sm" className="w-full sm:w-auto" onClick={() => setShowAddLead(true)}>
                         <Plus className="h-4 w-4 mr-2" />
                         Add Lead
                       </Button>
@@ -459,7 +459,7 @@ const Sales = () => {
                   <CardTitle>Sales Team Performance</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
                     {salesReps.map((rep) => (
                       <div key={rep.id} className="p-4 bg-secondary/30 rounded-xl">
                         <div className="flex items-center gap-3 mb-3">

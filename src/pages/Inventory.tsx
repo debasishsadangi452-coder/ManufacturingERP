@@ -244,9 +244,9 @@ export default function Inventory() {
                         <p className="text-xs text-muted-foreground">AI has identified 3 items with suboptimal safety stock levels based on upcoming demand forecasts.</p>
                       </div>
                     </div>
-                    <div className="flex gap-2">
-                      <Button variant="ghost" size="sm" onClick={() => setShowAIInsights(false)}>Dismiss</Button>
-                      <Button variant="info" size="sm" onClick={() => { applyStockRecommendations(); setShowAIInsights(false); }}>
+                    <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto mt-4 sm:mt-0">
+                      <Button variant="ghost" size="sm" className="w-full sm:w-auto" onClick={() => setShowAIInsights(false)}>Dismiss</Button>
+                      <Button variant="default" size="sm" className="w-full sm:w-auto bg-info hover:bg-info/90 text-info-foreground border-none" onClick={() => { applyStockRecommendations(); setShowAIInsights(false); }}>
                         Apply All Recommendations
                       </Button>
                     </div>
@@ -297,24 +297,25 @@ export default function Inventory() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2 }}
-          className="flex flex-wrap items-center justify-between gap-4"
+          className="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-4"
         >
-          <div className="flex items-center gap-3">
-            <div className="relative w-72">
+          <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
+            <div className="relative w-full lg:w-72">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 placeholder="Search by name or SKU..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10 bg-card/50"
+                className="pl-10 bg-card/50 w-full"
               />
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 overflow-x-auto pb-1 sm:pb-0 no-scrollbar">
               {categories.map((category) => (
                 <Button
                   key={category}
                   variant={selectedCategory === category ? "default" : "outline"}
                   size="sm"
+                  className="shrink-0"
                   onClick={() => setSelectedCategory(category)}
                 >
                   {category}
@@ -322,27 +323,27 @@ export default function Inventory() {
               ))}
             </div>
           </div>
-          <div className="flex items-center gap-3">
-            <Button variant="outline" size="sm" onClick={() => setShowFilterModal(true)}>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" size="sm" className="flex-1 sm:flex-none" onClick={() => setShowFilterModal(true)}>
               <Filter className="mr-2 h-4 w-4" />
               Filter
             </Button>
-            <Button variant="outline" size="sm" onClick={handleScan}>
+            <Button variant="outline" size="sm" className="flex-1 sm:flex-none" onClick={handleScan}>
               <Barcode className="mr-2 h-4 w-4" />
               Scan
             </Button>
-            <Button variant="outline" size="sm" onClick={handleExport}>
+            <Button variant="outline" size="sm" className="flex-1 sm:flex-none" onClick={handleExport}>
               <Download className="mr-2 h-4 w-4" />
               Export
             </Button>
-            <Button variant="premium" size="sm" onClick={() => setShowAddModal(true)}>
+            <Button variant="premium" size="sm" className="w-full sm:w-auto" onClick={() => setShowAddModal(true)}>
               <Plus className="mr-2 h-4 w-4" />
               Add Item
             </Button>
             <Button
               variant="outline"
               size="sm"
-              className={cn("border-info/50 text-info hover:bg-info/5", showAIInsights && "bg-info/10")}
+              className={cn("w-full sm:w-auto border-info/50 text-info hover:bg-info/5", showAIInsights && "bg-info/10")}
               onClick={() => setShowAIInsights(!showAIInsights)}
             >
               <Brain className="mr-2 h-4 w-4" />

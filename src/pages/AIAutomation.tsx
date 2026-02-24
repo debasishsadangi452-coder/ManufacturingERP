@@ -109,10 +109,10 @@ export default function AIAutomation() {
             "p-6 border-2",
             aiEnabled ? "border-primary/30 bg-primary/5" : "border-muted"
           )}>
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-4">
+            <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-6">
+              <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 text-center sm:text-left">
                 <div className={cn(
-                  "rounded-2xl p-4",
+                  "rounded-2xl p-4 shrink-0",
                   aiEnabled ? "bg-primary/20" : "bg-muted"
                 )}>
                   <Brain className={cn(
@@ -121,7 +121,7 @@ export default function AIAutomation() {
                   )} />
                 </div>
                 <div>
-                  <h3 className="text-xl font-bold text-foreground flex items-center gap-2">
+                  <h3 className="text-xl font-bold text-foreground flex items-center justify-center sm:justify-start gap-2">
                     BevFlow AI
                     {aiEnabled && (
                       <Badge variant="success" className="animate-pulse">
@@ -130,20 +130,20 @@ export default function AIAutomation() {
                       </Badge>
                     )}
                   </h3>
-                  <p className="text-muted-foreground">
+                  <p className="text-muted-foreground max-w-md">
                     {aiEnabled
                       ? "Monitoring inventory, predicting demand, and optimizing operations"
                       : "AI monitoring is currently disabled"}
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-6">
-                <div className="flex items-center gap-3">
-                  <span className="text-sm text-muted-foreground">AI Monitoring</span>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 sm:gap-6 bg-secondary/20 p-4 rounded-xl lg:bg-transparent lg:p-0">
+                <div className="flex items-center justify-between lg:justify-start gap-3">
+                  <span className="text-sm font-medium text-foreground">AI Monitoring</span>
                   <Switch checked={aiEnabled} onCheckedChange={toggleAI} />
                 </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-sm text-muted-foreground">Auto-Order</span>
+                <div className="flex items-center justify-between lg:justify-start gap-3">
+                  <span className="text-sm font-medium text-foreground">Auto-Order</span>
                   <Switch checked={autoOrderEnabled} onCheckedChange={toggleAutoOrder} disabled={!aiEnabled} />
                 </div>
               </div>
@@ -181,10 +181,10 @@ export default function AIAutomation() {
         </div>
 
         {/* Tabs */}
-        <div className="flex items-center gap-2 border-b border-border pb-2">
+        <div className="flex items-center gap-2 border-b border-border pb-2 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
           {[
             { id: "overview", label: "AI Modules", icon: Brain },
-            { id: "notifications", label: `Notifications (${notifications.filter(n => !n.read).length})`, icon: Bell },
+            { id: "notifications", label: `Alerts (${notifications.filter(n => !n.read).length})`, icon: Bell },
             { id: "orders", label: "Auto-Orders", icon: ShoppingCart },
             { id: "predictions", label: "Predictions", icon: TrendingUp },
             { id: "decisions", label: "AI Decisions", icon: Zap },
@@ -194,10 +194,11 @@ export default function AIAutomation() {
               variant={activeTab === tab.id ? "default" : "ghost"}
               size="sm"
               onClick={() => setActiveTab(tab.id as typeof activeTab)}
-              className="gap-2"
+              className="gap-2 shrink-0"
             >
               <tab.icon className="h-4 w-4" />
-              {tab.label}
+              <span className="hidden sm:inline">{tab.label}</span>
+              <span className="sm:hidden">{tab.label.split(' ')[0]}</span>
             </Button>
           ))}
         </div>
@@ -210,7 +211,7 @@ export default function AIAutomation() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              className="grid gap-4 lg:grid-cols-3"
+              className="grid gap-4 grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
             >
               {aiModules.map((module, index) => (
                 <motion.div
@@ -521,7 +522,7 @@ export default function AIAutomation() {
                 </Button>
               </div>
 
-              <div className="grid gap-4 lg:grid-cols-2">
+              <div className="grid gap-4 grid-cols-1 md:grid-cols-2">
                 {predictions.map((prediction, index) => (
                   <motion.div
                     key={prediction.id}
@@ -583,7 +584,7 @@ export default function AIAutomation() {
                     <p className="text-sm text-muted-foreground">Based on analysis of 1.2M data points</p>
                   </div>
                 </div>
-                <div className="grid gap-4 sm:grid-cols-3">
+                <div className="grid gap-4 grid-cols-1 sm:grid-cols-3">
                   <div className="p-4 rounded-lg bg-success/10 border border-success/20">
                     <p className="text-2xl font-bold text-success">$12,450</p>
                     <p className="text-sm text-muted-foreground">Cost savings this week</p>
@@ -647,24 +648,24 @@ export default function AIAutomation() {
                     color: "text-info bg-info/10"
                   }
                 ].map((decision, i) => (
-                  <Card key={i} variant="glass" className="p-6 border-l-4 border-l-primary">
-                    <div className="flex items-start gap-4">
-                      <div className={cn("rounded-2xl p-4", decision.color)}>
+                  <Card key={i} variant="glass" className="p-4 sm:p-6 border-l-4 border-l-primary">
+                    <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4">
+                      <div className={cn("rounded-2xl p-4 shrink-0", decision.color)}>
                         <decision.icon className="h-6 w-6" />
                       </div>
-                      <div className="flex-1">
-                        <div className="flex items-center justify-between mb-2">
+                      <div className="flex-1 text-center sm:text-left">
+                        <div className="flex flex-col sm:flex-row items-center justify-between mb-2 gap-2">
                           <h4 className="font-bold text-lg text-foreground">{decision.title}</h4>
-                          <span className="text-sm font-medium text-muted-foreground">Confidence: {decision.confidence}%</span>
+                          <span className="text-sm font-medium text-muted-foreground shrink-0">Confidence: {decision.confidence}%</span>
                         </div>
                         <p className="text-muted-foreground mb-4">{decision.description}</p>
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
                           <Badge variant="glass" className="text-success border-success/20">
                             <CheckCircle className="mr-1 h-3 w-3" /> {decision.impact}
                           </Badge>
-                          <div className="flex gap-2">
-                            <Button variant="ghost" size="sm">Ignore</Button>
-                            <Button variant="default" size="sm" onClick={() => toast.success("Decision Implemented", { description: "AI recommendation has been applied successfully." })}>
+                          <div className="flex gap-2 w-full sm:w-auto">
+                            <Button variant="ghost" size="sm" className="flex-1 sm:flex-none">Ignore</Button>
+                            <Button variant="default" size="sm" className="flex-1 sm:flex-none" onClick={() => toast.success("Decision Implemented", { description: "AI recommendation has been applied successfully." })}>
                               {decision.action}
                             </Button>
                           </div>
@@ -676,7 +677,7 @@ export default function AIAutomation() {
               </div>
 
               <Card className="bg-primary/5 border-primary/20 p-6">
-                <div className="flex items-center gap-4">
+                <div className="flex flex-col lg:flex-row items-center gap-4 text-center lg:text-left">
                   <div className="h-12 w-12 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
                     <Bot className="h-6 w-6 text-primary" />
                   </div>
@@ -684,7 +685,7 @@ export default function AIAutomation() {
                     <h4 className="font-bold text-foreground">Enable Autonomous Decision Making?</h4>
                     <p className="text-sm text-muted-foreground">Allow BevFlow AI to automatically implement recommendations with confidence scores &gt; 95%.</p>
                   </div>
-                  <Button variant="premium" className="ml-auto">Enable Autonomous Mode</Button>
+                  <Button variant="premium" className="w-full lg:w-auto lg:ml-auto">Enable Autonomous Mode</Button>
                 </div>
               </Card>
             </motion.div>

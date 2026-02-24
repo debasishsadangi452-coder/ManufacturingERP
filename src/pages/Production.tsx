@@ -142,13 +142,13 @@ export default function Production() {
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="flex flex-wrap items-center justify-between gap-4"
+          className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4"
         >
-          <div className="flex items-center gap-3">
+          <div className="flex items-center justify-between sm:justify-start gap-3">
             <Button variant="outline" size="icon" onClick={() => setCurrentDate(new Date(currentDate.setDate(currentDate.getDate() - 1)))}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2">
+            <div className="flex flex-1 sm:flex-none items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-2">
               <Calendar className="h-4 w-4 text-muted-foreground" />
               <span className="text-sm font-medium">{formatDate(currentDate)}</span>
             </div>
@@ -156,12 +156,12 @@ export default function Production() {
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
-          <div className="flex items-center gap-3">
-            <Button variant="outline" size="sm">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <Button variant="outline" size="sm" className="flex-1 sm:flex-none">
               <Filter className="mr-2 h-4 w-4" />
               Filter
             </Button>
-            <Button variant="outline" size="sm">
+            <Button variant="outline" size="sm" className="flex-1 sm:flex-none">
               <Download className="mr-2 h-4 w-4" />
               Export
             </Button>
@@ -169,7 +169,7 @@ export default function Production() {
               variant="outline"
               size="sm"
               className={cn(
-                "border-primary/50 text-primary hover:bg-primary/5",
+                "flex-1 sm:flex-none border-primary/50 text-primary hover:bg-primary/5",
                 isOptimized && "bg-primary/10 border-primary"
               )}
               onClick={handleOptimize}
@@ -178,7 +178,7 @@ export default function Production() {
               <Sparkles className={cn("mr-2 h-4 w-4", isProcessing && "animate-pulse")} />
               {isOptimized ? "Optimized" : "AI Optimize"}
             </Button>
-            <Button variant="premium" size="sm" onClick={() => setShowNewBatchModal(true)}>
+            <Button variant="premium" size="sm" className="w-full sm:w-auto" onClick={() => setShowNewBatchModal(true)}>
               <Plus className="mr-2 h-4 w-4" />
               New Batch
             </Button>
@@ -190,12 +190,13 @@ export default function Production() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
+          className="w-full overflow-hidden"
         >
           <Card variant="glass">
             <CardHeader className="pb-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <CardTitle className="text-lg font-semibold">Production Schedule</CardTitle>
-                <div className="flex items-center gap-4">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   {Object.entries(statusColors).map(([status]) => (
                     <div key={status} className="flex items-center gap-2">
                       <div className={cn("h-3 w-3 rounded-full", statusColors[status as keyof typeof statusColors].replace("bg-", "bg-").split(" ")[0])} />
@@ -206,7 +207,7 @@ export default function Production() {
               </div>
             </CardHeader>
             <CardContent className="p-0">
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto cursor-grab active:cursor-grabbing">
                 <div className="min-w-[1200px]">
                   {/* Time Header */}
                   <div className="flex border-b border-border">
