@@ -15,7 +15,24 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { useAI } from "@/contexts/AIContext";
-import { Sparkles, Brain, AlertTriangle } from "lucide-react";
+import { Sparkles, Brain, AlertTriangle, X } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { toast } from "sonner";
 
 interface ProductionTask {
   id: string;
@@ -59,6 +76,12 @@ export default function Production() {
   const { optimizeSchedule, isProcessing } = useAI();
   const [isOptimized, setIsOptimized] = useState(false);
   const [displayTasks, setDisplayTasks] = useState(tasks);
+  const [showNewBatchModal, setShowNewBatchModal] = useState(false);
+  const [newBatch, setNewBatch] = useState({
+    batchId: "",
+    productName: "",
+    line: "Line A",
+  });
 
   const handleOptimize = () => {
     optimizeSchedule();
@@ -72,6 +95,35 @@ export default function Production() {
       setDisplayTasks(optimized);
       setIsOptimized(true);
     }, 1500);
+  };
+
+  const handleCreateBatch = () => {
+    if (!newBatch.batchId || !newBatch.productName) {
+      toast.error("Please fill in all required fields");
+      return;
+    }
+
+    const newTask: ProductionTask = {
+      id: Math.random().toString(36).substr(2, 9),
+      product: newBatch.productName,
+      batch: newBatch.batchId,
+      line: newBatch.line,
+      startHour: 9, // Default start time
+      duration: 4,  // Default duration
+      status: "scheduled",
+    };
+
+    const updatedTasks = [...displayTasks, newTask];
+    setDisplayTasks(updatedTasks);
+    setShowNewBatchModal(false);
+    setNewBatch({
+      batchId: "",
+      productName: "",
+      line: "Line A",
+    });
+    toast.success("Batch Created", {
+      description: `New production run ${newBatch.batchId} scheduled for ${newBatch.line}`,
+    });
   };
 
   const formatDate = (date: Date) => {
@@ -126,7 +178,7 @@ export default function Production() {
               <Sparkles className={cn("mr-2 h-4 w-4", isProcessing && "animate-pulse")} />
               {isOptimized ? "Optimized" : "AI Optimize"}
             </Button>
-            <Button variant="premium" size="sm">
+            <Button variant="premium" size="sm" onClick={() => setShowNewBatchModal(true)}>
               <Plus className="mr-2 h-4 w-4" />
               New Batch
             </Button>
@@ -284,6 +336,59 @@ export default function Production() {
             </Card>
           </motion.div>
         )}
+
+        {/* New Batch Modal */}
+        <Dialog open={showNewBatchModal} onOpenChange={setShowNewBatchModal}>
+          <DialogContent className="sm:max-w-[425px]">
+            <DialogHeader>
+              <DialogTitle>Create New Production Batch</DialogTitle>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              <div className="grid gap-2">
+                <Label htmlFor="batch-id">Batch ID *</Label>
+                <Input
+                  id="batch-id"
+                  value={newBatch.batchId}
+                  onChange={(e) => setNewBatch({ ...newBatch, batchId: e.target.value })}
+                  placeholder="e.g., B001"
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="product-name">Product Name *</Label>
+                <Input
+                  id="product-name"
+                  value={newBatch.productName}
+                  onChange={(e) => setNewBatch({ ...newBatch, productName: e.target.value })}
+                  placeholder="Enter product name"
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="line">Production Line *</Label>
+                <Select
+                  value={newBatch.line}
+                  onValueChange={(value) => setNewBatch({ ...newBatch, line: value })}
+                >
+                  <SelectTrigger id="line">
+                    <SelectValue placeholder="Select production line" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {productionLines.map((line) => (
+                      <SelectItem key={line} value={line}>
+                        {line}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setShowNewBatchModal(false)}>
+                Cancel
+              </Button>
+              <Button onClick={handleCreateBatch}>Create Batch</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </MainLayout>
   );
