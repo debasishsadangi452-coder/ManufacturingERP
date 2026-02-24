@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   LayoutDashboard,
@@ -17,10 +17,12 @@ import {
   Settings,
   HelpCircle,
   Bell,
+  LogOut,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface NavItem {
   title: string;
@@ -32,10 +34,10 @@ interface NavItem {
 
 const mainNavItems: NavItem[] = [
   { title: "Dashboard", icon: LayoutDashboard, path: "/" },
-  { title: "Production", icon: Factory, path: "/production", badge: "3", badgeVariant: "warning" },
+  { title: "Production", icon: Factory, path: "/production", badge: "Live", badgeVariant: "warning" },
   { title: "Inventory", icon: Package, path: "/inventory" },
   { title: "Procurement", icon: ShoppingCart, path: "/procurement" },
-  { title: "Quality Control", icon: ClipboardCheck, path: "/quality", badge: "2", badgeVariant: "success" },
+  { title: "Quality Control", icon: ClipboardCheck, path: "/quality" },
   { title: "Maintenance", icon: Wrench, path: "/maintenance" },
   { title: "Logistics", icon: Truck, path: "/logistics" },
   { title: "Workforce", icon: Users, path: "/workforce" },
@@ -51,6 +53,13 @@ const bottomNavItems: NavItem[] = [
 export function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
+  const { logout } = useAuth();
+
+  const handleLogout = () => {
+    logout();
+    navigate("/login");
+  };
 
   return (
     <motion.aside
@@ -73,8 +82,8 @@ export function Sidebar() {
                 <Factory className="h-5 w-5 text-primary-foreground" />
               </div>
               <div className="flex flex-col">
-                <span className="text-sm font-bold text-foreground">BevFlow</span>
-                <span className="text-xs text-muted-foreground">ERP System</span>
+                <span className="text-sm font-bold text-foreground">FreshFizz</span>
+                <span className="text-xs text-muted-foreground">ERP Hub</span>
               </div>
             </motion.div>
           )}
@@ -174,6 +183,26 @@ export function Sidebar() {
               </li>
             );
           })}
+          <li>
+            <button
+              onClick={handleLogout}
+              className="group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-sidebar-foreground hover:bg-destructive/10 hover:text-destructive transition-all duration-200"
+            >
+              <LogOut className="h-5 w-5 shrink-0 text-muted-foreground group-hover:text-destructive" />
+              <AnimatePresence mode="wait">
+                {!collapsed && (
+                  <motion.span
+                    initial={{ opacity: 0, width: 0 }}
+                    animate={{ opacity: 1, width: "auto" }}
+                    exit={{ opacity: 0, width: 0 }}
+                    className="truncate"
+                  >
+                    Logout
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </button>
+          </li>
         </ul>
       </div>
 
@@ -186,7 +215,7 @@ export function Sidebar() {
           )}
         >
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-primary text-sm font-semibold text-primary-foreground">
-            JD
+            AD
           </div>
           <AnimatePresence mode="wait">
             {!collapsed && (
@@ -196,8 +225,8 @@ export function Sidebar() {
                 exit={{ opacity: 0, width: 0 }}
                 className="flex-1 overflow-hidden"
               >
-                <p className="truncate text-sm font-medium text-foreground">John Doe</p>
-                <p className="truncate text-xs text-muted-foreground">Production Manager</p>
+                <p className="truncate text-sm font-medium text-foreground">Admin User</p>
+                <p className="truncate text-xs text-muted-foreground">ERP Administrator</p>
               </motion.div>
             )}
           </AnimatePresence>
@@ -206,3 +235,4 @@ export function Sidebar() {
     </motion.aside>
   );
 }
+

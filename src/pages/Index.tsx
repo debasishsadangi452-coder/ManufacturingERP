@@ -6,6 +6,7 @@ import {
   CheckCircle,
   Clock,
 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { MetricCard } from "@/components/dashboard/MetricCard";
 import { ProductionChart } from "@/components/dashboard/ProductionChart";
@@ -13,8 +14,27 @@ import { RecentBatches } from "@/components/dashboard/RecentBatches";
 import { InventoryStatus } from "@/components/dashboard/InventoryStatus";
 import { OEEGauge } from "@/components/dashboard/OEEGauge";
 import { QuickActions } from "@/components/dashboard/QuickActions";
+import { getItems, getProductionOrders, getStock } from "@/lib/api";
 
 const Index = () => {
+  const { data: items = [] } = useQuery({
+    queryKey: ['items'],
+    queryFn: async () => (await getItems()).data
+  });
+
+  const { data: orders = [] } = useQuery({
+    queryKey: ['production-orders'],
+    queryFn: async () => (await getProductionOrders()).data
+  });
+
+  const { data: stock = [] } = useQuery({
+    queryKey: ['stock'],
+    queryFn: async () => (await getStock()).data
+  });
+
+  const activeOrders = orders.filter((o: any) => o.status !== 'completed').length;
+  const lowStockAlerts = stock.filter((s: any) => s.quantity < 10).length;
+
   return (
     <MainLayout title="Dashboard" subtitle="Real-time overview of your beverage manufacturing operations">
       <div className="space-y-6">
@@ -24,19 +44,19 @@ const Index = () => {
         {/* Key Metrics */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <MetricCard
-            title="Today's Production"
-            value="28,450"
-            change={12.5}
-            changeLabel="vs yesterday"
-            icon={Factory}
+            title="Total Items"
+            value={items.length.toString()}
+            change={5}
+            changeLabel="new items"
+            icon={Package}
             variant="primary"
             delay={0}
           />
           <MetricCard
             title="Active Batches"
-            value="8"
-            change={-2}
-            changeLabel="from target"
+            value={activeOrders.toString()}
+            change={orders.length - activeOrders}
+            changeLabel="completed"
             icon={Clock}
             variant="info"
             delay={0.1}
@@ -52,7 +72,7 @@ const Index = () => {
           />
           <MetricCard
             title="Inventory Alerts"
-            value="3"
+            value={lowStockAlerts.toString()}
             icon={AlertTriangle}
             variant="warning"
             delay={0.3}
@@ -80,3 +100,4 @@ const Index = () => {
 };
 
 export default Index;
+

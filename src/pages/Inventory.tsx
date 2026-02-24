@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Search,
@@ -15,6 +16,7 @@ import {
   Trash2,
   RefreshCcw,
   ShoppingCart,
+  Loader2,
 } from "lucide-react";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent } from "@/components/ui/card";
@@ -38,35 +40,27 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
+import { getItems, getWarehouses, getStock, createItem, adjustStock, createWarehouse } from "@/lib/api";
 
-interface InventoryItem {
-  id: string;
+interface Item {
+  id: number;
   name: string;
-  sku: string;
-  category: string;
-  currentStock: number;
-  minStock: number;
-  maxStock: number;
   unit: string;
-  location: string;
-  lastUpdated: string;
-  expiryDate?: string;
-  status: "ok" | "low" | "critical" | "overstocked";
+  category: "raw_material" | "finished_good" | "packaging" | "component";
 }
 
-const initialInventoryData: InventoryItem[] = [
-  { id: "1", name: "Refined Sugar", sku: "RM-SUG-001", category: "Raw Materials", currentStock: 15000, minStock: 5000, maxStock: 25000, unit: "kg", location: "Warehouse A", lastUpdated: "2 hours ago", status: "ok" },
-  { id: "2", name: "Citric Acid", sku: "RM-CIT-001", category: "Raw Materials", currentStock: 800, minStock: 1000, maxStock: 5000, unit: "kg", location: "Warehouse A", lastUpdated: "1 day ago", status: "low" },
-  { id: "3", name: "PET Bottles 500ml", sku: "PK-PET-500", category: "Packaging", currentStock: 2500, minStock: 10000, maxStock: 50000, unit: "units", location: "Warehouse B", lastUpdated: "5 hours ago", status: "critical" },
-  { id: "4", name: "CO2 Cartridges", sku: "RM-CO2-001", category: "Raw Materials", currentStock: 450, minStock: 200, maxStock: 800, unit: "units", location: "Warehouse A", lastUpdated: "3 hours ago", status: "ok" },
-  { id: "5", name: "Premium Cola 500ml", sku: "FG-COL-500", category: "Finished Goods", currentStock: 35000, minStock: 15000, maxStock: 100000, unit: "units", location: "Distribution Center", lastUpdated: "30 min ago", expiryDate: "2025-06-15", status: "ok" },
-  { id: "6", name: "Orange Juice 1L", sku: "FG-ORJ-1000", category: "Finished Goods", currentStock: 12000, minStock: 8000, maxStock: 40000, unit: "units", location: "Distribution Center", lastUpdated: "1 hour ago", expiryDate: "2025-02-28", status: "ok" },
-  { id: "7", name: "Natural Flavoring Extract", sku: "RM-FLV-001", category: "Raw Materials", currentStock: 120, minStock: 100, maxStock: 500, unit: "L", location: "Cold Storage", lastUpdated: "6 hours ago", status: "low" },
-  { id: "8", name: "Aluminum Cans 330ml", sku: "PK-ALU-330", category: "Packaging", currentStock: 85000, minStock: 20000, maxStock: 80000, unit: "units", location: "Warehouse B", lastUpdated: "2 days ago", status: "overstocked" },
-];
+interface Warehouse {
+  id: number;
+  name: string;
+  location: string;
+}
 
-const categories = ["All", "Raw Materials", "Packaging", "Finished Goods"];
-const locations = ["Warehouse A", "Warehouse B", "Distribution Center", "Cold Storage"];
+interface Stock {
+  id: number;
+  item: number;
+  warehouse: number;
+  quantity: number;
+}
 
 const statusConfig = {
   ok: { label: "In Stock", variant: "success" as const, icon: CheckCircle },
@@ -76,136 +70,135 @@ const statusConfig = {
 };
 
 export default function Inventory() {
-  const [inventoryData, setInventoryData] = useState(initialInventoryData);
+  const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showAddWarehouseModal, setShowAddWarehouseModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showScanModal, setShowScanModal] = useState(false);
-  const [selectedItem, setSelectedItem] = useState<InventoryItem | null>(null);
+  const [selectedItem, setSelectedItem] = useState<any | null>(null);
   const [newItem, setNewItem] = useState({
     name: "",
-    sku: "",
-    category: "Raw Materials",
-    currentStock: 0,
-    minStock: 0,
-    maxStock: 0,
-    unit: "units",
-    location: "Warehouse A",
+    unit: "bottle",
+    category: "raw_material",
+  });
+  const [newWarehouse, setNewWarehouse] = useState({
+    name: "",
+    location: "",
   });
 
-  const filteredItems = inventoryData.filter((item) => {
-    const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         item.sku.toLowerCase().includes(searchQuery.toLowerCase());
+  // Queries
+  const { data: items = [], isLoading: itemsLoading } = useQuery({
+    queryKey: ['items'],
+    queryFn: async () => {
+      const res = await getItems();
+      return res.data;
+    }
+  });
+
+  const { data: warehouses = [], isLoading: warehousesLoading } = useQuery({
+    queryKey: ['warehouses'],
+    queryFn: async () => {
+      const res = await getWarehouses();
+      return res.data;
+    }
+  });
+
+  const { data: stock = [], isLoading: stockLoading } = useQuery({
+    queryKey: ['stock'],
+    queryFn: async () => {
+      const res = await getStock();
+      return res.data;
+    }
+  });
+
+  // Mutations
+  const addItemMutation = useMutation({
+    mutationFn: createItem,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['items'] });
+      toast.success("Item Added", { description: "New item has been added successfully" });
+      setShowAddModal(false);
+    },
+    onError: (error: any) => {
+      toast.error("Failed to add item", { description: error.response?.data?.detail || "Something went wrong" });
+    }
+  });
+
+  const addWarehouseMutation = useMutation({
+    mutationFn: createWarehouse,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['warehouses'] });
+      toast.success("Warehouse Added", { description: "New storage location created" });
+      setShowAddWarehouseModal(false);
+    },
+    onError: (error: any) => {
+      toast.error("Failed to add warehouse", { description: error.response?.data?.detail || "Something went wrong" });
+    }
+  });
+
+  const adjustStockMutation = useMutation({
+    mutationFn: adjustStock,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['stock'] });
+      toast.success("Stock Adjusted", { description: "Quantity has been updated" });
+    },
+    onError: (error: any) => {
+      toast.error("Adjustment Failed", { description: error.response?.data?.detail || "Could not adjust stock" });
+    }
+  });
+
+  // Derived Data
+  const categories = ["All", "raw_material", "finished_good", "packaging", "component"];
+
+  const inventoryData = useMemo(() => {
+    return items.map((item: Item) => {
+      const itemStock = stock.filter((s: Stock) => s.item === item.id);
+      const totalQuantity = itemStock.reduce((acc: number, curr: Stock) => acc + curr.quantity, 0);
+      
+      // Stock logic (simplified since we don't have min/max from API)
+      let status: "ok" | "low" | "critical" | "overstocked" = "ok";
+      if (totalQuantity === 0) status = "critical";
+      else if (totalQuantity < 10) status = "low";
+      else if (totalQuantity > 1000) status = "overstocked";
+
+      return {
+        ...item,
+        totalQuantity,
+        warehouses: itemStock.map((s: Stock) => {
+          const w = warehouses.find((wh: Warehouse) => wh.id === s.warehouse);
+          return { ...s, warehouseName: w?.name || 'Unknown' };
+        }),
+        status
+      };
+    });
+  }, [items, stock, warehouses]);
+
+  const filteredItems = inventoryData.filter((item: any) => {
+    const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCategory = selectedCategory === "All" || item.category === selectedCategory;
     const matchesStatus = filterStatus === "all" || item.status === filterStatus;
     return matchesSearch && matchesCategory && matchesStatus;
   });
 
   const stats = {
-    total: inventoryData.length,
-    lowStock: inventoryData.filter((i) => i.status === "low").length,
-    critical: inventoryData.filter((i) => i.status === "critical").length,
-    overstocked: inventoryData.filter((i) => i.status === "overstocked").length,
-  };
-
-  const handleExport = () => {
-    const csvContent = [
-      ["Name", "SKU", "Category", "Current Stock", "Min Stock", "Max Stock", "Unit", "Location", "Status"],
-      ...inventoryData.map(item => [
-        item.name, item.sku, item.category, item.currentStock, item.minStock, item.maxStock, item.unit, item.location, item.status
-      ])
-    ].map(row => row.join(",")).join("\n");
-
-    const blob = new Blob([csvContent], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "inventory_export.csv";
-    a.click();
-    URL.revokeObjectURL(url);
-    toast.success("Export Complete", { description: "Inventory data exported to CSV" });
-  };
-
-  const handleScan = () => {
-    setShowScanModal(true);
-    setTimeout(() => {
-      const randomItem = inventoryData[Math.floor(Math.random() * inventoryData.length)];
-      setSelectedItem(randomItem);
-      toast.success("Item Scanned", { description: `Found: ${randomItem.name}` });
-    }, 1500);
+    total: items.length,
+    lowStock: inventoryData.filter((i: any) => i.status === "low").length,
+    critical: inventoryData.filter((i: any) => i.status === "critical").length,
+    totalStock: stock.reduce((acc: number, curr: Stock) => acc + curr.quantity, 0),
   };
 
   const handleAddItem = () => {
-    const id = (inventoryData.length + 1).toString();
-    const status = newItem.currentStock < newItem.minStock ? "critical" :
-                   newItem.currentStock < newItem.minStock * 1.2 ? "low" :
-                   newItem.currentStock > newItem.maxStock ? "overstocked" : "ok";
-    
-    const item: InventoryItem = {
-      ...newItem,
-      id,
-      lastUpdated: "Just now",
-      status,
-    };
-    
-    setInventoryData([...inventoryData, item]);
-    setShowAddModal(false);
-    setNewItem({
-      name: "",
-      sku: "",
-      category: "Raw Materials",
-      currentStock: 0,
-      minStock: 0,
-      maxStock: 0,
-      unit: "units",
-      location: "Warehouse A",
-    });
-    toast.success("Item Added", { description: `${item.name} has been added to inventory` });
+    addItemMutation.mutate(newItem);
   };
 
-  const handleEditItem = () => {
-    if (!selectedItem) return;
-    
-    const status = selectedItem.currentStock < selectedItem.minStock ? "critical" :
-                   selectedItem.currentStock < selectedItem.minStock * 1.2 ? "low" :
-                   selectedItem.currentStock > selectedItem.maxStock ? "overstocked" : "ok";
-    
-    setInventoryData(inventoryData.map(item => 
-      item.id === selectedItem.id ? { ...selectedItem, status, lastUpdated: "Just now" } : item
-    ));
-    setShowEditModal(false);
-    setSelectedItem(null);
-    toast.success("Item Updated", { description: "Inventory item has been updated" });
+  const handleAdjustStock = (itemId: number, warehouseId: number, adjustment: number) => {
+    adjustStockMutation.mutate({ item: itemId, warehouse: warehouseId, quantity: adjustment });
   };
 
-  const handleDeleteItem = (item: InventoryItem) => {
-    setInventoryData(inventoryData.filter(i => i.id !== item.id));
-    toast.success("Item Deleted", { description: `${item.name} has been removed` });
-  };
-
-  const handleReorder = (item: InventoryItem) => {
-    const reorderQty = item.maxStock - item.currentStock;
-    toast.success("Reorder Initiated", { 
-      description: `Purchase order created for ${reorderQty.toLocaleString()} ${item.unit} of ${item.name}` 
-    });
-  };
-
-  const handleAdjustStock = (item: InventoryItem, adjustment: number) => {
-    const newStock = Math.max(0, item.currentStock + adjustment);
-    const status = newStock < item.minStock ? "critical" :
-                   newStock < item.minStock * 1.2 ? "low" :
-                   newStock > item.maxStock ? "overstocked" : "ok";
-    
-    setInventoryData(inventoryData.map(i => 
-      i.id === item.id ? { ...i, currentStock: newStock, status, lastUpdated: "Just now" } : i
-    ));
-    toast.success("Stock Adjusted", { 
-      description: `${item.name} stock ${adjustment > 0 ? 'increased' : 'decreased'} by ${Math.abs(adjustment)}` 
-    });
-  };
 
   return (
     <MainLayout title="Inventory Management" subtitle="Track raw materials, packaging, and finished goods">
@@ -216,7 +209,7 @@ export default function Inventory() {
             { label: "Total Items", value: stats.total, icon: Package, variant: "default" as const },
             { label: "Low Stock Items", value: stats.lowStock, icon: AlertTriangle, variant: "warning" as const },
             { label: "Critical Items", value: stats.critical, icon: AlertTriangle, variant: "destructive" as const },
-            { label: "Overstocked", value: stats.overstocked, icon: Package, variant: "info" as const },
+            { label: "Total Stock量", value: stats.totalStock, icon: Package, variant: "info" as const },
           ].map((stat, index) => (
             <motion.div
               key={stat.label}
@@ -276,17 +269,13 @@ export default function Inventory() {
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <Button variant="outline" size="sm" onClick={() => setShowFilterModal(true)}>
+            <Button variant="outline" size="sm" onClick={() => {}}>
               <Filter className="mr-2 h-4 w-4" />
               Filter
             </Button>
-            <Button variant="outline" size="sm" onClick={handleScan}>
-              <Barcode className="mr-2 h-4 w-4" />
-              Scan
-            </Button>
-            <Button variant="outline" size="sm" onClick={handleExport}>
-              <Download className="mr-2 h-4 w-4" />
-              Export
+            <Button variant="outline" size="sm" onClick={() => setShowAddWarehouseModal(true)}>
+              <Plus className="mr-2 h-4 w-4" />
+              New Warehouse
             </Button>
             <Button variant="premium" size="sm" onClick={() => setShowAddModal(true)}>
               <Plus className="mr-2 h-4 w-4" />
@@ -317,8 +306,14 @@ export default function Inventory() {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredItems.map((item, index) => {
-                      const stockPercentage = (item.currentStock / item.maxStock) * 100;
+                    {(itemsLoading || stockLoading) ? (
+                      <tr>
+                        <td colSpan={7} className="text-center py-10">
+                          <Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" />
+                          <p className="mt-2 text-muted-foreground">Loading inventory...</p>
+                        </td>
+                      </tr>
+                    ) : filteredItems.map((item: any, index: number) => {
                       const StatusIcon = statusConfig[item.status].icon;
                       
                       return (
@@ -332,7 +327,7 @@ export default function Inventory() {
                           <td>
                             <div className="flex flex-col">
                               <span className="font-medium text-foreground">{item.name}</span>
-                              <span className="text-xs text-muted-foreground">{item.sku}</span>
+                              <span className="text-xs text-muted-foreground">ID: {item.id}</span>
                             </div>
                           </td>
                           <td>
@@ -341,30 +336,23 @@ export default function Inventory() {
                           <td>
                             <div className="w-40">
                               <div className="flex items-center justify-between text-xs mb-1">
-                                <span className="text-muted-foreground">
-                                  {item.currentStock.toLocaleString()} {item.unit}
-                                </span>
                                 <span className="text-foreground font-medium">
-                                  {Math.round(stockPercentage)}%
+                                  {item.totalQuantity.toLocaleString()} {item.unit}
                                 </span>
                               </div>
-                              <Progress
-                                value={stockPercentage}
-                                className={cn(
-                                  "h-2",
-                                  item.status === "critical" && "[&>div]:bg-destructive",
-                                  item.status === "low" && "[&>div]:bg-warning",
-                                  item.status === "overstocked" && "[&>div]:bg-info"
-                                )}
-                              />
-                              <div className="flex justify-between text-[10px] text-muted-foreground mt-1">
-                                <span>Min: {item.minStock.toLocaleString()}</span>
-                                <span>Max: {item.maxStock.toLocaleString()}</span>
-                              </div>
+                              {/* Simple Bar for stock */}
+                              <Progress value={Math.min(100, item.totalQuantity)} className="h-2" />
                             </div>
                           </td>
                           <td>
-                            <span className="text-sm text-muted-foreground">{item.location}</span>
+                            <div className="text-sm text-muted-foreground space-y-1">
+                              {item.warehouses.length > 0 ? item.warehouses.map((wh: any) => (
+                                <div key={wh.id} className="flex justify-between gap-2">
+                                  <span>{wh.warehouseName}:</span>
+                                  <span className="font-medium">{wh.quantity}</span>
+                                </div>
+                              )) : <span>Not in any warehouse</span>}
+                            </div>
                           </td>
                           <td>
                             <Badge variant={statusConfig[item.status].variant}>
@@ -373,7 +361,7 @@ export default function Inventory() {
                             </Badge>
                           </td>
                           <td>
-                            <span className="text-sm text-muted-foreground">{item.lastUpdated}</span>
+                            <span className="text-sm text-muted-foreground">---</span>
                           </td>
                           <td className="text-right">
                             <DropdownMenu>
@@ -387,24 +375,18 @@ export default function Inventory() {
                                   <Edit2 className="mr-2 h-4 w-4" />
                                   Edit Item
                                 </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => handleAdjustStock(item, 100)}>
-                                  <Plus className="mr-2 h-4 w-4" />
-                                  Add Stock (+100)
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => handleAdjustStock(item, -100)}>
-                                  <RefreshCcw className="mr-2 h-4 w-4" />
-                                  Remove Stock (-100)
-                                </DropdownMenuItem>
-                                {(item.status === "low" || item.status === "critical") && (
-                                  <DropdownMenuItem onClick={() => handleReorder(item)}>
-                                    <ShoppingCart className="mr-2 h-4 w-4" />
-                                    Create Reorder
+                                {warehouses.map((wh: Warehouse) => (
+                                  <DropdownMenuItem key={wh.id} onClick={() => handleAdjustStock(item.id, wh.id, 10)}>
+                                    <Plus className="mr-2 h-4 w-4" />
+                                    Add Stock to {wh.name} (+10)
                                   </DropdownMenuItem>
-                                )}
-                                <DropdownMenuItem onClick={() => handleDeleteItem(item)} className="text-destructive">
-                                  <Trash2 className="mr-2 h-4 w-4" />
-                                  Delete Item
-                                </DropdownMenuItem>
+                                ))}
+                                {warehouses.map((wh: Warehouse) => (
+                                  <DropdownMenuItem key={wh.id} onClick={() => handleAdjustStock(item.id, wh.id, -10)}>
+                                    <RefreshCcw className="mr-2 h-4 w-4" />
+                                    Remove Stock from {wh.name} (-10)
+                                  </DropdownMenuItem>
+                                ))}
                               </DropdownMenuContent>
                             </DropdownMenu>
                           </td>
@@ -499,7 +481,7 @@ export default function Inventory() {
                   </Button>
                 </div>
                 <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 gap-4">
                     <div>
                       <Label>Item Name</Label>
                       <Input 
@@ -508,51 +490,21 @@ export default function Inventory() {
                         placeholder="Enter item name"
                       />
                     </div>
-                    <div>
-                      <Label>SKU</Label>
-                      <Input 
-                        value={newItem.sku} 
-                        onChange={(e) => setNewItem({...newItem, sku: e.target.value})}
-                        placeholder="e.g., RM-XXX-001"
-                      />
-                    </div>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <Label>Category</Label>
-                      <Select value={newItem.category} onValueChange={(v) => setNewItem({...newItem, category: v})}>
+                      <Select value={newItem.category} onValueChange={(v: any) => setNewItem({...newItem, category: v})}>
                         <SelectTrigger>
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="Raw Materials">Raw Materials</SelectItem>
-                          <SelectItem value="Packaging">Packaging</SelectItem>
-                          <SelectItem value="Finished Goods">Finished Goods</SelectItem>
+                          <SelectItem value="raw_material">Raw Materials</SelectItem>
+                          <SelectItem value="packaging">Packaging</SelectItem>
+                          <SelectItem value="finished_good">Finished Goods</SelectItem>
+                          <SelectItem value="component">Components</SelectItem>
                         </SelectContent>
                       </Select>
-                    </div>
-                    <div>
-                      <Label>Location</Label>
-                      <Select value={newItem.location} onValueChange={(v) => setNewItem({...newItem, location: v})}>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {locations.map(loc => (
-                            <SelectItem key={loc} value={loc}>{loc}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <Label>Current Stock</Label>
-                      <Input 
-                        type="number"
-                        value={newItem.currentStock} 
-                        onChange={(e) => setNewItem({...newItem, currentStock: parseInt(e.target.value) || 0})}
-                      />
                     </div>
                     <div>
                       <Label>Unit</Label>
@@ -561,36 +513,19 @@ export default function Inventory() {
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="units">Units</SelectItem>
+                          <SelectItem value="bottle">Bottle</SelectItem>
                           <SelectItem value="kg">Kilograms</SelectItem>
                           <SelectItem value="L">Liters</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <Label>Min Stock</Label>
-                      <Input 
-                        type="number"
-                        value={newItem.minStock} 
-                        onChange={(e) => setNewItem({...newItem, minStock: parseInt(e.target.value) || 0})}
-                      />
-                    </div>
-                    <div>
-                      <Label>Max Stock</Label>
-                      <Input 
-                        type="number"
-                        value={newItem.maxStock} 
-                        onChange={(e) => setNewItem({...newItem, maxStock: parseInt(e.target.value) || 0})}
-                      />
-                    </div>
-                  </div>
                   <div className="flex gap-3 pt-4">
                     <Button variant="outline" className="flex-1" onClick={() => setShowAddModal(false)}>
                       Cancel
                     </Button>
-                    <Button className="flex-1" onClick={handleAddItem}>
+                    <Button className="flex-1" onClick={handleAddItem} disabled={addItemMutation.isPending}>
+                      {addItemMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
                       Add Item
                     </Button>
                   </div>
@@ -626,7 +561,7 @@ export default function Inventory() {
                   </Button>
                 </div>
                 <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 gap-4">
                     <div>
                       <Label>Item Name</Label>
                       <Input 
@@ -634,74 +569,42 @@ export default function Inventory() {
                         onChange={(e) => setSelectedItem({...selectedItem, name: e.target.value})}
                       />
                     </div>
-                    <div>
-                      <Label>SKU</Label>
-                      <Input 
-                        value={selectedItem.sku} 
-                        onChange={(e) => setSelectedItem({...selectedItem, sku: e.target.value})}
-                      />
-                    </div>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <Label>Category</Label>
-                      <Select value={selectedItem.category} onValueChange={(v) => setSelectedItem({...selectedItem, category: v})}>
+                      <Select value={selectedItem.category} onValueChange={(v: any) => setSelectedItem({...selectedItem, category: v})}>
                         <SelectTrigger>
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="Raw Materials">Raw Materials</SelectItem>
-                          <SelectItem value="Packaging">Packaging</SelectItem>
-                          <SelectItem value="Finished Goods">Finished Goods</SelectItem>
+                          <SelectItem value="raw_material">Raw Materials</SelectItem>
+                          <SelectItem value="packaging">Packaging</SelectItem>
+                          <SelectItem value="finished_good">Finished Goods</SelectItem>
+                          <SelectItem value="component">Components</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
                     <div>
-                      <Label>Location</Label>
-                      <Select value={selectedItem.location} onValueChange={(v) => setSelectedItem({...selectedItem, location: v})}>
+                      <Label>Unit</Label>
+                      <Select value={selectedItem.unit} onValueChange={(v) => setSelectedItem({...selectedItem, unit: v})}>
                         <SelectTrigger>
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          {locations.map(loc => (
-                            <SelectItem key={loc} value={loc}>{loc}</SelectItem>
-                          ))}
+                          <SelectItem value="bottle">Bottle</SelectItem>
+                          <SelectItem value="kg">Kilograms</SelectItem>
+                          <SelectItem value="L">Liters</SelectItem>
                         </SelectContent>
                       </Select>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-3 gap-4">
-                    <div>
-                      <Label>Current Stock</Label>
-                      <Input 
-                        type="number"
-                        value={selectedItem.currentStock} 
-                        onChange={(e) => setSelectedItem({...selectedItem, currentStock: parseInt(e.target.value) || 0})}
-                      />
-                    </div>
-                    <div>
-                      <Label>Min Stock</Label>
-                      <Input 
-                        type="number"
-                        value={selectedItem.minStock} 
-                        onChange={(e) => setSelectedItem({...selectedItem, minStock: parseInt(e.target.value) || 0})}
-                      />
-                    </div>
-                    <div>
-                      <Label>Max Stock</Label>
-                      <Input 
-                        type="number"
-                        value={selectedItem.maxStock} 
-                        onChange={(e) => setSelectedItem({...selectedItem, maxStock: parseInt(e.target.value) || 0})}
-                      />
                     </div>
                   </div>
                   <div className="flex gap-3 pt-4">
                     <Button variant="outline" className="flex-1" onClick={() => { setShowEditModal(false); setSelectedItem(null); }}>
                       Cancel
                     </Button>
-                    <Button className="flex-1" onClick={handleEditItem}>
-                      Save Changes
+                    <Button className="flex-1" onClick={() => setShowEditModal(false)}>
+                      Close
                     </Button>
                   </div>
                 </div>
@@ -776,6 +679,62 @@ export default function Inventory() {
                     </div>
                   </div>
                 )}
+              </Card>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {/* Add Warehouse Modal */}
+      <AnimatePresence>
+        {showAddWarehouseModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm"
+            onClick={() => setShowAddWarehouseModal(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="w-full max-w-md mx-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <Card variant="glass" className="p-6">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-lg font-semibold text-foreground">Create Warehouse</h3>
+                  <Button variant="ghost" size="icon-sm" onClick={() => setShowAddWarehouseModal(false)}>
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+                <div className="space-y-4">
+                  <div>
+                    <Label>Warehouse Name</Label>
+                    <Input 
+                      value={newWarehouse.name} 
+                      onChange={(e) => setNewWarehouse({...newWarehouse, name: e.target.value})}
+                      placeholder="e.g., Central Silo"
+                    />
+                  </div>
+                  <div>
+                    <Label>Location</Label>
+                    <Input 
+                      value={newWarehouse.location} 
+                      onChange={(e) => setNewWarehouse({...newWarehouse, location: e.target.value})}
+                      placeholder="e.g., Zone A"
+                    />
+                  </div>
+                  <div className="flex gap-3 pt-4">
+                    <Button variant="outline" className="flex-1" onClick={() => setShowAddWarehouseModal(false)}>
+                      Cancel
+                    </Button>
+                    <Button className="flex-1" onClick={() => addWarehouseMutation.mutate(newWarehouse)} disabled={addWarehouseMutation.isPending}>
+                      {addWarehouseMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                      Create
+                    </Button>
+                  </div>
+                </div>
               </Card>
             </motion.div>
           </motion.div>
