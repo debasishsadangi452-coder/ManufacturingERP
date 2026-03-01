@@ -23,7 +23,7 @@ export default function Login() {
     try {
       const response = await loginApi({ username, password });
       const { access, refresh } = response.data;
-      login(access, refresh);
+      await login(access, refresh);
       toast.success("Login Successful", { description: "Welcome to FreshFizz ERP" });
       navigate("/");
     } catch (error: any) {

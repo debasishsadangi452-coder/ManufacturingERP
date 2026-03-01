@@ -1,30 +1,75 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
+interface User {
+  username: string;
+  role: string;
+  email: string;
+  first_name: string;
+  last_name: string;
+  auto_approve_limit: number;
+}
+
 interface AuthContextType {
   isAuthenticated: boolean;
-  login: (access: string, refresh: string) => void;
+  user: User | null;
+  login: (access: string, refresh: string) => Promise<void>;
   logout: () => void;
+  isLoading: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(!!localStorage.getItem('access_token'));
+  const [user, setUser] = useState<User | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  const login = (access: string, refresh: string) => {
+  const fetchProfile = async (token: string) => {
+    try {
+      const response = await fetch('http://127.0.0.1:8000/api/auth/profile/', {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      if (response.ok) {
+        const userData = await response.json();
+        setUser(userData);
+        setIsAuthenticated(true);
+      } else {
+        logout();
+      }
+    } catch (error) {
+      console.error('Failed to fetch profile:', error);
+      logout();
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    const token = localStorage.getItem('access_token');
+    if (token) {
+      fetchProfile(token);
+    } else {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const login = async (access: string, refresh: string) => {
     localStorage.setItem('access_token', access);
     localStorage.setItem('refresh_token', refresh);
-    setIsAuthenticated(true);
+    await fetchProfile(access);
   };
 
   const logout = () => {
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
     setIsAuthenticated(false);
+    setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ isAuthenticated, login, logout }}>
+    <AuthContext.Provider value={{ isAuthenticated, user, login, logout, isLoading }}>
       {children}
     </AuthContext.Provider>
   );

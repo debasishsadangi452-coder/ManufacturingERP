@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const BASE_URL = 'https://manufacturingerp-production.up.railway.app';
+const BASE_URL = 'http://127.0.0.1:8000/';
 
 const api = axios.create({
     baseURL: BASE_URL,
@@ -72,6 +72,7 @@ export default api;
 
 // Auth
 export const login = (data: any) => api.post('/api/token/', data);
+export const register = (data: any) => api.post('/api/auth/register/', data);
 
 // Inventory
 export const getItems = () => api.get('/api/inventory/items/');
@@ -85,10 +86,189 @@ export const adjustStock = (data: { item: number; warehouse: number; quantity: n
 // Production
 export const getRecipes = () => api.get('/api/production/recipes/');
 export const createRecipe = (data: { product: number }) => api.post('/api/production/recipes/', data);
+export const updateRecipe = (id: number, data: any) => api.patch(`/api/production/recipes/${id}/`, data);
+export const deleteRecipe = (id: number) => api.delete(`/api/production/recipes/${id}/`);
 export const addRecipeIngredient = (data: { recipe: number; item: number; quantity: number }) =>
     api.post('/api/production/recipe-ingredients/', data);
 export const getProductionOrders = () => api.get('/api/production/production-orders/');
-export const createProductionOrder = (data: { recipe: number; quantity: number; warehouse: number }) =>
-    api.post('/api/production/production-orders/', data);
+export const createProductionOrder = (data: {
+    recipe: number;
+    quantity: number;
+    warehouse: number;
+    line?: number;
+    start_time?: string;
+    end_time?: string;
+}) => api.post('/api/production/production-orders/', data);
+export const startProductionOrder = (id: number) =>
+    api.post(`/api/production/production-orders/${id}/start_work/`);
 export const completeProductionOrder = (id: number) =>
     api.post(`/api/production/production-orders/${id}/complete/`);
+export const updateProductionOrder = (id: number, data: any) =>
+    api.patch(`/api/production/production-orders/${id}/`, data);
+export const getProductionLines = () => api.get('/api/production/lines/');
+
+// Procurement
+export const getVendors = () => api.get('/api/procurement/vendors/');
+export const createVendor = (data: any) => api.post('/api/procurement/vendors/', data);
+export const getPurchaseOrders = () => api.get('/api/procurement/purchase-orders/');
+export const createPurchaseOrder = (data: any) => api.post('/api/procurement/purchase-orders/', data);
+export const getPurchaseOrderItems = () => api.get('/api/procurement/purchase-order-items/');
+export const createPurchaseOrderItem = (data: any) => api.post('/api/procurement/purchase-order-items/', data);
+export const getGoodsReceipts = () => api.get('/api/procurement/goods-receipts/');
+export const createGoodsReceipt = (data: any) => api.post('/api/procurement/goods-receipts/', data);
+// Vendor Price Catalog
+export const getVendorPrices = (params?: { vendor?: number; item?: number }) =>
+    api.get('/api/procurement/vendor-prices/', { params });
+export const createVendorPrice = (data: any) => api.post('/api/procurement/vendor-prices/', data);
+export const updateVendorPrice = (id: number, data: any) => api.patch(`/api/procurement/vendor-prices/${id}/`, data);
+export const deleteVendorPrice = (id: number) => api.delete(`/api/procurement/vendor-prices/${id}/`);
+
+// Quality
+export const getQualityChecks = () => api.get('/api/quality/quality-checks/');
+export const createQualityCheck = (data: any) => api.post('/api/quality/quality-checks/', data);
+export const approveQualityCheck = (id: number) => api.post(`/api/quality/quality-checks/${id}/approve/`);
+export const rejectQualityCheck = (id: number) => api.post(`/api/quality/quality-checks/${id}/reject/`);
+
+// Sales & Shipments
+export const getCustomers = () => api.get('/api/sales/customers/');
+export const createCustomer = (data: any) => api.post('/api/sales/customers/', data);
+export const getSalesOrders = () => api.get('/api/sales/sales-orders/');
+export const createSalesOrder = (data: any) => api.post('/api/sales/sales-orders/', data);
+export const getSalesOrderItems = () => api.get('/api/sales/sales-order-items/');
+export const createSalesOrderItem = (data: any) => api.post('/api/sales/sales-order-items/', data);
+export const getShipments = () => api.get('/api/sales/shipments/');
+export const createShipment = (data: any) => api.post('/api/sales/shipments/', data);
+export const updateShipment = (id: number, data: any) => api.patch(`/api/sales/shipments/${id}/`, data);
+export const updateShipmentStatus = (id: number, status: string) => api.patch(`/api/sales/shipments/${id}/`, { status });
+export const getAvailableInventory = () => api.get('/api/sales/sales-orders/available_inventory/');
+export const updateSalesOrderStatus = (id: number, status: string) => api.patch(`/api/sales/sales-orders/${id}/`, { status });
+export const markOrderReadyForProduction = (id: number) => api.post(`/api/sales/sales-orders/${id}/mark_ready_for_production/`);
+export const fulfillOrder = (id: number) => api.post(`/api/sales/sales-orders/${id}/fulfill_order/`);
+export const partialFulfillOrder = (id: number, items: { order_item_id: number; ship_qty: number }[]) =>
+    api.post(`/api/sales/sales-orders/${id}/partial_fulfill/`, { items });
+
+// Maintenance
+export const getEquipment = () => api.get('/api/maintenance/equipment/');
+export const createEquipment = (data: any) => api.post('/api/maintenance/equipment/', data);
+export const getMaintenanceTasks = () => api.get('/api/maintenance/tasks/');
+export const createMaintenanceTask = (data: any) => api.post('/api/maintenance/tasks/', data);
+export const updateMaintenanceTask = (id: number, data: any) => api.patch(`/api/maintenance/tasks/${id}/`, data);
+export const startMaintenanceTask = (id: number) => api.post(`/api/maintenance/tasks/${id}/start/`);
+export const completeMaintenanceTask = (id: number) => api.post(`/api/maintenance/tasks/${id}/complete/`);
+export const approveMaintenanceTask = (id: number, data?: any) => api.post(`/api/maintenance/tasks/${id}/approve/`, data);
+export const rejectMaintenanceTask = (id: number, reason: string) => api.post(`/api/maintenance/tasks/${id}/reject/`, { rejection_reason: reason });
+
+// Core
+export const getNotifications = (role: string) => api.get(`/api/core/notifications/?role=${role}`);
+export const markNotificationRead = (id: number) => api.post(`/api/core/notifications/${id}/mark_as_read/`);
+
+// Logistics
+export const getVehicles = () => api.get('/api/logistics/vehicles/');
+export const createVehicle = (data: any) => api.post('/api/logistics/vehicles/', data);
+export const dispatchVehicle = (id: number) => api.post(`/api/logistics/vehicles/${id}/dispatch/`);
+export const getRoutes = () => api.get('/api/logistics/routes/');
+export const createRoute = (data: any) => api.post('/api/logistics/routes/', data);
+export const startRoute = (id: number) => api.post(`/api/logistics/routes/${id}/start/`);
+
+// Workforce – Employees
+export const getEmployees = (params?: any) => api.get('/api/workforce/employees/', { params });
+export const getEmployee = (id: number) => api.get(`/api/workforce/employees/${id}/`);
+export const createEmployee = (data: any) => api.post('/api/workforce/employees/', data);
+export const updateEmployee = (id: number, data: any) => api.patch(`/api/workforce/employees/${id}/`, data);
+export const deleteEmployee = (id: number) => api.delete(`/api/workforce/employees/${id}/`);
+export const deactivateEmployee = (id: number, reason: string) => api.post(`/api/workforce/employees/${id}/deactivate/`, { reason });
+export const assignEmployeeShift = (id: number, data: any) => api.post(`/api/workforce/employees/${id}/assign_shift/`, data);
+export const clockIn = (id: number) => api.post(`/api/workforce/employees/${id}/clock_in/`);
+export const clockOut = (id: number) => api.post(`/api/workforce/employees/${id}/clock_out/`);
+export const getEmployeesByDept = () => api.get('/api/workforce/employees/by_department/');
+export const getWorkforceAvailability = () => api.get('/api/workforce/employees/availability/');
+
+// Workforce – Departments
+export const getDepartments = () => api.get('/api/workforce/departments/');
+export const createDepartment = (data: any) => api.post('/api/workforce/departments/', data);
+export const updateDepartment = (id: number, data: any) => api.patch(`/api/workforce/departments/${id}/`, data);
+export const deleteDepartment = (id: number) => api.delete(`/api/workforce/departments/${id}/`);
+
+// Workforce – Job Roles
+export const getJobRoles = (params?: any) => api.get('/api/workforce/job-roles/', { params });
+export const createJobRole = (data: any) => api.post('/api/workforce/job-roles/', data);
+export const updateJobRole = (id: number, data: any) => api.patch(`/api/workforce/job-roles/${id}/`, data);
+
+// Workforce – Shifts
+export const getShifts = () => api.get('/api/workforce/shifts/');
+export const createShift = (data: any) => api.post('/api/workforce/shifts/', data);
+export const updateShift = (id: number, data: any) => api.patch(`/api/workforce/shifts/${id}/`, data);
+
+// Workforce – Shift Assignments
+export const getShiftAssignments = (params?: any) => api.get('/api/workforce/shift-assignments/', { params });
+export const createShiftAssignment = (data: any) => api.post('/api/workforce/shift-assignments/', data);
+export const getWeeklyRoster = (start_date: string) => api.get('/api/workforce/shift-assignments/weekly_roster/', { params: { start_date } });
+
+// Workforce – Attendance
+export const getAttendance = (params?: any) => api.get('/api/workforce/attendance/', { params });
+export const getTodayAttendance = () => api.get('/api/workforce/attendance/today/');
+export const getAttendanceSummary = (month?: number, year?: number) => api.get('/api/workforce/attendance/summary/', { params: { month, year } });
+export const correctAttendance = (id: number, data: any) => api.patch(`/api/workforce/attendance/${id}/correct/`, data);
+export const createAttendance = (data: any) => api.post('/api/workforce/attendance/', data);
+
+// Workforce – Leaves
+export const getLeaveTypes = () => api.get('/api/workforce/leave-types/');
+export const createLeaveType = (data: any) => api.post('/api/workforce/leave-types/', data);
+export const getLeaveBalances = (params?: any) => api.get('/api/workforce/leave-balances/', { params });
+export const getLeaveRequests = (params?: any) => api.get('/api/workforce/leave-requests/', { params });
+export const createLeaveRequest = (data: any) => api.post('/api/workforce/leave-requests/', data);
+export const approveLeave = (id: number) => api.post(`/api/workforce/leave-requests/${id}/approve/`);
+export const rejectLeave = (id: number, reason: string) => api.post(`/api/workforce/leave-requests/${id}/reject/`, { reason });
+export const cancelLeave = (id: number) => api.post(`/api/workforce/leave-requests/${id}/cancel/`);
+export const getLeaveCalendar = (month?: number, year?: number) => api.get('/api/workforce/leave-requests/calendar/', { params: { month, year } });
+
+// Workforce – Skills & Training
+export const getSkills = () => api.get('/api/workforce/skills/');
+export const createSkill = (data: any) => api.post('/api/workforce/skills/', data);
+export const getEmployeeSkills = (params?: any) => api.get('/api/workforce/employee-skills/', { params });
+export const addEmployeeSkill = (data: any) => api.post('/api/workforce/employee-skills/', data);
+export const getExpiringSoonSkills = () => api.get('/api/workforce/employee-skills/expiring_soon/');
+export const getTrainingPrograms = (params?: any) => api.get('/api/workforce/training/', { params });
+export const createTrainingProgram = (data: any) => api.post('/api/workforce/training/', data);
+export const updateTrainingProgram = (id: number, data: any) => api.patch(`/api/workforce/training/${id}/`, data);
+export const enrollInTraining = (id: number, employee_ids: number[]) => api.post(`/api/workforce/training/${id}/enroll/`, { employee_ids });
+export const markTrainingCompleted = (id: number, employee_ids: number[]) => api.post(`/api/workforce/training/${id}/mark_completed/`, { employee_ids });
+
+// Workforce – Safety
+export const getSafetyIncidents = (params?: any) => api.get('/api/workforce/safety-incidents/', { params });
+export const createSafetyIncident = (data: any) => api.post('/api/workforce/safety-incidents/', data);
+export const resolveSafetyIncident = (id: number, notes: string) => api.post(`/api/workforce/safety-incidents/${id}/resolve/`, { notes });
+
+// Workforce – Payroll
+export const getPayrollRecords = (params?: any) => api.get('/api/workforce/payroll/', { params });
+export const generatePayroll = (month: number, year: number) => api.post('/api/workforce/payroll/generate/', { month, year });
+export const exportPayroll = (month: number, year: number) => api.get('/api/workforce/payroll/export/', { params: { month, year } });
+
+// Workforce – Notifications
+export const getWorkforceNotifications = (params?: any) => api.get('/api/workforce/notifications/', { params });
+export const markWorkforceNotifRead = (id: number) => api.post(`/api/workforce/notifications/${id}/mark_read/`);
+export const broadcastNotification = (data: any) => api.post('/api/workforce/notifications/broadcast/', data);
+
+// Workforce – Dashboard
+export const getWorkforceDashboard = () => api.get('/api/workforce/dashboard/');
+
+// Workforce – Self-Service (employee portal)
+export const getMyProfile = () => api.get('/api/workforce/me/profile/');
+export const getMyAttendance = (month?: number, year?: number) => api.get('/api/workforce/me/attendance/', { params: { month, year } });
+export const selfClockAction = (action: 'clock_in' | 'clock_out') => api.post('/api/workforce/me/attendance/', { action });
+export const getMyLeave = () => api.get('/api/workforce/me/leave/');
+export const applyMyLeave = (data: any) => api.post('/api/workforce/me/leave/', data);
+export const getMyShift = () => api.get('/api/workforce/me/shift/');
+export const getMyNotifications = () => api.get('/api/workforce/me/notifications/');
+
+// Core / Workflow
+export const getInventoryRequests = () => api.get('/api/inventory/requests/');
+
+// Finance
+export const getBudgets = (params?: any) => api.get('/api/finance/budgets/', { params });
+export const getExpenseRequests = (params?: any) => api.get('/api/finance/expenses/', { params });
+export const createExpenseRequest = (data: any) => api.post('/api/finance/expenses/', data);
+export const approveExpenseRequest = (id: number, data: any) => api.post(`/api/finance/expenses/${id}/approve/`, data);
+export const getFinancePayrollRecords = (params?: any) => api.get('/api/finance/payroll/', { params });
+export const getFinancialSummary = () => api.get('/api/finance/summary/');
+export const getFinanceDashboard = () => api.get('/api/finance/budgets/dashboard/');

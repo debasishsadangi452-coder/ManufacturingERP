@@ -2,539 +2,920 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Users,
-  Mail,
-  Phone,
-  Building2,
-  TrendingUp,
   DollarSign,
-  Target,
-  Calendar,
+  Package,
+  ShoppingCart,
+  TrendingUp,
   Search,
-  Filter,
   Plus,
-  MoreVertical,
-  Send,
-  Link2,
-  RefreshCw,
+  ArrowRight,
   CheckCircle,
-  Clock,
-  AlertCircle,
-  Star,
-  UserPlus,
-  MailPlus,
-  Download,
-  Upload,
-  Settings,
+  Truck,
+  Box,
+  AlertTriangle,
+  Loader2,
+  Building2,
+  Calendar,
   X,
-  ChevronDown,
-  ExternalLink,
+  Target,
 } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-
-interface Lead {
-  id: string;
-  name: string;
-  email: string;
-  phone: string;
-  company: string;
-  status: 'new' | 'contacted' | 'qualified' | 'proposal' | 'negotiation' | 'won' | 'lost';
-  value: number;
-  source: string;
-  assignedTo: string;
-  lastContact: Date;
-  nextFollowUp: Date;
-  score: number;
-  notes: string;
-}
-
-interface SalesRep {
-  id: string;
-  name: string;
-  email: string;
-  avatar: string;
-  deals: number;
-  revenue: number;
-}
-
-const mockLeads: Lead[] = [
-  { id: '1', name: 'John Smith', email: 'john@acmecorp.com', phone: '+1 555-0101', company: 'Acme Corp', status: 'qualified', value: 45000, source: 'Website', assignedTo: 'Sarah Wilson', lastContact: new Date('2024-01-10'), nextFollowUp: new Date('2024-01-15'), score: 85, notes: 'Very interested in bulk orders' },
-  { id: '2', name: 'Emily Johnson', email: 'emily@techstart.io', phone: '+1 555-0102', company: 'TechStart', status: 'proposal', value: 32000, source: 'LinkedIn', assignedTo: 'Mike Chen', lastContact: new Date('2024-01-12'), nextFollowUp: new Date('2024-01-14'), score: 72, notes: 'Reviewing proposal' },
-  { id: '3', name: 'Robert Davis', email: 'robert@megamart.com', phone: '+1 555-0103', company: 'MegaMart', status: 'negotiation', value: 78000, source: 'Referral', assignedTo: 'Sarah Wilson', lastContact: new Date('2024-01-11'), nextFollowUp: new Date('2024-01-13'), score: 92, notes: 'Final pricing discussion' },
-  { id: '4', name: 'Lisa Brown', email: 'lisa@freshfoods.co', phone: '+1 555-0104', company: 'Fresh Foods', status: 'new', value: 15000, source: 'Trade Show', assignedTo: '', lastContact: new Date('2024-01-13'), nextFollowUp: new Date('2024-01-16'), score: 45, notes: 'Needs initial contact' },
-  { id: '5', name: 'Michael Wilson', email: 'michael@globaldrinks.com', phone: '+1 555-0105', company: 'Global Drinks', status: 'contacted', value: 120000, source: 'HubSpot', assignedTo: 'James Lee', lastContact: new Date('2024-01-09'), nextFollowUp: new Date('2024-01-15'), score: 68, notes: 'Large distribution opportunity' },
-  { id: '6', name: 'Jennifer Taylor', email: 'jennifer@healthybev.com', phone: '+1 555-0106', company: 'HealthyBev', status: 'won', value: 55000, source: 'Website', assignedTo: 'Sarah Wilson', lastContact: new Date('2024-01-08'), nextFollowUp: new Date('2024-02-01'), score: 100, notes: 'Contract signed!' },
-  { id: '7', name: 'David Anderson', email: 'david@quickstop.net', phone: '+1 555-0107', company: 'QuickStop', status: 'lost', value: 28000, source: 'Cold Call', assignedTo: 'Mike Chen', lastContact: new Date('2024-01-05'), nextFollowUp: new Date('2024-03-01'), score: 20, notes: 'Went with competitor' },
-];
-
-const salesReps: SalesRep[] = [
-  { id: '1', name: 'Sarah Wilson', email: 'sarah@company.com', avatar: 'SW', deals: 12, revenue: 245000 },
-  { id: '2', name: 'Mike Chen', email: 'mike@company.com', avatar: 'MC', deals: 8, revenue: 178000 },
-  { id: '3', name: 'James Lee', email: 'james@company.com', avatar: 'JL', deals: 15, revenue: 312000 },
-  { id: '4', name: 'Emma Garcia', email: 'emma@company.com', avatar: 'EG', deals: 10, revenue: 198000 },
-];
-
-const statusConfig = {
-  new: { label: 'New', color: 'bg-info/20 text-info border-info/30', icon: Star },
-  contacted: { label: 'Contacted', color: 'bg-secondary text-foreground border-border', icon: Phone },
-  qualified: { label: 'Qualified', color: 'bg-primary/20 text-primary border-primary/30', icon: CheckCircle },
-  proposal: { label: 'Proposal', color: 'bg-warning/20 text-warning border-warning/30', icon: Mail },
-  negotiation: { label: 'Negotiation', color: 'bg-purple-500/20 text-purple-400 border-purple-500/30', icon: TrendingUp },
-  won: { label: 'Won', color: 'bg-success/20 text-success border-success/30', icon: CheckCircle },
-  lost: { label: 'Lost', color: 'bg-destructive/20 text-destructive border-destructive/30', icon: AlertCircle },
-};
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { 
+  getCustomers, 
+  getSalesOrders, 
+  createSalesOrder, 
+  getAvailableInventory,
+  getShipments,
+  createCustomer,
+  fulfillOrder,
+  partialFulfillOrder,
+  updateShipment
+} from "@/lib/api";
+import { useAuth } from '@/contexts/AuthContext';
 
 const Sales = () => {
-  const [leads, setLeads] = useState<Lead[]>(mockLeads);
-  const [selectedLeads, setSelectedLeads] = useState<string[]>([]);
-  const [filterStatus, setFilterStatus] = useState<string>('all');
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState<'inventory' | 'orders' | 'crm' | 'logistics'>('inventory');
+  const [showCreateOrder, setShowCreateOrder] = useState(false);
+  const [showAddCustomer, setShowAddCustomer] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [showBulkEmail, setShowBulkEmail] = useState(false);
-  const [showAssignModal, setShowAssignModal] = useState(false);
-  const [showAddLead, setShowAddLead] = useState(false);
-  const [emailSubject, setEmailSubject] = useState('');
-  const [emailBody, setEmailBody] = useState('');
-  const [hubspotSyncing, setHubspotSyncing] = useState(false);
+  const [showPartialModal, setShowPartialModal] = useState(false);
+  const [partialOrder, setPartialOrder] = useState<any>(null);
+  const [partialQtys, setPartialQtys] = useState<Record<number, number>>({});
 
-  const filteredLeads = leads.filter(lead => {
-    const matchesStatus = filterStatus === 'all' || lead.status === filterStatus;
-    const matchesSearch = lead.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      lead.company.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      lead.email.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesStatus && matchesSearch;
+  // Form State for Sales Order
+  const [newOrder, setNewOrder] = useState({
+    customer: "",
+    items: [{ item: "", quantity: 0 }]
   });
 
-  const toggleLeadSelection = (id: string) => {
-    setSelectedLeads(prev => 
-      prev.includes(id) ? prev.filter(l => l !== id) : [...prev, id]
-    );
-  };
+  const [newCustomer, setNewCustomer] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    address: ""
+  });
 
-  const selectAllLeads = () => {
-    if (selectedLeads.length === filteredLeads.length) {
-      setSelectedLeads([]);
-    } else {
-      setSelectedLeads(filteredLeads.map(l => l.id));
+  // Queries
+  const { data: customers = [] } = useQuery({
+    queryKey: ['customers'],
+    queryFn: async () => (await getCustomers()).data
+  });
+
+  const { data: salesOrders = [], isLoading: ordersLoading } = useQuery({
+    queryKey: ['sales-orders'],
+    queryFn: async () => (await getSalesOrders()).data
+  });
+
+  const { data: inventory = [], isLoading: invLoading } = useQuery({
+    queryKey: ['available-inventory'],
+    queryFn: async () => (await getAvailableInventory()).data
+  });
+
+  const { data: shipments = [] } = useQuery({
+    queryKey: ['shipments'],
+    queryFn: async () => (await getShipments()).data
+  });
+
+  // Mutations
+  const createOrderMutation = useMutation({
+    mutationFn: createSalesOrder,
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['sales-orders'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] }); 
+      toast.success("Sales Order Created", {
+        description: "Stock levels checked. Automated requests sent to Inventory (Materials) and Production (Batches) if required."
+      });
+      setShowCreateOrder(false);
+      setNewOrder({ customer: "", items: [{ item: "", quantity: 0 }] });
+    },
+    onError: (err: any) => {
+      const errorDetail = err.response?.data?.error || err.response?.data?.detail || "Please check your inputs and try again.";
+      toast.error("Order Creation Failed", { description: errorDetail });
     }
-  };
+  });
 
-  const handleBulkEmail = () => {
-    if (selectedLeads.length === 0) {
-      toast.error('Please select leads first');
-      return;
+  const createCustomerMutation = useMutation({
+    mutationFn: createCustomer,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['customers'] });
+      toast.success("Customer Added", { description: "New customer profile has been created." });
+      setShowAddCustomer(false);
+      setNewCustomer({ name: "", email: "", phone: "", address: "" });
+    },
+    onError: (err: any) => {
+      toast.error("Failed to add customer", { description: err.response?.data?.detail || "Check your inputs" });
     }
-    setShowBulkEmail(true);
-  };
+  });
 
-  const sendBulkEmail = () => {
-    if (!emailSubject || !emailBody) {
-      toast.error('Please fill in subject and body');
-      return;
+  const fulfillOrderMutation = useMutation({
+    mutationFn: (id: number) => fulfillOrder(id),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['sales-orders'] });
+      queryClient.invalidateQueries({ queryKey: ['available-inventory'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['shipments'] });
+      toast.success("Order Fulfilled & Delivered!", {
+        description: res.data.message
+      });
+    },
+    onError: (err: any) => {
+      const detail = err.response?.data?.details?.join('\n') || err.response?.data?.error || "Order cannot be fulfilled yet. Ensure production is complete and quality-approved.";
+      toast.error("Fulfillment Failed", { description: detail });
     }
-    toast.success(`Sending emails to ${selectedLeads.length} leads...`);
-    setTimeout(() => {
-      toast.success('All emails sent successfully!');
-      setShowBulkEmail(false);
-      setEmailSubject('');
-      setEmailBody('');
-      setSelectedLeads([]);
-    }, 2000);
+  });
+
+  const partialFulfillMutation = useMutation({
+    mutationFn: ({ id, items }: { id: number; items: { order_item_id: number; ship_qty: number }[] }) =>
+      partialFulfillOrder(id, items),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['sales-orders'] });
+      queryClient.invalidateQueries({ queryKey: ['available-inventory'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['shipments'] });
+      setShowPartialModal(false);
+      setPartialOrder(null);
+      const data = res.data;
+      toast.success(data.status === 'delivered' ? '🎉 Order Fully Delivered!' : '📦 Partial Shipment Sent', {
+        description: data.message + (data.remaining?.length ? ` Remaining: ${data.remaining.join(', ')}` : '')
+      });
+    },
+    onError: (err: any) => {
+      const detail = err.response?.data?.error || "Partial fulfillment failed.";
+      toast.error("Partial Ship Failed", { description: detail });
+    }
+  });
+
+  const updateShipmentMutation = useMutation({
+    mutationFn: ({ id, data }: { id: number; data: any }) => updateShipment(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['shipments'] });
+      toast.success("Shipment Updated", { description: "Logistics tracking optimized." });
+    },
+    onError: (err: any) => {
+      toast.error("Failed to update shipment", { description: err.response?.data?.error || "Error saving status." });
+    }
+  });
+
+  const openPartialModal = (order: any) => {
+    setPartialOrder(order);
+    // Pre-fill with remaining quantities
+    const initial: Record<number, number> = {};
+    order.items?.forEach((item: any) => { 
+        initial[item.id] = Math.max(0, item.quantity - (item.shipped_quantity || 0)); 
+    });
+    setPartialQtys(initial);
+    setShowPartialModal(true);
   };
 
-  const assignLeads = (repId: string) => {
-    const rep = salesReps.find(r => r.id === repId);
-    if (!rep) return;
-    
-    setLeads(prev => prev.map(lead => 
-      selectedLeads.includes(lead.id) ? { ...lead, assignedTo: rep.name } : lead
-    ));
-    toast.success(`Assigned ${selectedLeads.length} leads to ${rep.name}`);
-    setShowAssignModal(false);
-    setSelectedLeads([]);
+  const handleAddItem = () => {
+    setNewOrder({ ...newOrder, items: [...newOrder.items, { item: "", quantity: 0 }] });
   };
 
-  const syncHubSpot = () => {
-    setHubspotSyncing(true);
-    toast.info('Syncing with HubSpot...');
-    setTimeout(() => {
-      setHubspotSyncing(false);
-      toast.success('HubSpot sync complete! 12 new leads imported.');
-    }, 3000);
+  const handleItemChange = (index: number, field: string, value: any) => {
+    const list = [...newOrder.items];
+    (list[index] as any)[field] = value;
+    setNewOrder({ ...newOrder, items: list });
   };
 
-  const totalValue = leads.reduce((sum, l) => sum + l.value, 0);
-  const wonValue = leads.filter(l => l.status === 'won').reduce((sum, l) => sum + l.value, 0);
-  const pipelineValue = leads.filter(l => !['won', 'lost'].includes(l.status)).reduce((sum, l) => sum + l.value, 0);
+  const statusColors: any = {
+    pending: "bg-warning/20 text-warning border-warning/30",
+    confirmed: "bg-info/20 text-info border-info/30",
+    shipped: "bg-primary/20 text-primary border-primary/30",
+    delivered: "bg-success/20 text-success border-success/30",
+    cancelled: "bg-destructive/20 text-destructive border-destructive/30",
+  };
+
+  const stats = {
+    totalRevenue: salesOrders.reduce((acc: number, o: any) => acc + parseFloat(o.total_amount || 0), 0),
+    activeOrders: salesOrders.filter((o: any) => o.status !== 'delivered' && o.status !== 'cancelled').length,
+    vesselsAvailable: inventory.filter((i: any) => i.available_for_sales > 0).length,
+    customersCount: customers.length,
+  };
 
   return (
-    <MainLayout title="Sales & CRM" subtitle="Manage leads, track deals, and grow revenue">
+    <MainLayout title="Sales & Logistics Hub" subtitle="Manage quality-approved stock and fulfillment">
       <div className="space-y-6">
-        {/* Metrics */}
+        {/* Stats Section */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0 }}>
-            <Card className="glass-card">
-              <CardContent className="p-6">
+          {[
+            { label: "Pipeline Value", value: `$${(stats.totalRevenue / 1000).toFixed(1)}K`, icon: DollarSign, color: "text-success bg-success/10" },
+            { label: "Active Orders", value: stats.activeOrders, icon: ShoppingCart, color: "text-warning bg-warning/10" },
+            { label: "Approved Stock Items", value: stats.vesselsAvailable, icon: Box, color: "text-primary bg-primary/10" },
+            { label: "Total Customers", value: stats.customersCount, icon: Users, color: "text-info bg-info/10" },
+          ].map((stat, idx) => (
+            <motion.div key={stat.label} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.1 }}>
+              <Card variant="glass" className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm text-muted-foreground">Total Leads</p>
-                    <p className="text-2xl font-bold text-foreground">{leads.length}</p>
+                    <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">{stat.label}</p>
+                    <p className="text-2xl font-bold text-foreground mt-1">{stat.value}</p>
                   </div>
-                  <div className="h-12 w-12 rounded-xl bg-primary/20 flex items-center justify-center">
-                    <Users className="h-6 w-6 text-primary" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </motion.div>
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
-            <Card className="glass-card">
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-muted-foreground">Pipeline Value</p>
-                    <p className="text-2xl font-bold text-foreground">${(pipelineValue / 1000).toFixed(0)}K</p>
-                  </div>
-                  <div className="h-12 w-12 rounded-xl bg-info/20 flex items-center justify-center">
-                    <Target className="h-6 w-6 text-info" />
+                  <div className={cn("rounded-xl p-3", stat.color)}>
+                    <stat.icon className="h-5 w-5" />
                   </div>
                 </div>
-              </CardContent>
-            </Card>
-          </motion.div>
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
-            <Card className="glass-card">
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-muted-foreground">Won Revenue</p>
-                    <p className="text-2xl font-bold text-success">${(wonValue / 1000).toFixed(0)}K</p>
-                  </div>
-                  <div className="h-12 w-12 rounded-xl bg-success/20 flex items-center justify-center">
-                    <DollarSign className="h-6 w-6 text-success" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </motion.div>
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
-            <Card className="glass-card">
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-muted-foreground">Win Rate</p>
-                    <p className="text-2xl font-bold text-foreground">
-                      {((leads.filter(l => l.status === 'won').length / leads.filter(l => ['won', 'lost'].includes(l.status)).length) * 100 || 0).toFixed(0)}%
-                    </p>
-                  </div>
-                  <div className="h-12 w-12 rounded-xl bg-warning/20 flex items-center justify-center">
-                    <TrendingUp className="h-6 w-6 text-warning" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </motion.div>
+              </Card>
+            </motion.div>
+          ))}
         </div>
 
-        {/* Actions Bar */}
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}>
-          <Card className="glass-card">
-            <CardContent className="p-4">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <input
-                      type="text"
-                      placeholder="Search leads..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      className="pl-9 pr-4 py-2 bg-secondary/50 border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 w-64"
-                    />
-                  </div>
-                  <select
-                    value={filterStatus}
-                    onChange={(e) => setFilterStatus(e.target.value)}
-                    className="px-3 py-2 bg-secondary/50 border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-                  >
-                    <option value="all">All Status</option>
-                    <option value="new">New</option>
-                    <option value="contacted">Contacted</option>
-                    <option value="qualified">Qualified</option>
-                    <option value="proposal">Proposal</option>
-                    <option value="negotiation">Negotiation</option>
-                    <option value="won">Won</option>
-                    <option value="lost">Lost</option>
-                  </select>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button variant="outline" size="sm" onClick={syncHubSpot} disabled={hubspotSyncing}>
-                    <RefreshCw className={cn("h-4 w-4 mr-2", hubspotSyncing && "animate-spin")} />
-                    Sync HubSpot
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={handleBulkEmail}>
-                    <MailPlus className="h-4 w-4 mr-2" />
-                    Bulk Email ({selectedLeads.length})
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={() => setShowAssignModal(true)} disabled={selectedLeads.length === 0}>
-                    <UserPlus className="h-4 w-4 mr-2" />
-                    Assign
-                  </Button>
-                  <Button size="sm" onClick={() => setShowAddLead(true)}>
-                    <Plus className="h-4 w-4 mr-2" />
-                    Add Lead
-                  </Button>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
+        {/* Tab Navigation */}
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex p-1 bg-muted/20 backdrop-blur-md rounded-xl border border-border/50">
+            <Button 
+                variant={activeTab === 'inventory' ? 'secondary' : 'ghost'} 
+                size="sm" 
+                onClick={() => setActiveTab('inventory')}
+                className="gap-2"
+            >
+                <Package className="h-4 w-4" /> Approved Stock
+            </Button>
+            <Button 
+                variant={activeTab === 'orders' ? 'secondary' : 'ghost'} 
+                size="sm" 
+                onClick={() => setActiveTab('orders')}
+                className="gap-2"
+            >
+                <ShoppingCart className="h-4 w-4" /> Sales Orders
+            </Button>
+            <Button 
+                variant={activeTab === 'logistics' ? 'secondary' : 'ghost'} 
+                size="sm" 
+                onClick={() => setActiveTab('logistics')}
+                className="gap-2"
+            >
+                <Truck className="h-4 w-4" /> Logistics
+            </Button>
+            <Button 
+                variant={activeTab === 'crm' ? 'secondary' : 'ghost'} 
+                size="sm" 
+                onClick={() => setActiveTab('crm')}
+                className="gap-2"
+            >
+                <Users className="h-4 w-4" /> Customers
+            </Button>
+          </div>
+          <div className="flex gap-2">
+            {activeTab === 'crm' && (
+              <Button variant="outline" onClick={() => setShowAddCustomer(true)}>
+                <Plus className="mr-2 h-4 w-4" /> Add Customer
+              </Button>
+            )}
+            <Button variant="premium" className="shadow-lg shadow-primary/20" onClick={() => setShowCreateOrder(true)}>
+              <Plus className="mr-2 h-4 w-4" /> New Sales Order
+            </Button>
+          </div>
+        </div>
 
-        {/* Leads Table */}
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}>
-          <Card className="glass-card">
-            <CardHeader className="pb-0">
-              <div className="flex items-center justify-between">
-                <CardTitle>Leads ({filteredLeads.length})</CardTitle>
-                <Button variant="ghost" size="sm" onClick={selectAllLeads}>
-                  {selectedLeads.length === filteredLeads.length ? 'Deselect All' : 'Select All'}
-                </Button>
+        {/* Dynamic Content */}
+        <AnimatePresence mode="wait">
+          {activeTab === 'inventory' && (
+            <motion.div key="inv" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 20 }}>
+              <Card variant="glass">
+                <CardHeader>
+                  <CardTitle>Ready for Sale</CardTitle>
+                  <CardDescription>Items that have passed quality inspection and are present in inventory.</CardDescription>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Product Item</th>
+                        <th>Quality Status</th>
+                        <th>Available for Sales</th>
+                        <th className="text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {invLoading ? (
+                        <tr><td colSpan={4} className="text-center py-20"><Loader2 className="h-8 w-8 animate-spin mx-auto opacity-20" /></td></tr>
+                      ) : (
+                        inventory.map((item: any) => (
+                          <tr key={item.id} className="hover:bg-muted/30 transition-colors">
+                            <td className="font-medium text-foreground">{item.name}</td>
+                            <td>
+                              <Badge variant="success" className="bg-success/10 text-success border-success/30">
+                                <CheckCircle className="h-3 w-3 mr-1" /> Quality Passed
+                              </Badge>
+                            </td>
+                            <td>
+                                <div className="flex items-center gap-2">
+                                    <span className={cn("font-bold px-2 py-0.5 rounded", item.available_for_sales > 0 ? "text-primary bg-primary/10" : "text-destructive bg-destructive/10")}>
+                                        {item.available_for_sales} {item.unit && item.unit !== '0' ? item.unit : ''}
+                                    </span>
+                                    {item.available_for_sales <= 0 && (
+                                        <Badge variant="glass" className="text-[10px]">Awaiting Production</Badge>
+                                    )}
+                                </div>
+                            </td>
+                            <td className="text-right">
+                              <Button variant="ghost" size="sm" onClick={() => {
+                                  setNewOrder({ customer: "", items: [{ item: item.id.toString(), quantity: 1 }] });
+                                  setShowCreateOrder(true);
+                              }}>
+                                Create Order <ArrowRight className="ml-2 h-3 w-3" />
+                              </Button>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </CardContent>
+              </Card>
+            </motion.div>
+          )}
+
+          {activeTab === 'orders' && (
+            <motion.div key="orders" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
+              {/* Status flow legend */}
+              <div className="flex items-center gap-2 text-xs text-muted-foreground bg-muted/20 rounded-xl px-4 py-2 border border-border/30">
+                <span className="font-semibold text-foreground">Order Flow:</span>
+                <span className="px-2 py-0.5 rounded bg-warning/20 text-warning font-bold">PENDING</span>
+                <span>→</span>
+                <span className="px-2 py-0.5 rounded bg-info/20 text-info font-bold">CONFIRMED</span>
+                <span className="text-[10px]">(inventory prepares)</span>
+                <span>→</span>
+                <span className="px-2 py-0.5 rounded bg-primary/20 text-primary font-bold">SHIPPED</span>
+                <span className="text-[10px]">(production + QC done)</span>
+                <span>→</span>
+                <span className="px-2 py-0.5 rounded bg-success/20 text-success font-bold">DELIVERED</span>
               </div>
-            </CardHeader>
-            <CardContent className="p-0">
-              <div className="overflow-x-auto">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th className="w-12"></th>
-                      <th>Contact</th>
-                      <th>Company</th>
-                      <th>Status</th>
-                      <th>Value</th>
-                      <th>Score</th>
-                      <th>Assigned To</th>
-                      <th>Next Follow-up</th>
-                      <th className="w-12"></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredLeads.map((lead) => {
-                      const StatusIcon = statusConfig[lead.status].icon;
-                      return (
-                        <tr key={lead.id} className={cn(selectedLeads.includes(lead.id) && "bg-primary/5")}>
-                          <td>
-                            <input
-                              type="checkbox"
-                              checked={selectedLeads.includes(lead.id)}
-                              onChange={() => toggleLeadSelection(lead.id)}
-                              className="rounded border-border"
-                            />
-                          </td>
-                          <td>
-                            <div>
-                              <p className="font-medium text-foreground">{lead.name}</p>
-                              <p className="text-xs text-muted-foreground">{lead.email}</p>
-                            </div>
-                          </td>
-                          <td>
-                            <div className="flex items-center gap-2">
-                              <Building2 className="h-4 w-4 text-muted-foreground" />
-                              <span>{lead.company}</span>
-                            </div>
-                          </td>
-                          <td>
-                            <Badge className={cn("border", statusConfig[lead.status].color)}>
-                              <StatusIcon className="h-3 w-3 mr-1" />
-                              {statusConfig[lead.status].label}
-                            </Badge>
-                          </td>
-                          <td className="font-medium">${lead.value.toLocaleString()}</td>
-                          <td>
-                            <div className="flex items-center gap-2">
-                              <div className="w-16 h-2 bg-secondary rounded-full overflow-hidden">
-                                <div 
-                                  className={cn(
-                                    "h-full rounded-full",
-                                    lead.score >= 80 ? "bg-success" : lead.score >= 50 ? "bg-warning" : "bg-destructive"
-                                  )}
-                                  style={{ width: `${lead.score}%` }}
-                                />
+
+              <Card variant="glass">
+                <CardContent className="p-0">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Order ID</th>
+                        <th>Customer</th>
+                        <th>Items</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                        <th>Date</th>
+                        <th className="text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {ordersLoading ? (
+                        <tr><td colSpan={7} className="text-center py-20"><Loader2 className="h-8 w-8 animate-spin mx-auto opacity-20" /></td></tr>
+                      ) : salesOrders.length === 0 ? (
+                        <tr><td colSpan={7} className="text-center py-16 text-muted-foreground">No orders yet</td></tr>
+                      ) : (
+                        salesOrders.map((order: any) => (
+                          <tr key={order.id}>
+                            <td className="font-bold text-foreground">SO-{order.id}</td>
+                            <td className="text-muted-foreground">{order.customer_name}</td>
+                            <td>
+                              <div className="text-xs space-y-0.5">
+                                {order.items?.map((item: any) => (
+                                  <div key={item.id} className="text-muted-foreground">
+                                    {item.item_name} <span className="font-semibold text-foreground">×{item.quantity}</span>
+                                  </div>
+                                ))}
                               </div>
-                              <span className="text-sm">{lead.score}</span>
+                            </td>
+                            <td className="font-semibold text-foreground">${order.total_amount}</td>
+                            <td>
+                              <Badge className={statusColors[order.status] || ""}>
+                                {order.status.toUpperCase()}
+                              </Badge>
+                            </td>
+                            <td className="text-sm text-muted-foreground">
+                              {new Date(order.created_at).toLocaleDateString()}
+                            </td>
+                            <td className="text-right">
+                              {order.status === 'pending' && (
+                                <span className="text-xs text-muted-foreground italic">Awaiting inventory prep</span>
+                              )}
+                              {order.status === 'confirmed' && (
+                                <div className="flex gap-1 justify-end">
+                                  <Button
+                                    size="sm"
+                                    variant="default"
+                                    className="h-7 text-xs gap-1 bg-success/80 hover:bg-success"
+                                    disabled={fulfillOrderMutation.isPending}
+                                    onClick={() => fulfillOrderMutation.mutate(order.id)}
+                                  >
+                                    {fulfillOrderMutation.isPending
+                                      ? <Loader2 className="h-3 w-3 animate-spin" />
+                                      : <Truck className="h-3 w-3" />
+                                    }
+                                    Full Ship
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-7 text-xs gap-1 border-warning/50 text-warning hover:bg-warning/10"
+                                    onClick={() => openPartialModal(order)}
+                                  >
+                                    <Package className="h-3 w-3" />
+                                    Partial Ship
+                                  </Button>
+                                </div>
+                              )}
+                              {order.status === 'shipped' && (
+                                <div className="flex gap-1 justify-end">
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-7 text-xs gap-1 border-warning/50 text-warning hover:bg-warning/10"
+                                    onClick={() => openPartialModal(order)}
+                                  >
+                                    <Package className="h-3 w-3" />
+                                    Partial Ship
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="default"
+                                    className="h-7 text-xs gap-1 bg-primary/80 hover:bg-primary"
+                                    disabled={fulfillOrderMutation.isPending}
+                                    onClick={() => fulfillOrderMutation.mutate(order.id)}
+                                  >
+                                    <CheckCircle className="h-3 w-3" />
+                                    Complete Order
+                                  </Button>
+                                </div>
+                              )}
+                              {order.status === 'delivered' && (
+                                <span className="text-xs text-success flex items-center gap-1 justify-end">
+                                  <CheckCircle className="h-3 w-3" /> Completed
+                                </span>
+                              )}
+                              {order.status === 'cancelled' && (
+                                <span className="text-xs text-destructive">Cancelled</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </CardContent>
+              </Card>
+            </motion.div>
+          )}
+
+          {activeTab === 'logistics' && (
+            <motion.div key="log" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
+                <div className="grid gap-4 lg:grid-cols-2">
+                    {shipments.map((ship: any) => (
+                        <Card key={ship.id} variant="glass" className="p-5 border-l-4 border-l-primary">
+                            <div className="flex justify-between items-start mb-4">
+                                <div>
+                                    <h3 className="font-bold text-lg">Shipment #{ship.id}</h3>
+                                    <p className="text-xs text-muted-foreground uppercase tracking-widest">Order SO-{ship.sales_order}</p>
+                                </div>
+                                <Badge variant="secondary" className="bg-primary/10 text-primary">
+                                    {ship.status.replace('-', ' ').toUpperCase()}
+                                </Badge>
                             </div>
-                          </td>
-                          <td>
-                            {lead.assignedTo ? (
-                              <Badge variant="outline">{lead.assignedTo}</Badge>
-                            ) : (
-                              <span className="text-muted-foreground text-sm">Unassigned</span>
+                            <div className="space-y-3 mb-6">
+                                <div className="flex items-center gap-3 text-sm">
+                                    <Building2 className="h-4 w-4 text-muted-foreground" />
+                                    <span className="text-foreground">Destination: {ship.warehouse_name || "Main Warehouse"}</span>
+                                </div>
+                                <div className="flex items-center gap-3 text-sm">
+                                    <Truck className="h-4 w-4 text-muted-foreground" />
+                                    <span className="text-foreground">Carrier: {ship.vehicle || "TATA Ace #BR540"}</span>
+                                </div>
+                                <div className="flex items-center gap-3 text-sm">
+                                    <Calendar className="h-4 w-4 text-muted-foreground" />
+                                    <span className="text-foreground">ETA: {ship.estimated_arrival || "Pending"}</span>
+                                </div>
+                            </div>
+                            <div className="space-y-1">
+                                <div className="flex justify-between text-[10px] font-bold uppercase text-muted-foreground">
+                                    <span>Progress</span>
+                                    <span>{ship.progress}%</span>
+                                </div>
+                                <div className="h-1.5 w-full bg-muted/30 rounded-full overflow-hidden">
+                                    <motion.div 
+                                        initial={{ width: 0 }} 
+                                        animate={{ width: `${ship.progress}%` }} 
+                                        className="h-full bg-primary shadow-[0_0_10px_rgba(var(--primary),0.5)]" 
+                                    />
+                                </div>
+                            </div>
+                            
+                            {/* Actions */}
+                            {ship.status !== 'delivered' && (
+                                <div className="mt-4 pt-4 border-t border-border/20 flex gap-2 justify-end">
+                                    <Button 
+                                        variant="outline" 
+                                        size="sm" 
+                                        className="h-7 text-xs flex-1"
+                                        onClick={() => updateShipmentMutation.mutate({ 
+                                            id: ship.id, 
+                                            data: { progress: Math.min(100, ship.progress + 25) } 
+                                        })}
+                                        disabled={updateShipmentMutation.isPending || ship.progress >= 100}
+                                    >
+                                        +25% Progress
+                                    </Button>
+                                    <Button 
+                                        variant="default" 
+                                        size="sm" 
+                                        className="h-7 text-xs bg-success hover:bg-success/90 text-white flex-1"
+                                        onClick={() => updateShipmentMutation.mutate({ 
+                                            id: ship.id, 
+                                            data: { status: 'delivered', progress: 100 } 
+                                        })}
+                                        disabled={updateShipmentMutation.isPending}
+                                    >
+                                        <CheckCircle className="h-3 w-3 mr-1" /> Mark Delivered
+                                    </Button>
+                                </div>
                             )}
-                          </td>
-                          <td className="text-sm">
-                            {lead.nextFollowUp.toLocaleDateString()}
-                          </td>
-                          <td>
-                            <Button variant="ghost" size="icon" className="h-8 w-8">
-                              <MoreVertical className="h-4 w-4" />
-                            </Button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
+                        </Card>
+                    ))}
+                    {shipments.length === 0 && (
+                        <div className="col-span-full py-20 text-center opacity-40">
+                            <Truck className="h-12 w-12 mx-auto mb-4" />
+                            <p>No active shipments found</p>
+                        </div>
+                    )}
+                </div>
+            </motion.div>
+          )}
 
-        {/* Sales Team Performance */}
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }}>
-          <Card className="glass-card">
-            <CardHeader>
-              <CardTitle>Sales Team Performance</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {salesReps.map((rep) => (
-                  <div key={rep.id} className="p-4 bg-secondary/30 rounded-xl">
-                    <div className="flex items-center gap-3 mb-3">
-                      <div className="h-10 w-10 rounded-full bg-primary/20 flex items-center justify-center text-primary font-semibold">
-                        {rep.avatar}
-                      </div>
-                      <div>
-                        <p className="font-medium text-foreground">{rep.name}</p>
-                        <p className="text-xs text-muted-foreground">{rep.email}</p>
-                      </div>
+          {activeTab === 'crm' && (
+            <motion.div key="crm" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
+               <Card variant="glass">
+                   <CardContent className="p-0">
+                       <table className="data-table">
+                           <thead>
+                               <tr>
+                                   <th>Customer Name</th>
+                                   <th>Email</th>
+                                   <th>Phone</th>
+                                   <th className="text-right">Total Orders</th>
+                               </tr>
+                           </thead>
+                           <tbody>
+                               {customers.map((c: any) => (
+                                   <tr key={c.id}>
+                                       <td className="font-medium text-foreground">{c.name}</td>
+                                       <td className="text-muted-foreground">{c.email}</td>
+                                       <td className="text-muted-foreground">{c.phone}</td>
+                                       <td className="text-right font-bold">
+                                           {salesOrders.filter((o: any) => o.customer === c.id).length}
+                                       </td>
+                                   </tr>
+                               ))}
+                           </tbody>
+                       </table>
+                   </CardContent>
+               </Card>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Create Order Modal */}
+        <AnimatePresence>
+            {showCreateOrder && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4">
+                    <motion.div 
+                        initial={{ scale: 0.95, opacity: 0, y: 20 }} 
+                        animate={{ scale: 1, opacity: 1, y: 0 }} 
+                        className="w-full max-w-xl"
+                    >
+                        <Card variant="glass" className="shadow-2xl border-primary/20">
+                            <CardHeader className="flex flex-row items-center justify-between">
+                                <div>
+                                    <CardTitle>Generate Sales Order</CardTitle>
+                                    <CardDescription>If stock is insufficient, notifications will be triggered for Production.</CardDescription>
+                                </div>
+                                <Button variant="ghost" size="icon" onClick={() => setShowCreateOrder(false)}>
+                                    <X className="h-4 w-4" />
+                                </Button>
+                            </CardHeader>
+                            <CardContent className="space-y-4">
+                                <div className="space-y-2">
+                                    <Label>Customer</Label>
+                                    <Select onValueChange={(v) => setNewOrder({...newOrder, customer: v})}>
+                                        <SelectTrigger><SelectValue placeholder="Select Customer" /></SelectTrigger>
+                                        <SelectContent>
+                                            {customers.map((c: any) => (
+                                                <SelectItem key={c.id} value={c.id.toString()}>{c.name}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="space-y-3">
+                                    <div className="flex items-center justify-between">
+                                        <Label>Order Items</Label>
+                                        <Button variant="outline" size="sm" onClick={handleAddItem}>
+                                            <Plus className="h-3 w-3 mr-1" /> Add
+                                        </Button>
+                                    </div>
+                                    <div className="space-y-3 max-h-[300px] overflow-y-auto pr-2">
+                                        {newOrder.items.map((item, idx) => (
+                                            <div key={idx} className="grid grid-cols-12 gap-3 items-end bg-muted/20 p-3 rounded-xl border border-border/50">
+                                                <div className="col-span-7 space-y-1">
+                                                    <Label className="text-[10px] uppercase text-muted-foreground">Select SKU</Label>
+                                                    <Select onValueChange={(v) => handleItemChange(idx, 'item', v)}>
+                                                        <SelectTrigger><SelectValue placeholder="Item" /></SelectTrigger>
+                                                        <SelectContent>
+                                                            {inventory.map((i: any) => (
+                                                                <SelectItem key={i.id} value={i.id.toString()}>{i.name} ({i.available_for_sales} free)</SelectItem>
+                                                            ))}
+                                                        </SelectContent>
+                                                    </Select>
+                                                </div>
+                                                <div className="col-span-4 space-y-1">
+                                                    <Label className="text-[10px] uppercase text-muted-foreground">Qty</Label>
+                                                    <Input 
+                                                        type="number" 
+                                                        placeholder="0"
+                                                        value={item.quantity}
+                                                        onChange={(e) => handleItemChange(idx, 'quantity', parseFloat(e.target.value))}
+                                                    />
+                                                </div>
+                                                <div className="col-span-1">
+                                                    <Button 
+                                                        variant="ghost" 
+                                                        size="icon" 
+                                                        className="text-destructive h-9 w-9"
+                                                        onClick={() => setNewOrder({...newOrder, items: newOrder.items.filter((_, i) => i !== idx)})}
+                                                    >
+                                                        <X className="h-4 w-4" />
+                                                    </Button>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                                <div className="pt-4 border-t border-border/50">
+                                    <Button 
+                                        variant="premium" 
+                                        className="w-full h-11" 
+                                        disabled={createOrderMutation.isPending}
+                                        onClick={() => {
+                                            if (!newOrder.customer) {
+                                                toast.error("Validation Error", { description: "Please select a customer." });
+                                                return;
+                                            }
+                                            const validItems = newOrder.items.filter(i => i.item && i.quantity > 0);
+                                            if (validItems.length === 0) {
+                                                toast.error("Validation Error", { description: "Please add at least one item with a quantity > 0." });
+                                                return;
+                                            }
+                                            createOrderMutation.mutate({
+                                                customer: parseInt(newOrder.customer),
+                                                items: validItems.map(i => ({ item: parseInt(i.item), quantity: i.quantity }))
+                                            });
+                                        }}
+                                    >
+                                        {createOrderMutation.isPending ? <Loader2 className="animate-spin h-4 w-4 mr-2" /> : <ShoppingCart className="mr-2 h-4 w-4" />}
+                                        Generate Order & Notify Teams
+                                    </Button>
+                                </div>
+                            </CardContent>
+                        </Card>
+                    </motion.div>
+                </div>
+            )}
+        </AnimatePresence>
+
+        {/* Add Customer Modal */}
+        <AnimatePresence>
+            {showAddCustomer && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4">
+                    <motion.div 
+                        initial={{ scale: 0.95, opacity: 0, y: 20 }} 
+                        animate={{ scale: 1, opacity: 1, y: 0 }} 
+                        className="w-full max-w-md"
+                    >
+                        <Card variant="glass">
+                            <CardHeader className="flex flex-row items-center justify-between">
+                                <div>
+                                    <CardTitle>Add New Customer</CardTitle>
+                                    <CardDescription>Register a new client for sales and tracking.</CardDescription>
+                                </div>
+                                <Button variant="ghost" size="icon" onClick={() => setShowAddCustomer(false)}>
+                                    <X className="h-4 w-4" />
+                                </Button>
+                            </CardHeader>
+                            <CardContent className="space-y-4">
+                                <div className="space-y-2">
+                                    <Label>Customer Name</Label>
+                                    <Input 
+                                        placeholder="Full Name" 
+                                        value={newCustomer.name}
+                                        onChange={(e) => setNewCustomer({...newCustomer, name: e.target.value})}
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label>Email Address</Label>
+                                    <Input 
+                                        type="email"
+                                        placeholder="email@example.com" 
+                                        value={newCustomer.email}
+                                        onChange={(e) => setNewCustomer({...newCustomer, email: e.target.value})}
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label>Phone Number</Label>
+                                    <Input 
+                                        placeholder="+1 (555) 000-0000" 
+                                        value={newCustomer.phone}
+                                        onChange={(e) => setNewCustomer({...newCustomer, phone: e.target.value})}
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label>Billing Address</Label>
+                                    <Input 
+                                        placeholder="123 Street, City, Country" 
+                                        value={newCustomer.address}
+                                        onChange={(e) => setNewCustomer({...newCustomer, address: e.target.value})}
+                                    />
+                                </div>
+                                <div className="pt-4 border-t border-border/50">
+                                    <Button 
+                                        className="w-full h-11" 
+                                        disabled={createCustomerMutation.isPending}
+                                        onClick={() => createCustomerMutation.mutate(newCustomer)}
+                                    >
+                                        {createCustomerMutation.isPending ? <Loader2 className="animate-spin h-4 w-4 mr-2" /> : <Plus className="mr-2 h-4 w-4" />}
+                                        Save Customer
+                                    </Button>
+                                </div>
+                            </CardContent>
+                        </Card>
+                    </motion.div>
+                </div>
+            )}
+        </AnimatePresence>
+
+        {/* Partial Fulfillment Modal */}
+        <AnimatePresence>
+          {showPartialModal && partialOrder && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4">
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0, y: 20 }}
+                animate={{ scale: 1, opacity: 1, y: 0 }}
+                exit={{ scale: 0.95, opacity: 0, y: 20 }}
+                className="w-full max-w-lg"
+              >
+                <Card variant="glass" className="border border-border/50 shadow-2xl">
+                  <CardHeader className="flex flex-row items-start justify-between pb-3">
+                    <div>
+                      <CardTitle className="flex items-center gap-2">
+                        <Package className="h-4 w-4 text-warning" />
+                        Partial Shipment — SO-{partialOrder.id}
+                      </CardTitle>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Set the quantity to ship now for each item. Leave 0 to skip an item.
+                      </p>
                     </div>
-                    <div className="grid grid-cols-2 gap-2 text-sm">
-                      <div>
-                        <p className="text-muted-foreground">Deals</p>
-                        <p className="font-semibold text-foreground">{rep.deals}</p>
-                      </div>
-                      <div>
-                        <p className="text-muted-foreground">Revenue</p>
-                        <p className="font-semibold text-success">${(rep.revenue / 1000).toFixed(0)}K</p>
-                      </div>
+                    <Button variant="ghost" size="icon" onClick={() => setShowPartialModal(false)}>
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    {/* Customer */}
+                    <div className="flex items-center gap-2 bg-muted/20 rounded-lg px-3 py-2 border border-border/30">
+                      <Users className="h-3.5 w-3.5 text-muted-foreground" />
+                      <span className="text-sm font-medium">{partialOrder.customer_name}</span>
                     </div>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
+
+                    {/* Items */}
+                    <div className="space-y-2 max-h-[400px] overflow-y-auto">
+                      {partialOrder.items?.map((item: any) => {
+                        const avail = inventory.find((i: any) => i.id === item.item)?.available_for_sales ?? '?';
+                        const shipped = item.shipped_quantity || 0;
+                        const remaining = Math.max(0, item.quantity - shipped);
+                        
+                        // Hide items that are fully shipped
+                        if (remaining <= 0) return null;
+
+                        const shipQty = partialQtys[item.id] ?? remaining;
+                        const isShortfall = typeof avail === 'number' && avail < remaining;
+                        return (
+                          <div key={item.id} className={cn(
+                            "rounded-xl border p-3 space-y-2",
+                            isShortfall ? "border-warning/40 bg-warning/5" : "border-border/30 bg-muted/10"
+                          )}>
+                            {/* Item name + ordered */}
+                            <div className="flex justify-between items-center">
+                              <span className="font-semibold text-sm">{item.item_name}</span>
+                              <div className="text-right flex flex-col items-end">
+                                <span className="text-[10px] text-muted-foreground">Original: {item.quantity} | Total Shipped: {shipped}</span>
+                                <span className="text-xs text-muted-foreground mt-0.5">Remaining: <strong className="text-foreground">{remaining}</strong></span>
+                              </div>
+                            </div>
+                            {/* Availability badge */}
+                            <div className="flex items-center gap-2 text-xs">
+                              <span className={cn(
+                                "px-2 py-0.5 rounded font-bold",
+                                typeof avail === 'number' && avail >= remaining
+                                  ? "bg-success/10 text-success"
+                                  : "bg-warning/10 text-warning"
+                              )}>
+                                {avail} available in stock
+                              </span>
+                              {isShortfall && (
+                                <span className="text-warning text-[10px]">⚠ Stock below remaining qty</span>
+                              )}
+                            </div>
+                            {/* Quantity input */}
+                            <div className="flex items-center gap-3">
+                              <label className="text-[10px] uppercase text-muted-foreground font-bold w-20 shrink-0">Ship Now</label>
+                              <Input
+                                type="number"
+                                min={0}
+                                max={remaining}
+                                value={shipQty}
+                                onChange={(e) => setPartialQtys(prev => ({
+                                  ...prev,
+                                  [item.id]: Math.min(Math.max(0, parseFloat(e.target.value) || 0), remaining)
+                                }))}
+                                className="h-8 text-sm"
+                              />
+                              <span className="text-xs text-muted-foreground shrink-0">/ {remaining}</span>
+                              {shipQty < remaining && shipQty > 0 && (
+                                <span className="text-[10px] text-warning whitespace-nowrap">
+                                  {remaining - shipQty} left over
+                                </span>
+                              )}
+                              {shipQty === 0 && (
+                                <span className="text-[10px] text-destructive whitespace-nowrap">Skipped</span>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Summary preview */}
+                    <div className="rounded-xl bg-muted/20 border border-border/20 px-3 py-2 text-xs text-muted-foreground space-y-1">
+                      <p className="font-semibold text-foreground text-[11px] uppercase tracking-wide">Shipment Preview</p>
+                      {partialOrder.items?.map((item: any) => {
+                        const shipped = item.shipped_quantity || 0;
+                        const remaining = Math.max(0, item.quantity - shipped);
+                        if (remaining <= 0) return null;
+                        const q = partialQtys[item.id] ?? 0;
+                        return (
+                          <div key={item.id} className="flex justify-between">
+                            <span>{item.item_name}</span>
+                            <span className={cn("font-bold", q > 0 ? "text-success" : "text-destructive")}>
+                              {q > 0 ? `Ship ${q}` : 'Skip'}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Submit */}
+                    <div className="pt-2 flex gap-2">
+                      <Button variant="outline" className="flex-1" onClick={() => setShowPartialModal(false)}>
+                        Cancel
+                      </Button>
+                      <Button
+                        variant="default"
+                        className="flex-1 bg-warning/80 hover:bg-warning text-background"
+                        disabled={partialFulfillMutation.isPending}
+                        onClick={() => {
+                          const items = (partialOrder.items || [])
+                            .map((item: any) => ({
+                              order_item_id: item.id,
+                              ship_qty: partialQtys[item.id] ?? 0
+                            }))
+                            .filter((i: any) => i.ship_qty > 0);
+
+                          if (items.length === 0) {
+                            toast.error("No quantities set", { description: "Enter at least one item quantity to ship." });
+                            return;
+                          }
+                          partialFulfillMutation.mutate({ id: partialOrder.id, items });
+                        }}
+                      >
+                        {partialFulfillMutation.isPending
+                          ? <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                          : <Truck className="h-4 w-4 mr-2" />
+                        }
+                        Confirm Partial Shipment
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
       </div>
-
-      {/* Bulk Email Modal */}
-      <AnimatePresence>
-        {showBulkEmail && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-            onClick={() => setShowBulkEmail(false)}
-          >
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-card border border-border rounded-2xl p-6 w-full max-w-lg"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold">Send Bulk Email</h3>
-                <Button variant="ghost" size="icon" onClick={() => setShowBulkEmail(false)}>
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-              <p className="text-sm text-muted-foreground mb-4">
-                Sending to {selectedLeads.length} selected leads
-              </p>
-              <div className="space-y-4">
-                <div>
-                  <label className="text-sm font-medium mb-1 block">Subject</label>
-                  <input
-                    type="text"
-                    value={emailSubject}
-                    onChange={(e) => setEmailSubject(e.target.value)}
-                    placeholder="Email subject..."
-                    className="w-full px-3 py-2 bg-secondary/50 border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-                  />
-                </div>
-                <div>
-                  <label className="text-sm font-medium mb-1 block">Message</label>
-                  <textarea
-                    value={emailBody}
-                    onChange={(e) => setEmailBody(e.target.value)}
-                    placeholder="Email body... Use {{name}} for personalization"
-                    rows={6}
-                    className="w-full px-3 py-2 bg-secondary/50 border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 resize-none"
-                  />
-                </div>
-                <div className="flex justify-end gap-2">
-                  <Button variant="outline" onClick={() => setShowBulkEmail(false)}>Cancel</Button>
-                  <Button onClick={sendBulkEmail}>
-                    <Send className="h-4 w-4 mr-2" />
-                    Send Emails
-                  </Button>
-                </div>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Assign Modal */}
-      <AnimatePresence>
-        {showAssignModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-            onClick={() => setShowAssignModal(false)}
-          >
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-card border border-border rounded-2xl p-6 w-full max-w-md"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold">Assign Leads</h3>
-                <Button variant="ghost" size="icon" onClick={() => setShowAssignModal(false)}>
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-              <p className="text-sm text-muted-foreground mb-4">
-                Assign {selectedLeads.length} leads to a sales rep
-              </p>
-              <div className="space-y-2">
-                {salesReps.map((rep) => (
-                  <button
-                    key={rep.id}
-                    onClick={() => assignLeads(rep.id)}
-                    className="w-full p-3 bg-secondary/30 hover:bg-secondary/50 rounded-lg flex items-center gap-3 transition-colors"
-                  >
-                    <div className="h-10 w-10 rounded-full bg-primary/20 flex items-center justify-center text-primary font-semibold">
-                      {rep.avatar}
-                    </div>
-                    <div className="text-left">
-                      <p className="font-medium text-foreground">{rep.name}</p>
-                      <p className="text-xs text-muted-foreground">{rep.deals} active deals</p>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </MainLayout>
   );
 };

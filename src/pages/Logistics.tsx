@@ -81,112 +81,7 @@ interface DeliveryRoute {
   efficiency: number;
 }
 
-const shipmentsData: Shipment[] = [
-  {
-    id: "SHP-001",
-    orderNumber: "ORD-2024-1547",
-    customer: "Metro Supermarkets",
-    destination: "456 Retail Ave, Downtown",
-    items: [
-      { name: "Premium Cola 500ml", quantity: 5000 },
-      { name: "Orange Juice 1L", quantity: 2000 },
-    ],
-    status: "in-transit",
-    driver: "Mike Johnson",
-    vehicle: "TRK-A01",
-    departureTime: "08:30 AM",
-    estimatedArrival: "11:45 AM",
-    progress: 68,
-    temperature: 4,
-    priority: "high",
-  },
-  {
-    id: "SHP-002",
-    orderNumber: "ORD-2024-1548",
-    customer: "FreshMart Chain",
-    destination: "789 Commerce Blvd, Industrial District",
-    items: [
-      { name: "Sparkling Water 500ml", quantity: 8000 },
-      { name: "Energy Drink 250ml", quantity: 3000 },
-    ],
-    status: "loading",
-    driver: "Sarah Williams",
-    vehicle: "TRK-B02",
-    departureTime: "10:00 AM",
-    estimatedArrival: "02:30 PM",
-    progress: 25,
-    priority: "normal",
-  },
-  {
-    id: "SHP-003",
-    orderNumber: "ORD-2024-1545",
-    customer: "City Hospital",
-    destination: "123 Health St, Medical Center",
-    items: [
-      { name: "Mineral Water 500ml", quantity: 2000 },
-    ],
-    status: "delivered",
-    driver: "Tom Davis",
-    vehicle: "TRK-C03",
-    departureTime: "06:00 AM",
-    estimatedArrival: "08:30 AM",
-    progress: 100,
-    temperature: 5,
-    priority: "urgent",
-  },
-  {
-    id: "SHP-004",
-    orderNumber: "ORD-2024-1549",
-    customer: "Quick Stop Convenience",
-    destination: "321 Main Street, Suburb",
-    items: [
-      { name: "Premium Cola 330ml", quantity: 1000 },
-      { name: "Lemon Soda 500ml", quantity: 500 },
-    ],
-    status: "delayed",
-    driver: "John Smith",
-    vehicle: "TRK-D04",
-    departureTime: "07:00 AM",
-    estimatedArrival: "10:00 AM",
-    progress: 45,
-    priority: "normal",
-  },
-  {
-    id: "SHP-005",
-    orderNumber: "ORD-2024-1550",
-    customer: "Grand Hotel",
-    destination: "555 Luxury Lane, City Center",
-    items: [
-      { name: "Premium Cola 500ml", quantity: 3000 },
-      { name: "Sparkling Water 750ml", quantity: 2000 },
-      { name: "Orange Juice 1L", quantity: 1500 },
-    ],
-    status: "preparing",
-    driver: "Unassigned",
-    vehicle: "TRK-E05",
-    departureTime: "12:00 PM",
-    estimatedArrival: "03:00 PM",
-    progress: 0,
-    priority: "high",
-  },
-];
-
-const vehiclesData: Vehicle[] = [
-  { id: "TRK-A01", name: "Freightliner M2", type: "Refrigerated", status: "in-use", driver: "Mike Johnson", currentLocation: "En route - Highway 101", fuelLevel: 72, nextMaintenance: "Dec 15, 2024", capacity: 15000, currentLoad: 12000 },
-  { id: "TRK-B02", name: "Isuzu NPR-HD", type: "Refrigerated", status: "in-use", driver: "Sarah Williams", currentLocation: "Warehouse B - Loading Dock", fuelLevel: 85, nextMaintenance: "Dec 20, 2024", capacity: 10000, currentLoad: 8500 },
-  { id: "TRK-C03", name: "Hino 268", type: "Standard", status: "available", fuelLevel: 90, nextMaintenance: "Jan 5, 2025", capacity: 12000, currentLoad: 0 },
-  { id: "TRK-D04", name: "Kenworth T270", type: "Refrigerated", status: "in-use", driver: "John Smith", currentLocation: "Traffic delay - Route 45", fuelLevel: 45, nextMaintenance: "Dec 10, 2024", capacity: 18000, currentLoad: 5000 },
-  { id: "TRK-E05", name: "Peterbilt 220", type: "Standard", status: "available", fuelLevel: 95, nextMaintenance: "Jan 15, 2025", capacity: 14000, currentLoad: 0 },
-  { id: "TRK-F06", name: "Volvo VNR", type: "Refrigerated", status: "maintenance", fuelLevel: 30, nextMaintenance: "In Progress", capacity: 20000, currentLoad: 0 },
-];
-
-const routesData: DeliveryRoute[] = [
-  { id: "RT-001", name: "Downtown Circuit", stops: 8, distance: "45 km", estimatedTime: "3h 30m", assignedVehicle: "TRK-A01", status: "active", efficiency: 92 },
-  { id: "RT-002", name: "Industrial Zone", stops: 5, distance: "62 km", estimatedTime: "4h 15m", assignedVehicle: "TRK-B02", status: "active", efficiency: 87 },
-  { id: "RT-003", name: "Suburban Route A", stops: 12, distance: "78 km", estimatedTime: "5h 00m", status: "planned", efficiency: 0 },
-  { id: "RT-004", name: "Hospital Circuit", stops: 3, distance: "28 km", estimatedTime: "2h 00m", status: "completed", efficiency: 95 },
-  { id: "RT-005", name: "Shopping District", stops: 6, distance: "35 km", estimatedTime: "2h 45m", status: "planned", efficiency: 0 },
-];
+// Logistics models and status configs
 
 const statusConfig = {
   preparing: { label: "Preparing", color: "bg-muted text-muted-foreground", icon: Box },
@@ -202,48 +97,86 @@ const vehicleStatusConfig = {
   maintenance: { label: "Maintenance", color: "bg-warning/20 text-warning" },
 };
 
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { getShipments, createShipment, updateShipmentStatus, getVehicles, createVehicle, dispatchVehicle, getRoutes, createRoute, startRoute } from "@/lib/api";
+
 export default function Logistics() {
+  const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState<"shipments" | "fleet" | "routes">("shipments");
   const [selectedShipment, setSelectedShipment] = useState<Shipment | null>(null);
-  const [shipments, setShipments] = useState(shipmentsData);
-  const [vehicles, setVehicles] = useState(vehiclesData);
-  const [routes, setRoutes] = useState(routesData);
+  
+  // Queries
+  const { data: shipments = [] } = useQuery({
+    queryKey: ['shipments'],
+    queryFn: async () => (await getShipments()).data
+  });
+
+  const { data: vehicles = [] } = useQuery({
+    queryKey: ['vehicles'],
+    queryFn: async () => (await getVehicles()).data
+  });
+
+  const { data: routes = [] } = useQuery({
+    queryKey: ['routes'],
+    queryFn: async () => (await getRoutes()).data
+  });
+
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [showNewShipmentModal, setShowNewShipmentModal] = useState(false);
   const [showNewVehicleModal, setShowNewVehicleModal] = useState(false);
   const [showNewRouteModal, setShowNewRouteModal] = useState(false);
   const [filterStatus, setFilterStatus] = useState<string>("all");
 
+  // Mutations
+  const updateShipmentMutation = useMutation({
+    mutationFn: ({ id, status }: { id: number, status: string }) => updateShipmentStatus(id, status),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['shipments'] });
+      toast.success("Shipment Status Updated");
+    }
+  });
+
+  const dispatchVehicleMutation = useMutation({
+    mutationFn: (id: number) => dispatchVehicle(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['vehicles'] });
+      toast.success("Vehicle Dispatched");
+    }
+  });
+
+  const startRouteMutation = useMutation({
+    mutationFn: (id: number) => startRoute(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['routes'] });
+      toast.success("Route Started");
+    }
+  });
+
   const stats = {
     totalShipments: shipments.length,
-    inTransit: shipments.filter((s) => s.status === "in-transit").length,
-    delivered: shipments.filter((s) => s.status === "delivered").length,
-    delayed: shipments.filter((s) => s.status === "delayed").length,
+    inTransit: shipments.filter((s: any) => s.status === "in-transit").length,
+    delivered: shipments.filter((s: any) => s.status === "delivered").length,
+    delayed: shipments.filter((s: any) => s.status === "delayed").length,
   };
 
   const handleTrackShipment = (shipment: Shipment) => {
     setSelectedShipment(shipment);
-    toast.info("Tracking " + shipment.id, {
+    toast.info("Tracking " + (shipment.id || "N/A"), {
       description: `Current progress: ${shipment.progress}%`,
     });
   };
 
   const handleStartRoute = (routeId: string) => {
-    setRoutes(routes.map(r => r.id === routeId ? { ...r, status: "active" as const, efficiency: 85 } : r));
-    toast.success("Route Started", { description: `Route ${routeId} is now active` });
+    startRouteMutation.mutate(parseInt(routeId));
   };
 
   const handleDispatchVehicle = (vehicleId: string) => {
-    setVehicles(vehicles.map(v => v.id === vehicleId ? { ...v, status: "in-use" as const } : v));
-    toast.success("Vehicle Dispatched", { description: `${vehicleId} has been dispatched` });
+    dispatchVehicleMutation.mutate(parseInt(vehicleId));
   };
 
   const handleUpdateStatus = (shipmentId: string, newStatus: Shipment["status"]) => {
-    setShipments(shipments.map(s => 
-      s.id === shipmentId ? { ...s, status: newStatus, progress: newStatus === "delivered" ? 100 : s.progress } : s
-    ));
-    toast.success("Status Updated", { description: `Shipment ${shipmentId} marked as ${newStatus}` });
+    updateShipmentMutation.mutate({ id: parseInt(shipmentId), status: newStatus });
   };
 
   const handleExport = () => {
@@ -435,7 +368,7 @@ export default function Logistics() {
                         <div className="text-xs text-muted-foreground mb-4">
                           {shipment.items.map((item, i) => (
                             <span key={i}>
-                              {item.name} ({item.quantity.toLocaleString()})
+                              {item.name} (${(item.quantity || 0).toLocaleString()})
                               {i < shipment.items.length - 1 && ", "}
                             </span>
                           ))}
@@ -566,7 +499,7 @@ export default function Logistics() {
                           <div className="flex justify-between text-xs mb-1">
                             <span className="text-muted-foreground">Load Capacity</span>
                             <span className="text-foreground">
-                              {vehicle.currentLoad.toLocaleString()} / {vehicle.capacity.toLocaleString()} units
+                              {(vehicle.currentLoad || 0).toLocaleString()} / ${(vehicle.capacity || 0).toLocaleString()} units
                             </span>
                           </div>
                           <Progress value={(vehicle.currentLoad / vehicle.capacity) * 100} className="h-2" />
@@ -650,7 +583,7 @@ export default function Logistics() {
                         </tr>
                       </thead>
                       <tbody>
-                        {routesData.map((route, index) => (
+                        {(routes || []).map((route: any, index: number) => (
                           <motion.tr
                             key={route.id}
                             initial={{ opacity: 0, x: -20 }}
@@ -794,7 +727,7 @@ export default function Logistics() {
                         {selectedShipment.items.map((item, i) => (
                           <div key={i} className="flex justify-between text-sm">
                             <span className="text-foreground">{item.name}</span>
-                            <span className="text-muted-foreground">{item.quantity.toLocaleString()} units</span>
+                            <span className="text-muted-foreground">{(item.quantity || 0).toLocaleString()} units</span>
                           </div>
                         ))}
                       </div>

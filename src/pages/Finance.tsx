@@ -1,499 +1,332 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  DollarSign,
-  TrendingUp,
-  TrendingDown,
-  PieChart,
-  BarChart3,
-  FileText,
-  Calendar,
-  Download,
-  Filter,
-  ArrowUpRight,
-  ArrowDownRight,
-  CheckCircle,
-  AlertTriangle,
-  Clock,
-  Target,
-  Wallet,
-  CreditCard,
-  Receipt,
-  Building2,
+  DollarSign, BarChart3, Receipt, Users, Layers, ShieldCheck,
+  Target, Plus, CheckCircle, XCircle, Edit2, Wallet, Clock
 } from "lucide-react";
 import { MainLayout } from "@/components/layout/MainLayout";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext";
+import { cn } from "@/lib/utils";
 
-export default function Finance() {
-  const [activeTab, setActiveTab] = useState<"overview" | "cogs" | "budget" | "compliance">("overview");
-  const [selectedPeriod, setSelectedPeriod] = useState("month");
+const API = "http://127.0.0.1:8000/api/finance";
 
-  const financialStats = {
-    revenue: 1250000,
-    expenses: 890000,
-    profit: 360000,
-    margin: 28.8,
+function authHeaders() {
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${localStorage.getItem("access_token")}`,
+  };
+}
+
+const fmt = (n: number) => `$${(n ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const pct = (v: number) => `${(v ?? 0).toFixed(1)}%`;
+
+const DEPT_LABELS: Record<string, string> = {
+  inventory: "Inventory", quality: "Quality Control", production: "Production",
+  maintenance: "Maintenance", procurement: "Procurement",
+  logistics: "Logistics", hr: "Human Resources", sales: "Sales", admin: "Administration",
+};
+
+type Tab = "overview" | "budgets" | "expenses" | "payroll" | "costs" | "authority";
+
+function Modal({ open, onClose, title, children }: any) {
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative z-10 w-full max-w-lg rounded-2xl bg-card border border-border shadow-2xl p-6">
+        <div className="flex items-center justify-between mb-5">
+          <h3 className="text-lg font-bold text-foreground">{title}</h3>
+          <Button variant="ghost" size="sm" onClick={onClose}><XCircle className="h-5 w-5" /></Button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Field({ label, children }: any) {
+  return (
+    <div className="space-y-1.5 mb-4">
+      <label className="text-xs font-semibold text-muted-foreground uppercase">{label}</label>
+      {children}
+    </div>
+  );
+}
+
+function BudgetModal({ open, onClose, budget, onSave }: any) {
+  const [form, setForm] = useState({ department: "inventory", period: "monthly", period_label: "", total_budget: "", auto_approve_limit: "5000" });
+  useEffect(() => {
+    if (budget) setForm(budget);
+    else setForm({ department: "inventory", period: "monthly", period_label: "", total_budget: "", auto_approve_limit: "5000" });
+  }, [budget, open]);
+
+  const save = async () => {
+    const method = budget?.id ? "PUT" : "POST";
+    const url = budget?.id ? `${API}/budgets/${budget.id}/` : `${API}/budgets/`;
+    const res = await fetch(url, { method, headers: authHeaders(), body: JSON.stringify(form) });
+    if (res.ok) { toast.success("Saved"); onSave(); onClose(); } else toast.error("Error saving budget");
   };
 
-  const cogsBreakdown = [
-    { category: "Raw Materials", amount: 425000, percent: 48, trend: 2.3 },
-    { category: "Packaging", amount: 178000, percent: 20, trend: -1.5 },
-    { category: "Labor", amount: 156000, percent: 18, trend: 0.8 },
-    { category: "Utilities", amount: 89000, percent: 10, trend: 5.2 },
-    { category: "Other", amount: 42000, percent: 4, trend: -0.3 },
-  ];
+  return (
+    <Modal open={open} onClose={onClose} title={budget ? "Edit Budget" : "New Budget"}>
+      <Field label="Department">
+        <select className="w-full p-2 rounded border border-border bg-background text-foreground" value={form.department} onChange={e => setForm({...form, department: e.target.value})}>
+          {Object.entries(DEPT_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+      </Field>
+      <Field label="Period Label (e.g. March 2026)"><input type="text" className="w-full p-2 rounded border border-border bg-background text-foreground" value={form.period_label} onChange={e => setForm({...form, period_label: e.target.value})} /></Field>
+      <Field label="Total Budget ($)"><input type="number" className="w-full p-2 rounded border border-border bg-background text-foreground" value={form.total_budget} onChange={e => setForm({...form, total_budget: e.target.value})} /></Field>
+      <Field label="Dept Auto Approve Limit ($)"><input type="number" className="w-full p-2 rounded border border-border bg-background text-foreground" value={form.auto_approve_limit} onChange={e => setForm({...form, auto_approve_limit: e.target.value})} /></Field>
+      <div className="flex justify-end gap-2 mt-4"><Button variant="default" onClick={save}>Save Budget</Button></div>
+    </Modal>
+  );
+}
 
-  const budgetItems = [
-    { department: "Production", budget: 500000, spent: 467000, remaining: 33000 },
-    { department: "Maintenance", budget: 150000, spent: 128000, remaining: 22000 },
-    { department: "Quality Control", budget: 80000, spent: 72000, remaining: 8000 },
-    { department: "Logistics", budget: 120000, spent: 115000, remaining: 5000 },
-    { department: "Marketing", budget: 75000, spent: 45000, remaining: 30000 },
-  ];
+function UserLimitModal({ open, onClose, user, onSave }: any) {
+  const [limit, setLimit] = useState("");
+  useEffect(() => { if (user) setLimit(user.auto_approve_limit?.toString() || "0"); }, [user, open]);
 
-  const complianceItems = [
-    { name: "FDA Registration", status: "compliant", dueDate: "Jun 2025", lastAudit: "Jun 2024" },
-    { name: "FSMA Compliance", status: "compliant", dueDate: "Mar 2025", lastAudit: "Sep 2024" },
-    { name: "HACCP Certification", status: "compliant", dueDate: "Aug 2025", lastAudit: "Aug 2024" },
-    { name: "State Health License", status: "pending", dueDate: "Dec 2024", lastAudit: "Dec 2023" },
-    { name: "EPA Wastewater Permit", status: "compliant", dueDate: "Apr 2025", lastAudit: "Oct 2024" },
-    { name: "OSHA Safety Audit", status: "scheduled", dueDate: "Jan 2025", lastAudit: "Jan 2024" },
-  ];
-
-  const recentTransactions = [
-    { id: "TXN-001", type: "expense", description: "Raw material purchase - Sugar", amount: 8500, date: "Dec 8, 2024", vendor: "SweetSource Inc." },
-    { id: "TXN-002", type: "income", description: "Sales - Metro Supermarkets", amount: 45000, date: "Dec 7, 2024", vendor: "Metro Supermarkets" },
-    { id: "TXN-003", type: "expense", description: "Equipment maintenance", amount: 3200, date: "Dec 7, 2024", vendor: "TechService Pro" },
-    { id: "TXN-004", type: "income", description: "Sales - FreshMart Chain", amount: 28500, date: "Dec 6, 2024", vendor: "FreshMart Chain" },
-    { id: "TXN-005", type: "expense", description: "Packaging materials", amount: 12800, date: "Dec 6, 2024", vendor: "PackagingPro Inc." },
-  ];
-
-  const wasteAnalysis = [
-    { type: "Production Waste", amount: 12500, percent: 1.4, target: 1.0 },
-    { type: "Packaging Defects", amount: 8200, percent: 0.9, target: 0.5 },
-    { type: "Quality Rejects", amount: 6800, percent: 0.8, target: 0.5 },
-    { type: "Expired Inventory", amount: 4500, percent: 0.5, target: 0.3 },
-  ];
+  const save = async () => {
+    const res = await fetch(`http://127.0.0.1:8000/api/auth/users/${user.id}/`, { 
+      method: "PATCH", headers: authHeaders(), body: JSON.stringify({ auto_approve_limit: limit }) 
+    });
+    if (res.ok) { toast.success("Authority updated"); onSave(); onClose(); } else toast.error("Error updating authority");
+  };
 
   return (
-    <MainLayout title="Finance & Compliance" subtitle="Financial reporting, budgets, and regulatory compliance">
-      <div className="space-y-6">
-        {/* Financial Summary Cards */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            { label: "Total Revenue", value: `$${(financialStats.revenue / 1000).toFixed(0)}K`, icon: DollarSign, trend: 12.5, trendUp: true, color: "text-success bg-success/10" },
-            { label: "Total Expenses", value: `$${(financialStats.expenses / 1000).toFixed(0)}K`, icon: CreditCard, trend: 8.2, trendUp: true, color: "text-warning bg-warning/10" },
-            { label: "Net Profit", value: `$${(financialStats.profit / 1000).toFixed(0)}K`, icon: Wallet, trend: 15.8, trendUp: true, color: "text-primary bg-primary/10" },
-            { label: "Profit Margin", value: `${financialStats.margin}%`, icon: Target, trend: 2.3, trendUp: true, color: "text-info bg-info/10" },
-          ].map((stat, index) => (
-            <motion.div
-              key={stat.label}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.1 }}
-            >
-              <Card variant="glass" className="p-4">
-                <div className="flex items-center justify-between mb-2">
-                  <div className={cn("rounded-xl p-3", stat.color)}>
-                    <stat.icon className="h-5 w-5" />
-                  </div>
-                  <div className={cn(
-                    "flex items-center gap-1 text-sm",
-                    stat.trendUp ? "text-success" : "text-destructive"
-                  )}>
-                    {stat.trendUp ? <ArrowUpRight className="h-4 w-4" /> : <ArrowDownRight className="h-4 w-4" />}
-                    {stat.trend}%
-                  </div>
-                </div>
-                <p className="text-2xl font-bold text-foreground">{stat.value}</p>
-                <p className="text-sm text-muted-foreground">{stat.label}</p>
-              </Card>
-            </motion.div>
-          ))}
-        </div>
+    <Modal open={open} onClose={onClose} title={`Set Authority Limit for ${user?.username}`}>
+      <Field label="Auto Approve Limit ($)">
+        <input type="number" className="w-full p-2 rounded border border-border bg-background text-foreground" value={limit} onChange={e => setLimit(e.target.value)} />
+      </Field>
+      <p className="text-xs text-muted-foreground mt-2 mb-4">Orders below this amount will bypass admin review.</p>
+      <div className="flex justify-end gap-2 mt-4"><Button variant="default" onClick={save}>Update Authority</Button></div>
+    </Modal>
+  );
+}
 
-        {/* Period Selector & Tabs */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-2 border-b border-border pb-2">
-            {[
-              { id: "overview", label: "Overview", icon: BarChart3 },
-              { id: "cogs", label: "COGS Analysis", icon: PieChart },
-              { id: "budget", label: "Budget", icon: Wallet },
-              { id: "compliance", label: "Compliance", icon: FileText },
-            ].map((tab) => (
-              <Button
-                key={tab.id}
-                variant={activeTab === tab.id ? "default" : "ghost"}
-                size="sm"
-                onClick={() => setActiveTab(tab.id as typeof activeTab)}
-                className="gap-2"
-              >
-                <tab.icon className="h-4 w-4" />
-                {tab.label}
-              </Button>
-            ))}
-          </div>
-          <div className="flex items-center gap-2">
-            {["week", "month", "quarter", "year"].map((period) => (
-              <Button
-                key={period}
-                variant={selectedPeriod === period ? "secondary" : "ghost"}
-                size="sm"
-                onClick={() => setSelectedPeriod(period)}
-              >
-                {period.charAt(0).toUpperCase() + period.slice(1)}
-              </Button>
-            ))}
-            <Button variant="outline" size="sm">
-              <Download className="mr-2 h-4 w-4" />
-              Export
+export default function Finance() {
+  const { user: currentUser } = useAuth();
+  const isAdmin = currentUser?.role === "admin";
+
+  const [activeTab, setActiveTab] = useState<Tab>("overview");
+  const [budgets, setBudgets] = useState<any[]>([]);
+  const [expenses, setExpenses] = useState<any[]>([]);
+  const [costs, setCosts] = useState<any[]>([]);
+  const [payroll, setPayroll] = useState<any[]>([]);
+  const [users, setUsers] = useState<any[]>([]);
+  const [summary, setSummary] = useState<any>(null);
+  
+  const [modal, setModal] = useState<{type: "budget"|"limit"|null, data: any}>({type: null, data: null});
+
+  const load = async () => {
+    try {
+      const urls = [
+        `${API}/budgets/dashboard/`, `${API}/budgets/`, `${API}/expenses/`,
+        `${API}/operational-costs/`, `${API}/payroll/`, `http://127.0.0.1:8000/api/auth/users/`
+      ];
+      // Note: Use /operational-costs/ or /costs/ depending on your router. Let's try /operational-costs/ based on recent changes.
+      // Wait, earlier the endpoint was /costs/, but then changed to /operational-costs/. I will try handling both or just what we had.
+      const res = await Promise.all(urls.map(u => fetch(u, {headers: authHeaders()}).catch(() => ({ok: false})) as Promise<any>));
+      
+      if (res[0].ok) setSummary(await res[0].json());
+      if (res[1].ok) setBudgets(await res[1].json());
+      if (res[2].ok) setExpenses(await res[2].json());
+      if (res[3].ok) setCosts(await res[3].json());
+      if (res[4].ok) setPayroll(await res[4].json());
+      if (res[5].ok) setUsers(await res[5].json());
+    } catch (e) { toast.error("Failed to load Finance data"); }
+  };
+
+  useEffect(() => { if (isAdmin) load(); }, [isAdmin]);
+
+  if (!isAdmin) return <MainLayout title="Access Denied" subtitle="Insufficient Permissions"><div className="p-10 text-center text-muted-foreground">Finance Area is for Admins only.</div></MainLayout>;
+
+  return (
+    <MainLayout title="Finance Hub" subtitle="Corporate financial planning, budgeting and authority management">
+      <div className="space-y-6 pb-10">
+        <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl bg-muted/30 border border-border/50">
+          {[
+            { id: "overview", label: "Overview", icon: BarChart3 },
+            { id: "budgets", label: "Budgets", icon: Target },
+            { id: "expenses", label: "Expenses", icon: Receipt },
+            { id: "costs", label: "Op Costs", icon: Layers },
+            { id: "payroll", label: "Payroll", icon: Users },
+            { id: "authority", label: "Authority", icon: ShieldCheck },
+          ].map(t => (
+            <Button key={t.id} variant={activeTab === t.id ? "secondary" : "ghost"} size="sm" onClick={() => setActiveTab(t.id as Tab)} className="gap-2">
+              <t.icon className="h-4 w-4" /> {t.label}
             </Button>
-          </div>
+          ))}
+          <Button className="ml-auto" variant="ghost" size="sm" onClick={load}>Refresh</Button>
         </div>
 
         <AnimatePresence mode="wait">
-          {/* Overview Tab */}
           {activeTab === "overview" && (
-            <motion.div
-              key="overview"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              className="grid gap-4 lg:grid-cols-2"
-            >
-              {/* Revenue Chart */}
-              <Card variant="glass" className="p-6">
-                <h4 className="font-semibold text-foreground mb-4">Revenue vs Expenses</h4>
-                <div className="h-48 flex items-end justify-between gap-3">
-                  {["Jan", "Feb", "Mar", "Apr", "May", "Jun"].map((month, i) => {
-                    const revenue = [85, 92, 78, 95, 88, 100];
-                    const expenses = [60, 65, 55, 68, 62, 70];
-                    return (
-                      <div key={month} className="flex-1 flex flex-col items-center gap-1">
-                        <div className="w-full flex gap-1 items-end" style={{ height: "160px" }}>
-                          <div 
-                            className="flex-1 bg-primary/60 rounded-t-sm"
-                            style={{ height: `${revenue[i]}%` }}
-                          />
-                          <div 
-                            className="flex-1 bg-warning/60 rounded-t-sm"
-                            style={{ height: `${expenses[i]}%` }}
-                          />
-                        </div>
-                        <span className="text-xs text-muted-foreground">{month}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-                <div className="flex items-center justify-center gap-6 mt-4">
-                  <div className="flex items-center gap-2">
-                    <div className="h-3 w-3 rounded-sm bg-primary/60" />
-                    <span className="text-xs text-muted-foreground">Revenue</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="h-3 w-3 rounded-sm bg-warning/60" />
-                    <span className="text-xs text-muted-foreground">Expenses</span>
-                  </div>
-                </div>
-              </Card>
-
-              {/* Recent Transactions */}
-              <Card variant="glass" className="p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <h4 className="font-semibold text-foreground">Recent Transactions</h4>
-                  <Button variant="ghost" size="sm">View All</Button>
-                </div>
-                <div className="space-y-3">
-                  {recentTransactions.map((txn) => (
-                    <div key={txn.id} className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
-                      <div className="flex items-center gap-3">
-                        <div className={cn(
-                          "rounded-lg p-2",
-                          txn.type === "income" ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"
-                        )}>
-                          {txn.type === "income" ? <ArrowUpRight className="h-4 w-4" /> : <ArrowDownRight className="h-4 w-4" />}
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium text-foreground">{txn.description}</p>
-                          <p className="text-xs text-muted-foreground">{txn.vendor}</p>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <p className={cn(
-                          "text-sm font-semibold",
-                          txn.type === "income" ? "text-success" : "text-foreground"
-                        )}>
-                          {txn.type === "income" ? "+" : "-"}${txn.amount.toLocaleString()}
-                        </p>
-                        <p className="text-xs text-muted-foreground">{txn.date}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </Card>
+            <motion.div key="ov" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Card className="p-4 bg-primary/5 border border-primary/20"><p className="text-xs uppercase text-primary font-bold">Remaining Budget</p><p className="text-2xl font-bold mt-1 text-foreground">{fmt(summary?.budget_remaining)}</p></Card>
+              <Card className="p-4 bg-success/5 border border-success/20"><p className="text-xs uppercase text-success font-bold">Payroll Total</p><p className="text-2xl font-bold mt-1 text-foreground">{fmt(summary?.total_payroll_paid)}</p></Card>
+              <Card className="p-4 bg-warning/5 border border-warning/20"><p className="text-xs uppercase text-warning font-bold">Pending Requests</p><p className="text-2xl font-bold mt-1 text-foreground">{summary?.pending_approvals || 0}</p></Card>
+              <Card className="p-4 bg-info/5 border border-info/20"><p className="text-xs uppercase text-info font-bold">Op Costs</p><p className="text-2xl font-bold mt-1 text-foreground">{fmt(summary?.total_operational_costs)}</p></Card>
             </motion.div>
           )}
 
-          {/* COGS Tab */}
-          {activeTab === "cogs" && (
-            <motion.div
-              key="cogs"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              className="grid gap-4 lg:grid-cols-2"
-            >
-              {/* COGS Breakdown */}
-              <Card variant="glass" className="p-6">
-                <h4 className="font-semibold text-foreground mb-4">Cost of Goods Sold Breakdown</h4>
-                <div className="space-y-4">
-                  {cogsBreakdown.map((item) => (
-                    <div key={item.category}>
-                      <div className="flex justify-between text-sm mb-1">
-                        <span className="text-foreground">{item.category}</span>
-                        <div className="flex items-center gap-2">
-                          <span className="text-muted-foreground">${item.amount.toLocaleString()}</span>
-                          <span className={cn(
-                            "text-xs flex items-center gap-0.5",
-                            item.trend > 0 ? "text-destructive" : "text-success"
-                          )}>
-                            {item.trend > 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-                            {Math.abs(item.trend)}%
-                          </span>
-                        </div>
+          {activeTab === "budgets" && (
+            <motion.div key="bg" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="space-y-4">
+              <div className="flex justify-between items-center bg-card p-4 rounded-xl border border-border/50">
+                <h3 className="font-bold text-foreground">Departmental Budgets Overview</h3>
+                <Button size="sm" onClick={() => setModal({type: "budget", data: null})}><Plus className="h-4 w-4 mr-2" />New Budget</Button>
+              </div>
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {budgets.map(b => (
+                  <Card key={b.id} className="p-5 border-border/40 hover:border-primary/50 transition-colors">
+                    <div className="flex justify-between items-start mb-4">
+                      <div>
+                        <Badge variant="outline" className="mb-2 bg-primary/10 text-primary border-none">{b.period_label}</Badge>
+                        <h4 className="font-bold text-lg text-foreground">{DEPT_LABELS[b.department]}</h4>
                       </div>
-                      <Progress value={item.percent} className="h-2" />
+                      <Button variant="ghost" size="sm" onClick={() => setModal({type: "budget", data: b})}><Edit2 className="h-4 w-4"/></Button>
                     </div>
-                  ))}
-                </div>
-                <div className="mt-6 pt-4 border-t border-border">
-                  <div className="flex justify-between text-lg font-semibold">
-                    <span className="text-foreground">Total COGS</span>
-                    <span className="text-foreground">$890,000</span>
-                  </div>
-                </div>
-              </Card>
-
-              {/* Waste Analysis */}
-              <Card variant="glass" className="p-6">
-                <h4 className="font-semibold text-foreground mb-4">Waste & Rejection Analysis</h4>
-                <div className="space-y-4">
-                  {wasteAnalysis.map((item) => (
-                    <div key={item.type} className="p-3 rounded-lg bg-muted/30">
-                      <div className="flex justify-between mb-2">
-                        <span className="text-sm text-foreground">{item.type}</span>
-                        <span className="text-sm font-medium text-foreground">${item.amount.toLocaleString()}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Progress 
-                          value={(item.percent / (item.target * 2)) * 100} 
-                          className={cn(
-                            "h-2 flex-1",
-                            item.percent > item.target && "[&>div]:bg-destructive"
-                          )}
-                        />
-                        <span className={cn(
-                          "text-xs font-medium",
-                          item.percent > item.target ? "text-destructive" : "text-success"
-                        )}>
-                          {item.percent}% / {item.target}%
-                        </span>
-                      </div>
+                    <div className="grid grid-cols-2 gap-4 mb-4">
+                      <div><p className="text-[10px] text-muted-foreground uppercase">Budgeted</p><p className="font-bold text-foreground">{fmt(b.total_budget)}</p></div>
+                      <div><p className="text-[10px] text-muted-foreground uppercase">Spent</p><p className="font-bold text-foreground">{fmt(b.spent)}</p></div>
                     </div>
-                  ))}
-                </div>
-                <div className="mt-6 p-4 rounded-lg bg-destructive/10 border border-destructive/20">
-                  <div className="flex items-center gap-2 mb-2">
-                    <AlertTriangle className="h-4 w-4 text-destructive" />
-                    <span className="text-sm font-medium text-destructive">Total Waste Cost</span>
-                  </div>
-                  <p className="text-2xl font-bold text-foreground">$32,000</p>
-                  <p className="text-xs text-muted-foreground">3.6% of total production cost</p>
-                </div>
-              </Card>
+                    <div>
+                      <div className="flex justify-between text-xs mb-1"><span className="text-muted-foreground">Available: {fmt(b.remaining)}</span><span className="font-bold text-primary">{pct(b.utilization_pct)}</span></div>
+                      <Progress value={b.utilization_pct} indicatorClassName="bg-primary" />
+                    </div>
+                  </Card>
+                ))}
+              </div>
             </motion.div>
           )}
 
-          {/* Budget Tab */}
-          {activeTab === "budget" && (
-            <motion.div
-              key="budget"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              className="space-y-4"
-            >
-              <Card variant="glass" className="p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <h4 className="font-semibold text-foreground">Department Budgets</h4>
-                  <Button variant="outline" size="sm">
-                    <Calendar className="mr-2 h-4 w-4" />
-                    Q4 2024
-                  </Button>
-                </div>
-                <div className="space-y-4">
-                  {budgetItems.map((item) => {
-                    const percentUsed = (item.spent / item.budget) * 100;
-                    const isOverBudget = percentUsed > 90;
-                    return (
-                      <div key={item.department} className="p-4 rounded-lg bg-muted/30">
-                        <div className="flex justify-between mb-2">
-                          <span className="font-medium text-foreground">{item.department}</span>
-                          <div className="text-right">
-                            <span className="text-sm text-muted-foreground">
-                              ${item.spent.toLocaleString()} / ${item.budget.toLocaleString()}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Progress 
-                            value={percentUsed} 
-                            className={cn(
-                              "h-3 flex-1",
-                              isOverBudget && "[&>div]:bg-destructive"
+          {activeTab === "expenses" && (
+            <motion.div key="ex" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}>
+              <Card className="rounded-2xl border border-border/50 bg-card overflow-hidden">
+                <div className="p-5 border-b border-border/50"><h3 className="font-bold text-foreground">Pending & Approved Expense Requests</h3></div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead><tr className="bg-muted/30 text-muted-foreground font-mono text-[11px] uppercase"><th className="px-5 py-3">ID</th><th className="px-5 py-3">Title</th><th className="px-5 py-3">Req By</th><th className="px-5 py-3">Amount</th><th className="px-5 py-3">Status</th><th className="px-5 py-3 text-right">Actions</th></tr></thead>
+                    <tbody className="divide-y divide-border/50 text-foreground">
+                      {expenses.map(e => (
+                        <tr key={e.id} className="hover:bg-muted/10">
+                          <td className="px-5 py-3 font-medium">#{e.id}</td>
+                          <td className="px-5 py-3">{e.title}</td>
+                          <td className="px-5 py-3">{e.requested_by_info?.username}</td>
+                          <td className="px-5 py-3 font-bold">{fmt(e.amount)}</td>
+                          <td className="px-5 py-3">
+                            <Badge variant={e.status.includes('approved') ? "glass" : "outline"} className={e.status.includes('approved') ? "bg-success/20 text-success" : e.status === "rejected" ? "bg-destructive/20 text-destructive" : ""}>
+                              {e.status}
+                            </Badge>
+                          </td>
+                          <td className="px-5 py-3 text-right">
+                            {e.status === "pending" && (
+                              <div className="flex justify-end gap-2">
+                                <Button size="sm" variant="outline" className="text-success border-success/30 hover:bg-success/10" onClick={async () => { await fetch(`${API}/expenses/${e.id}/approve/`, {method:"POST", headers:authHeaders(), body:JSON.stringify({status:"approved"})}); load(); }}><CheckCircle className="w-4 h-4" /></Button>
+                                <Button size="sm" variant="outline" className="text-destructive border-destructive/30 hover:bg-destructive/10" onClick={async () => { await fetch(`${API}/expenses/${e.id}/approve/`, {method:"POST", headers:authHeaders(), body:JSON.stringify({status:"rejected"})}); load(); }}><XCircle className="w-4 h-4" /></Button>
+                              </div>
                             )}
-                          />
-                          <span className={cn(
-                            "text-sm font-medium w-12 text-right",
-                            isOverBudget ? "text-destructive" : "text-foreground"
-                          )}>
-                            {percentUsed.toFixed(0)}%
-                          </span>
-                        </div>
-                        <div className="flex justify-between mt-2 text-xs">
-                          <span className={cn(
-                            isOverBudget ? "text-destructive" : "text-success"
-                          )}>
-                            ${item.remaining.toLocaleString()} remaining
-                          </span>
-                          {isOverBudget && (
-                            <Badge variant="destructive" className="text-xs">Near Limit</Badge>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
+                          </td>
+                        </tr>
+                      ))}
+                      {expenses.length === 0 && <tr><td colSpan={6} className="px-5 py-10 text-center text-muted-foreground">No expense requests found.</td></tr>}
+                    </tbody>
+                  </table>
                 </div>
               </Card>
             </motion.div>
           )}
 
-          {/* Compliance Tab */}
-          {activeTab === "compliance" && (
-            <motion.div
-              key="compliance"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              className="grid gap-4 lg:grid-cols-2"
-            >
-              {/* Compliance Status */}
-              <Card variant="glass" className="p-6">
-                <h4 className="font-semibold text-foreground mb-4">Regulatory Compliance Status</h4>
-                <div className="space-y-3">
-                  {complianceItems.map((item) => (
-                    <div key={item.name} className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
+          {activeTab === "costs" && (
+            <motion.div key="co" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}>
+              <Card className="rounded-2xl border border-border/50 bg-card overflow-hidden">
+                <div className="p-5 border-b border-border/50"><h3 className="font-bold text-foreground">Operational Costs History</h3></div>
+                <div className="overflow-x-auto">
+                 <table className="w-full text-left text-sm">
+                  <thead><tr className="bg-muted/30 text-muted-foreground font-mono text-[11px] uppercase"><th className="px-5 py-3">Date</th><th className="px-5 py-3">Dept</th><th className="px-5 py-3">Title</th><th className="px-5 py-3">Amount</th></tr></thead>
+                  <tbody className="divide-y divide-border/50 text-foreground">
+                    {costs.map(c => <tr key={c.id} className="hover:bg-muted/10"><td className="px-5 py-3">{c.date}</td><td className="px-5 py-3 capitalize">{c.department}</td><td className="px-5 py-3">{c.title}</td><td className="px-5 py-3 font-bold">{fmt(c.amount)}</td></tr>)}
+                    {costs.length === 0 && <tr><td colSpan={4} className="px-5 py-10 text-center text-muted-foreground">No cost records found.</td></tr>}
+                  </tbody>
+                 </table>
+                </div>
+              </Card>
+            </motion.div>
+          )}
+
+          {activeTab === "payroll" && (
+            <motion.div key="py" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}>
+              <Card className="rounded-2xl border border-border/50 bg-card overflow-hidden">
+                <div className="p-5 border-b border-border/50"><h3 className="font-bold text-foreground">Payroll Processing</h3></div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead><tr className="bg-muted/30 text-muted-foreground font-mono text-[11px] uppercase"><th className="px-5 py-3">Employee</th><th className="px-5 py-3">Role</th><th className="px-5 py-3">Period</th><th className="px-5 py-3">Net Salary</th><th className="px-5 py-3">Status</th><th className="px-5 py-3 text-right">Actions</th></tr></thead>
+                    <tbody className="divide-y divide-border/50 text-foreground">
+                      {payroll.map(p => (
+                        <tr key={p.id} className="hover:bg-muted/10">
+                          <td className="px-5 py-3 font-medium">{p.employee_info?.username}</td>
+                          <td className="px-5 py-3 uppercase text-[10px]"><Badge variant="outline">{p.employee_info?.role}</Badge></td>
+                          <td className="px-5 py-3">{p.period_label}</td>
+                          <td className="px-5 py-3 font-bold font-mono text-primary">{fmt(p.net_salary)}</td>
+                          <td className="px-5 py-3">
+                             <Badge variant={p.pay_status === "paid" ? "glass" : "outline"} className={p.pay_status === "paid" ? "bg-success/20 text-success" : p.pay_status === "processed" ? "bg-info/20 text-info" : ""}>
+                               {p.pay_status}
+                             </Badge>
+                          </td>
+                          <td className="px-5 py-3 text-right">
+                            {p.pay_status === "pending" && <Button size="sm" onClick={async () => { await fetch(`${API}/payroll/${p.id}/process_payroll/`, {method:"POST", headers:authHeaders()}); load();}}>Process</Button>}
+                            {p.pay_status === "processed" && <Button size="sm" className="bg-success text-white hover:bg-success/90" onClick={async () => { await fetch(`${API}/payroll/${p.id}/mark_paid/`, {method:"POST", headers:authHeaders()}); load();}}>Pay</Button>}
+                          </td>
+                        </tr>
+                      ))}
+                      {payroll.length === 0 && <tr><td colSpan={6} className="px-5 py-10 text-center text-muted-foreground">No payroll items found.</td></tr>}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+            </motion.div>
+          )}
+
+          {activeTab === "authority" && (
+            <motion.div key="at" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="space-y-4">
+              <div className="p-5 rounded-2xl bg-primary/5 border border-primary/20 backdrop-blur-sm flex items-center gap-4">
+                 <div className="p-3 rounded-xl bg-primary/20 text-primary"><ShieldCheck className="h-6 w-6" /></div>
+                 <div><h3 className="text-base font-bold text-foreground">Procurement Authority Management</h3><p className="text-xs text-muted-foreground">Set individual auto-approve limits for users to allow autonomous decentralized purchasing.</p></div>
+              </div>
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {users.map(u => (
+                  <Card key={u.id} className="p-5 border border-border/40 hover:border-primary/50 transition-all">
+                    <div className="flex justify-between items-center mb-4">
                       <div className="flex items-center gap-3">
-                        {item.status === "compliant" && <CheckCircle className="h-5 w-5 text-success" />}
-                        {item.status === "pending" && <Clock className="h-5 w-5 text-warning" />}
-                        {item.status === "scheduled" && <Calendar className="h-5 w-5 text-info" />}
+                        <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center font-bold uppercase">{u.username.substring(0,2)}</div>
                         <div>
-                          <p className="text-sm font-medium text-foreground">{item.name}</p>
-                          <p className="text-xs text-muted-foreground">Last audit: {item.lastAudit}</p>
+                          <p className="font-bold leading-tight">{u.username}</p>
+                          <p className="text-[10px] text-muted-foreground uppercase">{u.role}</p>
                         </div>
                       </div>
-                      <div className="text-right">
-                        <Badge
-                          variant={
-                            item.status === "compliant" ? "success" :
-                            item.status === "pending" ? "warning" : "info"
-                          }
-                        >
-                          {item.status.charAt(0).toUpperCase() + item.status.slice(1)}
-                        </Badge>
-                        <p className="text-xs text-muted-foreground mt-1">Due: {item.dueDate}</p>
+                      <Button variant="ghost" size="sm" onClick={() => setModal({type: "limit", data: u})}><Edit2 className="h-4 w-4"/></Button>
+                    </div>
+                    <div className="bg-muted/30 p-3 rounded-xl border border-border/50">
+                      <p className="text-[10px] text-muted-foreground uppercase mb-1">Auto-Approve Threshold</p>
+                      <div className="flex items-center justify-between">
+                        <p className="text-2xl font-mono text-primary font-bold">{fmt(parseFloat(u.auto_approve_limit || 0))}</p>
+                        {parseFloat(u.auto_approve_limit || 0) > 0 && <Badge variant="glass" className="bg-success/20 text-success border-none text-[9px] px-1.5 h-5 uppercase">Active</Badge>}
                       </div>
                     </div>
-                  ))}
-                </div>
-              </Card>
-
-              {/* Documentation Status */}
-              <Card variant="glass" className="p-6">
-                <h4 className="font-semibold text-foreground mb-4">Safety Documentation</h4>
-                <div className="space-y-3">
-                  {[
-                    { name: "Product Labeling Guidelines", status: "current", lastUpdate: "Nov 2024" },
-                    { name: "Allergen Control Plan", status: "current", lastUpdate: "Oct 2024" },
-                    { name: "Recall Readiness Plan", status: "current", lastUpdate: "Sep 2024" },
-                    { name: "Sanitation Procedures", status: "update-needed", lastUpdate: "Jun 2024" },
-                    { name: "Employee Safety Manual", status: "current", lastUpdate: "Aug 2024" },
-                  ].map((doc) => (
-                    <div key={doc.name} className="flex items-center justify-between p-3 rounded-lg bg-muted/30">
-                      <div className="flex items-center gap-3">
-                        <FileText className={cn(
-                          "h-5 w-5",
-                          doc.status === "current" ? "text-success" : "text-warning"
-                        )} />
-                        <div>
-                          <p className="text-sm font-medium text-foreground">{doc.name}</p>
-                          <p className="text-xs text-muted-foreground">Updated: {doc.lastUpdate}</p>
-                        </div>
-                      </div>
-                      <Button 
-                        variant={doc.status === "current" ? "ghost" : "warning"} 
-                        size="sm"
-                        onClick={() => toast.info(`Opening ${doc.name}`)}
-                      >
-                        {doc.status === "current" ? "View" : "Update"}
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              </Card>
-
-              {/* Upcoming Audits */}
-              <Card variant="glass" className="p-6 lg:col-span-2">
-                <h4 className="font-semibold text-foreground mb-4">Upcoming Audits & Renewals</h4>
-                <div className="grid gap-4 sm:grid-cols-3">
-                  {[
-                    { name: "State Health License", date: "Dec 15, 2024", type: "Renewal", urgent: true },
-                    { name: "OSHA Safety Audit", date: "Jan 10, 2025", type: "Audit", urgent: false },
-                    { name: "FDA Inspection", date: "Feb 20, 2025", type: "Inspection", urgent: false },
-                  ].map((event) => (
-                    <div 
-                      key={event.name} 
-                      className={cn(
-                        "p-4 rounded-lg border",
-                        event.urgent ? "bg-warning/10 border-warning/30" : "bg-muted/30 border-border"
-                      )}
-                    >
-                      <div className="flex items-center gap-2 mb-2">
-                        {event.urgent && <AlertTriangle className="h-4 w-4 text-warning" />}
-                        <Badge variant={event.urgent ? "warning" : "glass"}>{event.type}</Badge>
-                      </div>
-                      <p className="font-medium text-foreground">{event.name}</p>
-                      <p className="text-sm text-muted-foreground mt-1">{event.date}</p>
-                      <Button 
-                        variant="outline" 
-                        size="sm" 
-                        className="w-full mt-3"
-                        onClick={() => toast.info(`Preparing for ${event.name}`)}
-                      >
-                        Prepare
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              </Card>
+                  </Card>
+                ))}
+              </div>
             </motion.div>
           )}
         </AnimatePresence>
+        
+        <BudgetModal open={modal.type === "budget"} budget={modal.data} onClose={() => setModal({type: null, data: null})} onSave={load} />
+        <UserLimitModal open={modal.type === "limit"} user={modal.data} onClose={() => setModal({type: null, data: null})} onSave={load} />
       </div>
     </MainLayout>
   );

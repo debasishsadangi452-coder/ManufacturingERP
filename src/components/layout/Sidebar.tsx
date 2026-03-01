@@ -18,6 +18,7 @@ import {
   HelpCircle,
   Bell,
   LogOut,
+  ShieldCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -30,23 +31,53 @@ interface NavItem {
   path: string;
   badge?: string;
   badgeVariant?: "default" | "warning" | "success" | "destructive";
+  roles?: string[];
 }
 
-const mainNavItems: NavItem[] = [
-  { title: "Dashboard", icon: LayoutDashboard, path: "/" },
-  { title: "Production", icon: Factory, path: "/production", badge: "Live", badgeVariant: "warning" },
-  { title: "Inventory", icon: Package, path: "/inventory" },
-  { title: "Procurement", icon: ShoppingCart, path: "/procurement" },
-  { title: "Quality Control", icon: ClipboardCheck, path: "/quality" },
-  { title: "Maintenance", icon: Wrench, path: "/maintenance" },
-  { title: "Logistics", icon: Truck, path: "/logistics" },
-  { title: "Workforce", icon: Users, path: "/workforce" },
-  { title: "AI & Automation", icon: Brain, path: "/ai" },
-  { title: "Finance", icon: DollarSign, path: "/finance" },
+interface NavGroup {
+  label?: string;
+  items: NavItem[];
+}
+
+const navGroups: NavGroup[] = [
+  {
+    items: [
+      { title: "Dashboard", icon: LayoutDashboard, path: "/" },
+    ]
+  },
+  {
+    label: "Operations",
+    items: [
+      { title: "Production", icon: Factory, path: "/production", badge: "Live", badgeVariant: "warning", roles: ["admin", "production"] },
+      { title: "Inventory", icon: Package, path: "/inventory", roles: ["admin", "store", "production"] },
+      { title: "Procurement", icon: ShoppingCart, path: "/procurement", roles: ["admin", "store"] },
+      { title: "Quality Control", icon: ClipboardCheck, path: "/quality", roles: ["admin", "quality"] },
+      { title: "Maintenance", icon: Wrench, path: "/maintenance", roles: ["admin", "production", "quality"] },
+    ]
+  },
+  {
+    label: "Sales & Fulfillment",
+    items: [
+      { title: "Sales", icon: ShoppingCart, path: "/sales", roles: ["admin", "sales"] },
+      { title: "Logistics", icon: Truck, path: "/logistics", roles: ["admin", "sales", "store"] },
+    ]
+  },
+  {
+    label: "Management",
+    items: [
+      { title: "Workforce", icon: Users, path: "/workforce" },
+      { title: "Finance", icon: DollarSign, path: "/finance", roles: ["admin"] },
+      { title: "AI & Automation", icon: Brain, path: "/ai", roles: ["admin", "production"] },
+      { title: "Audit Logs", icon: ShieldCheck, path: "/audit-logs", roles: ["admin"] },
+    ]
+  }
 ];
 
+// Flat list for backward compatibility
+const mainNavItems: NavItem[] = navGroups.flatMap(g => g.items);
+
 const bottomNavItems: NavItem[] = [
-  { title: "Settings", icon: Settings, path: "/settings" },
+  { title: "Settings", icon: Settings, path: "/settings", roles: ["admin"] },
   { title: "Help & Support", icon: HelpCircle, path: "/help" },
 ];
 
@@ -54,12 +85,22 @@ export function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
 
   const handleLogout = () => {
     logout();
     navigate("/login");
   };
+
+  const filteredMainNavItems = mainNavItems.filter(item => 
+    !item.roles || (user && item.roles.includes(user.role))
+  );
+
+  const filteredBottomNavItems = bottomNavItems.filter(item => 
+    !item.roles || (user && item.roles.includes(user.role))
+  );
+
+  const userInitials = user ? (user.first_name && user.last_name ? `${user.first_name[0]}${user.last_name[0]}` : user.username.substring(0, 2).toUpperCase()) : "??";
 
   return (
     <motion.aside
@@ -100,55 +141,136 @@ export function Sidebar() {
       </div>
 
       {/* Main Navigation */}
-      <nav className="flex-1 overflow-y-auto p-3">
-        <ul className="space-y-1">
-          {mainNavItems.map((item) => {
-            const isActive = location.pathname === item.path;
-            return (
-              <li key={item.path}>
-                <NavLink
-                  to={item.path}
-                  className={cn(
-                    "group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-200",
-                    isActive
-                      ? "bg-sidebar-accent text-sidebar-primary"
-                      : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+      <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+        {navGroups.map((group, groupIdx) => {
+          // Filter items by role
+          const visibleItems = group.items.filter(item =>
+            !item.roles || (user && item.roles.includes(user.role))
+          );
+          if (visibleItems.length === 0) return null;
+
+          return (
+            <div key={groupIdx}>
+              {/* Group separator + label */}
+              {group.label && (
+                <div className={cn("flex items-center gap-2 px-3 pt-3 pb-1", collapsed && "justify-center")}>
+                  {!collapsed ? (
+                    <>
+                      <div className="h-px flex-1 bg-sidebar-border/60" />
+                      <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground/50 whitespace-nowrap">
+                        {group.label}
+                      </span>
+                      <div className="h-px flex-1 bg-sidebar-border/60" />
+                    </>
+                  ) : (
+                    <div className="h-px w-full bg-sidebar-border/60" />
                   )}
-                >
-                  <item.icon
-                    className={cn(
-                      "h-5 w-5 shrink-0 transition-colors",
-                      isActive ? "text-sidebar-primary" : "text-muted-foreground group-hover:text-sidebar-accent-foreground"
-                    )}
-                  />
-                  <AnimatePresence mode="wait">
-                    {!collapsed && (
-                      <motion.span
-                        initial={{ opacity: 0, width: 0 }}
-                        animate={{ opacity: 1, width: "auto" }}
-                        exit={{ opacity: 0, width: 0 }}
-                        className="flex-1 truncate"
-                      >
-                        {item.title}
-                      </motion.span>
-                    )}
-                  </AnimatePresence>
-                  {!collapsed && item.badge && (
-                    <Badge variant={item.badgeVariant} className="ml-auto">
-                      {item.badge}
-                    </Badge>
-                  )}
-                </NavLink>
-              </li>
-            );
-          })}
-        </ul>
+                </div>
+              )}
+
+              {/* Special card-style grouping for Sales & Fulfillment */}
+              {group.label === "Sales & Fulfillment" ? (
+                <div className="rounded-xl border border-sidebar-border/60 bg-sidebar-accent/20 p-1 space-y-0.5">
+                  {visibleItems.map((item) => {
+                    const isActive = location.pathname === item.path;
+                    const isSales = item.path === "/sales";
+                    return (
+                      <li key={item.path} className="list-none">
+                        <NavLink
+                          to={item.path}
+                          className={cn(
+                            "group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-200",
+                            isActive
+                              ? "bg-sidebar-accent text-sidebar-primary shadow-sm"
+                              : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                          )}
+                        >
+                          <item.icon
+                            className={cn(
+                              "h-5 w-5 shrink-0 transition-colors",
+                              isActive ? "text-sidebar-primary" : "text-muted-foreground group-hover:text-sidebar-accent-foreground"
+                            )}
+                          />
+                          <AnimatePresence mode="wait">
+                            {!collapsed && (
+                              <motion.span
+                                initial={{ opacity: 0, width: 0 }}
+                                animate={{ opacity: 1, width: "auto" }}
+                                exit={{ opacity: 0, width: 0 }}
+                                className="flex-1 truncate"
+                              >
+                                {item.title}
+                              </motion.span>
+                            )}
+                          </AnimatePresence>
+                          {!collapsed && item.badge && (
+                            <Badge variant={item.badgeVariant} className="ml-auto">
+                              {item.badge}
+                            </Badge>
+                          )}
+                          {!collapsed && isSales && (
+                            <span className="ml-auto text-[9px] font-bold uppercase tracking-wider text-muted-foreground/50 bg-sidebar-border/40 rounded px-1">
+                              →
+                            </span>
+                          )}
+                        </NavLink>
+                      </li>
+                    );
+                  })}
+                </div>
+              ) : (
+                <ul className="space-y-0.5">
+                  {visibleItems.map((item) => {
+                    const isActive = location.pathname === item.path;
+                    return (
+                      <li key={item.path}>
+                        <NavLink
+                          to={item.path}
+                          className={cn(
+                            "group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-200",
+                            isActive
+                              ? "bg-sidebar-accent text-sidebar-primary"
+                              : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                          )}
+                        >
+                          <item.icon
+                            className={cn(
+                              "h-5 w-5 shrink-0 transition-colors",
+                              isActive ? "text-sidebar-primary" : "text-muted-foreground group-hover:text-sidebar-accent-foreground"
+                            )}
+                          />
+                          <AnimatePresence mode="wait">
+                            {!collapsed && (
+                              <motion.span
+                                initial={{ opacity: 0, width: 0 }}
+                                animate={{ opacity: 1, width: "auto" }}
+                                exit={{ opacity: 0, width: 0 }}
+                                className="flex-1 truncate"
+                              >
+                                {item.title}
+                              </motion.span>
+                            )}
+                          </AnimatePresence>
+                          {!collapsed && item.badge && (
+                            <Badge variant={item.badgeVariant} className="ml-auto">
+                              {item.badge}
+                            </Badge>
+                          )}
+                        </NavLink>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          );
+        })}
       </nav>
 
       {/* Bottom Navigation */}
       <div className="border-t border-sidebar-border p-3">
         <ul className="space-y-1">
-          {bottomNavItems.map((item) => {
+          {filteredBottomNavItems.map((item) => {
             const isActive = location.pathname === item.path;
             return (
               <li key={item.path}>
@@ -215,7 +337,7 @@ export function Sidebar() {
           )}
         >
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-primary text-sm font-semibold text-primary-foreground">
-            AD
+            {userInitials}
           </div>
           <AnimatePresence mode="wait">
             {!collapsed && (
@@ -225,8 +347,8 @@ export function Sidebar() {
                 exit={{ opacity: 0, width: 0 }}
                 className="flex-1 overflow-hidden"
               >
-                <p className="truncate text-sm font-medium text-foreground">Admin User</p>
-                <p className="truncate text-xs text-muted-foreground">ERP Administrator</p>
+                <p className="truncate text-sm font-medium text-foreground">{user?.username || "Loading..."}</p>
+                <p className="truncate text-xs text-muted-foreground uppercase">{user?.role || "User"}</p>
               </motion.div>
             )}
           </AnimatePresence>

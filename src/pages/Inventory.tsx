@@ -1,10 +1,10 @@
 import { useState, useMemo } from "react";
+import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Search,
   Filter,
-  Download,
   Plus,
   Package,
   AlertTriangle,
@@ -15,11 +15,11 @@ import {
   Edit2,
   Trash2,
   RefreshCcw,
-  ShoppingCart,
   Loader2,
+  Building2,
 } from "lucide-react";
 import { MainLayout } from "@/components/layout/MainLayout";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -40,19 +40,26 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { getItems, getWarehouses, getStock, createItem, adjustStock, createWarehouse } from "@/lib/api";
+import { getItems, getWarehouses, getStock, createItem, createWarehouse, getSalesOrders, getRecipes, markOrderReadyForProduction, getAvailableInventory } from "@/lib/api";
+import api from "@/lib/api";
 
 interface Item {
   id: number;
   name: string;
   unit: string;
-  category: "raw_material" | "finished_good" | "packaging" | "component";
+  category: "raw_material" | "finished_good";
 }
 
 interface Warehouse {
   id: number;
   name: string;
   location: string;
+  items?: Array<{
+    item_id: number;
+    item_name: string;
+    quantity: number;
+    unit: string;
+  }>;
 }
 
 interface Stock {
@@ -71,20 +78,29 @@ const statusConfig = {
 
 export default function Inventory() {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const canModifyInventory = user?.role === 'admin' || user?.role === 'store';
+
+  const [activeView, setActiveView] = useState<"items" | "warehouses" | "requests" | "fulfillment">("items");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [filterStatus, setFilterStatus] = useState<string>("all");
-  const [showFilterModal, setShowFilterModal] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showAddWarehouseModal, setShowAddWarehouseModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
-  const [showScanModal, setShowScanModal] = useState(false);
   const [selectedItem, setSelectedItem] = useState<any | null>(null);
+  const [showDeleteWarehouseModal, setShowDeleteWarehouseModal] = useState(false);
+  const [warehouseTodelete, setWarehouseToDelete] = useState<any>(null);
+  const [transferDestination, setTransferDestination] = useState("");
+  const [showTransferModal, setShowTransferModal] = useState(false);
+  const [transferData, setTransferData] = useState({ item: "", from: "", to: "", qty: 1 });
+
   const [newItem, setNewItem] = useState({
     name: "",
-    unit: "bottle",
-    category: "raw_material",
+    unit: "unit",
+    category: "raw_material" as const,
   });
+
   const [newWarehouse, setNewWarehouse] = useState({
     name: "",
     location: "",
@@ -115,6 +131,26 @@ export default function Inventory() {
     }
   });
 
+  const { data: requests = [] } = useQuery({
+    queryKey: ['inventory-requests'],
+    queryFn: async () => (await api.get('/api/inventory/requests/')).data
+  });
+
+  const { data: salesOrders = [] } = useQuery({
+    queryKey: ['sales-orders'],
+    queryFn: async () => (await getSalesOrders()).data
+  });
+
+  const { data: recipes = [] } = useQuery({
+    queryKey: ['recipes'],
+    queryFn: async () => (await getRecipes()).data
+  });
+
+  const { data: availableInventory = [] } = useQuery({
+    queryKey: ['available-inventory'],
+    queryFn: async () => (await getAvailableInventory()).data
+  });
+
   // Mutations
   const addItemMutation = useMutation({
     mutationFn: createItem,
@@ -122,9 +158,11 @@ export default function Inventory() {
       queryClient.invalidateQueries({ queryKey: ['items'] });
       toast.success("Item Added", { description: "New item has been added successfully" });
       setShowAddModal(false);
+      setNewItem({ name: "", unit: "unit", category: "raw_material" });
     },
     onError: (error: any) => {
-      toast.error("Failed to add item", { description: error.response?.data?.detail || "Something went wrong" });
+      const msg = error.response?.data?.error || error.response?.data?.name?.[0] || "Something went wrong";
+      toast.error("Failed to add item", { description: msg });
     }
   });
 
@@ -134,32 +172,86 @@ export default function Inventory() {
       queryClient.invalidateQueries({ queryKey: ['warehouses'] });
       toast.success("Warehouse Added", { description: "New storage location created" });
       setShowAddWarehouseModal(false);
+      setNewWarehouse({ name: "", location: "" });
     },
     onError: (error: any) => {
       toast.error("Failed to add warehouse", { description: error.response?.data?.detail || "Something went wrong" });
     }
   });
 
-  const adjustStockMutation = useMutation({
-    mutationFn: adjustStock,
+  const transferMutation = useMutation({
+    mutationFn: (data: any) => api.post('/api/inventory/stock/transfer/', data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['stock'] });
-      toast.success("Stock Adjusted", { description: "Quantity has been updated" });
+      queryClient.invalidateQueries({ queryKey: ['warehouses'] });
+      toast.success("Transfer Successful");
+      setShowTransferModal(false);
     },
     onError: (error: any) => {
-      toast.error("Adjustment Failed", { description: error.response?.data?.detail || "Could not adjust stock" });
+      toast.error("Transfer Failed", { description: error.response?.data?.error || "Could not complete transfer" });
     }
   });
 
+  const deleteWarehouseMutation = useMutation({
+    mutationFn: (data: any) => api.post(`/api/inventory/warehouses/${data.id}/transfer_delete/`, { destination_warehouse: data.dest }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['warehouses'] });
+      queryClient.invalidateQueries({ queryKey: ['stock'] });
+      toast.success("Warehouse Deleted", { description: "Stocks transferred and original warehouse removed." });
+      setShowDeleteWarehouseModal(false);
+    }
+  });
+
+  const markReadyMutation = useMutation({
+    mutationFn: (orderId: number) => markOrderReadyForProduction(orderId),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['sales-orders'] });
+      queryClient.invalidateQueries({ queryKey: ['stock'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      const warnings = res.data.warnings?.length > 0 ? ` Warnings: ${res.data.warnings.join(', ')}` : '';
+      toast.success("Materials Reserved & Production Ordered", {
+        description: `Raw materials deducted from inventory. Production team has been notified.${warnings}`
+      });
+    },
+    onError: (err: any) => {
+      const detail = err.response?.data?.details?.join('\n') || err.response?.data?.error || "Unknown error";
+      toast.error("Cannot Mark Ready", { description: detail });
+    }
+  });
+
+  const supplyRequestMutation = useMutation({
+    mutationFn: (id: number) => api.post(`/api/inventory/requests/${id}/supply/`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['inventory-requests'] });
+      queryClient.invalidateQueries({ queryKey: ['stock'] });
+      toast.success("Materials Supplied", { description: "Production request has been fulfilled" });
+    },
+    onError: (err: any) => {
+      toast.error("Supply Failed", { description: err.response?.data?.error || "Unknown error" });
+    }
+  });
+
+  const procureRequestMutation = useMutation({
+    mutationFn: (id: number) => api.post(`/api/inventory/requests/${id}/procure/`),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['inventory-requests'] });
+      toast.success("Procurement Started", { description: `Purchase Order PO-#${res.data.po_id} has been created.` });
+    },
+    onError: (err: any) => {
+      toast.error("Procurement Failed", { description: err.response?.data?.error || "Unknown error" });
+    }
+  });
+
+
+
   // Derived Data
-  const categories = ["All", "raw_material", "finished_good", "packaging", "component"];
+  const categories = ["All", "raw_material", "finished_good"];
 
   const inventoryData = useMemo(() => {
     return items.map((item: Item) => {
       const itemStock = stock.filter((s: Stock) => s.item === item.id);
-      const totalQuantity = itemStock.reduce((acc: number, curr: Stock) => acc + curr.quantity, 0);
+      const totalQuantity = (itemStock || []).reduce((acc: number, curr: Stock) => acc + (curr.quantity || 0), 0);
       
-      // Stock logic (simplified since we don't have min/max from API)
       let status: "ok" | "low" | "critical" | "overstocked" = "ok";
       if (totalQuantity === 0) status = "critical";
       else if (totalQuantity < 10) status = "low";
@@ -168,8 +260,8 @@ export default function Inventory() {
       return {
         ...item,
         totalQuantity,
-        warehouses: itemStock.map((s: Stock) => {
-          const w = warehouses.find((wh: Warehouse) => wh.id === s.warehouse);
+        warehouses: (itemStock || []).map((s: Stock) => {
+          const w = (warehouses || []).find((wh: Warehouse) => wh.id === s.warehouse);
           return { ...s, warehouseName: w?.name || 'Unknown' };
         }),
         status
@@ -177,31 +269,22 @@ export default function Inventory() {
     });
   }, [items, stock, warehouses]);
 
-  const filteredItems = inventoryData.filter((item: any) => {
-    const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase());
+  const filteredItems = (inventoryData || []).filter((item: any) => {
+    const matchesSearch = (item.name || "").toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCategory = selectedCategory === "All" || item.category === selectedCategory;
     const matchesStatus = filterStatus === "all" || item.status === filterStatus;
     return matchesSearch && matchesCategory && matchesStatus;
   });
 
   const stats = {
-    total: items.length,
-    lowStock: inventoryData.filter((i: any) => i.status === "low").length,
-    critical: inventoryData.filter((i: any) => i.status === "critical").length,
-    totalStock: stock.reduce((acc: number, curr: Stock) => acc + curr.quantity, 0),
+    total: items?.length || 0,
+    lowStock: (inventoryData || []).filter((i: any) => i.status === "low").length,
+    critical: (inventoryData || []).filter((i: any) => i.status === "critical").length,
+    totalStock: (stock || []).reduce((acc: number, curr: Stock) => acc + (curr.quantity || 0), 0),
   };
-
-  const handleAddItem = () => {
-    addItemMutation.mutate(newItem);
-  };
-
-  const handleAdjustStock = (itemId: number, warehouseId: number, adjustment: number) => {
-    adjustStockMutation.mutate({ item: itemId, warehouse: warehouseId, quantity: adjustment });
-  };
-
 
   return (
-    <MainLayout title="Inventory Management" subtitle="Track raw materials, packaging, and finished goods">
+    <MainLayout title="Inventory Management" subtitle="Track raw materials and finished goods">
       <div className="space-y-6">
         {/* Stats Cards */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -209,14 +292,9 @@ export default function Inventory() {
             { label: "Total Items", value: stats.total, icon: Package, variant: "default" as const },
             { label: "Low Stock Items", value: stats.lowStock, icon: AlertTriangle, variant: "warning" as const },
             { label: "Critical Items", value: stats.critical, icon: AlertTriangle, variant: "destructive" as const },
-            { label: "Total Stock量", value: stats.totalStock, icon: Package, variant: "info" as const },
+            { label: "Total Physical Stock", value: stats.totalStock, icon: Package, variant: "info" as const },
           ].map((stat, index) => (
-            <motion.div
-              key={stat.label}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.1 }}
-            >
+            <motion.div key={stat.label} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.1 }}>
               <Card variant="glass" className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
@@ -238,506 +316,511 @@ export default function Inventory() {
           ))}
         </div>
 
-        {/* Filters and Search */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          className="flex flex-wrap items-center justify-between gap-4"
-        >
+        {/* Filters and Navigation */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="relative w-72">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                placeholder="Search by name or SKU..."
+                placeholder="Search inventory..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-10 bg-card/50"
               />
             </div>
-            <div className="flex items-center gap-2">
-              {categories.map((category) => (
-                <Button
-                  key={category}
-                  variant={selectedCategory === category ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setSelectedCategory(category)}
-                >
-                  {category}
-                </Button>
-              ))}
+            <div className="flex bg-muted/20 p-1 rounded-xl">
+              <Button variant={activeView === "items" ? "secondary" : "ghost"} size="sm" onClick={() => setActiveView("items")}>Products</Button>
+              <Button variant={activeView === "warehouses" ? "secondary" : "ghost"} size="sm" onClick={() => setActiveView("warehouses")}>Warehouses</Button>
+              <Button variant={activeView === "requests" ? "secondary" : "ghost"} size="sm" onClick={() => setActiveView("requests")}>Production Req</Button>
+              <Button variant={activeView === "fulfillment" ? "secondary" : "ghost"} size="sm" onClick={() => setActiveView("fulfillment")} className="gap-2">
+                Sales Prep
+                {salesOrders.filter((o: any) => o.status === 'pending').length > 0 && (
+                    <Badge variant="warning" className="h-4 w-4 p-0 flex items-center justify-center rounded-full">
+                        {salesOrders.filter((o: any) => o.status === 'pending').length}
+                    </Badge>
+                )}
+              </Button>
             </div>
           </div>
-          <div className="flex items-center gap-3">
-            <Button variant="outline" size="sm" onClick={() => {}}>
-              <Filter className="mr-2 h-4 w-4" />
-              Filter
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => setShowAddWarehouseModal(true)}>
-              <Plus className="mr-2 h-4 w-4" />
-              New Warehouse
-            </Button>
-            <Button variant="premium" size="sm" onClick={() => setShowAddModal(true)}>
-              <Plus className="mr-2 h-4 w-4" />
-              Add Item
-            </Button>
-          </div>
-        </motion.div>
+          {canModifyInventory && (
+            <div className="flex items-center gap-3">
+               <Button variant="outline" size="sm" onClick={() => setShowAddWarehouseModal(true)}>
+                  <Building2 className="mr-2 h-4 w-4" /> New Warehouse
+               </Button>
+               <Button variant="premium" size="sm" onClick={() => setShowAddModal(true)}>
+                  <Plus className="mr-2 h-4 w-4" /> Add Item
+               </Button>
+            </div>
+          )}
+        </div>
 
-        {/* Inventory Table */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
-        >
-          <Card variant="glass">
-            <CardContent className="p-0">
-              <div className="overflow-x-auto">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Item</th>
-                      <th>Category</th>
-                      <th>Stock Level</th>
-                      <th>Location</th>
-                      <th>Status</th>
-                      <th>Last Updated</th>
-                      <th className="text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(itemsLoading || stockLoading) ? (
+        {activeView === "items" ? (
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
+            <Card variant="glass">
+              <CardContent className="p-0">
+                <div className="overflow-x-auto">
+                  <table className="data-table">
+                    <thead>
                       <tr>
-                        <td colSpan={7} className="text-center py-10">
-                          <Loader2 className="h-8 w-8 animate-spin mx-auto text-primary" />
-                          <p className="mt-2 text-muted-foreground">Loading inventory...</p>
-                        </td>
+                        <th>Item</th>
+                        <th>Category</th>
+                        <th>Stock Level</th>
+                        <th>Location</th>
+                        <th>Status</th>
+                        <th className="text-right">Actions</th>
                       </tr>
-                    ) : filteredItems.map((item: any, index: number) => {
-                      const StatusIcon = statusConfig[item.status].icon;
-                      
-                      return (
-                        <motion.tr
-                          key={item.id}
-                          initial={{ opacity: 0, x: -20 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          transition={{ delay: index * 0.05 }}
-                          className="group"
-                        >
-                          <td>
-                            <div className="flex flex-col">
-                              <span className="font-medium text-foreground">{item.name}</span>
-                              <span className="text-xs text-muted-foreground">ID: {item.id}</span>
-                            </div>
-                          </td>
-                          <td>
-                            <Badge variant="glass">{item.category}</Badge>
-                          </td>
-                          <td>
-                            <div className="w-40">
-                              <div className="flex items-center justify-between text-xs mb-1">
-                                <span className="text-foreground font-medium">
-                                  {item.totalQuantity.toLocaleString()} {item.unit}
-                                </span>
+                    </thead>
+                    <tbody>
+                      {(itemsLoading || stockLoading) ? (
+                        <tr><td colSpan={6} className="text-center py-10"><Loader2 className="animate-spin h-8 w-8 mx-auto" /></td></tr>
+                      ) : filteredItems.map((item: any) => {
+                        const StatusIcon = statusConfig[item.status as keyof typeof statusConfig]?.icon || CheckCircle;
+                        return (
+                          <tr key={item.id}>
+                            <td>
+                              <div className="flex flex-col">
+                                <span className="font-medium">{item.name}</span>
+                                <span className="text-xs text-muted-foreground">ID: {item.id}</span>
                               </div>
-                              {/* Simple Bar for stock */}
-                              <Progress value={Math.min(100, item.totalQuantity)} className="h-2" />
-                            </div>
-                          </td>
-                          <td>
-                            <div className="text-sm text-muted-foreground space-y-1">
-                              {item.warehouses.length > 0 ? item.warehouses.map((wh: any) => (
-                                <div key={wh.id} className="flex justify-between gap-2">
-                                  <span>{wh.warehouseName}:</span>
-                                  <span className="font-medium">{wh.quantity}</span>
-                                </div>
-                              )) : <span>Not in any warehouse</span>}
-                            </div>
-                          </td>
-                          <td>
-                            <Badge variant={statusConfig[item.status].variant}>
-                              <StatusIcon className="mr-1 h-3 w-3" />
-                              {statusConfig[item.status].label}
-                            </Badge>
-                          </td>
-                          <td>
-                            <span className="text-sm text-muted-foreground">---</span>
-                          </td>
-                          <td className="text-right">
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="icon-sm">
-                                  <MoreHorizontal className="h-4 w-4" />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => { setSelectedItem(item); setShowEditModal(true); }}>
-                                  <Edit2 className="mr-2 h-4 w-4" />
-                                  Edit Item
-                                </DropdownMenuItem>
-                                {warehouses.map((wh: Warehouse) => (
-                                  <DropdownMenuItem key={wh.id} onClick={() => handleAdjustStock(item.id, wh.id, 10)}>
-                                    <Plus className="mr-2 h-4 w-4" />
-                                    Add Stock to {wh.name} (+10)
-                                  </DropdownMenuItem>
-                                ))}
-                                {warehouses.map((wh: Warehouse) => (
-                                  <DropdownMenuItem key={wh.id} onClick={() => handleAdjustStock(item.id, wh.id, -10)}>
-                                    <RefreshCcw className="mr-2 h-4 w-4" />
-                                    Remove Stock from {wh.name} (-10)
-                                  </DropdownMenuItem>
-                                ))}
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </td>
-                        </motion.tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
-      </div>
-
-      {/* Filter Modal */}
-      <AnimatePresence>
-        {showFilterModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm"
-            onClick={() => setShowFilterModal(false)}
-          >
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="w-full max-w-md mx-4"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <Card variant="glass" className="p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-lg font-semibold text-foreground">Filter Inventory</h3>
-                  <Button variant="ghost" size="icon-sm" onClick={() => setShowFilterModal(false)}>
-                    <X className="h-4 w-4" />
-                  </Button>
+                            </td>
+                            <td><Badge variant="glass">{item.category}</Badge></td>
+                            <td>
+                              <div className="w-40 space-y-1">
+                                <span className="text-xs font-bold">{item.totalQuantity} {item.unit}</span>
+                                <Progress value={Math.min(100, item.totalQuantity)} className="h-1.5" />
+                              </div>
+                            </td>
+                            <td>
+                               <div className="text-xs space-y-0.5">
+                                 {item.warehouses.map((wh: any) => (
+                                   <div key={wh.id} className="flex justify-between gap-4">
+                                     <span className="text-muted-foreground">{wh.warehouseName}:</span>
+                                     <span>{wh.quantity}</span>
+                                   </div>
+                                 ))}
+                               </div>
+                            </td>
+                            <td>
+                              <Badge variant={statusConfig[item.status as keyof typeof statusConfig].variant}>
+                                <StatusIcon className="mr-1 h-3 w-3" />
+                                {statusConfig[item.status as keyof typeof statusConfig].label}
+                              </Badge>
+                            </td>
+                            <td className="text-right">
+                               {canModifyInventory && (
+                                 <Button variant="ghost" size="sm" onClick={() => {
+                                   setTransferData({...transferData, item: item.id.toString(), from: item.warehouses[0]?.warehouse?.toString() || ""});
+                                   setShowTransferModal(true);
+                                 }}>
+                                   <RefreshCcw className="h-4 w-4 mr-2" /> Transfer
+                                 </Button>
+                               )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
-                <div className="space-y-4">
+              </CardContent>
+            </Card>
+          </motion.div>
+        ) : activeView === "warehouses" ? (
+          <div className="grid gap-6 md:grid-cols-2">
+            {warehouses.map((wh: any) => (
+              <Card key={wh.id} variant="glass" className="border-border/30">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <div>
-                    <Label>Status</Label>
-                    <Select value={filterStatus} onValueChange={setFilterStatus}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select status" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All Status</SelectItem>
-                        <SelectItem value="ok">In Stock</SelectItem>
-                        <SelectItem value="low">Low Stock</SelectItem>
-                        <SelectItem value="critical">Critical</SelectItem>
-                        <SelectItem value="overstocked">Overstocked</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <CardTitle>{wh.name}</CardTitle>
+                    <CardDescription>{wh.location}</CardDescription>
                   </div>
-                  <div className="flex gap-3 pt-4">
-                    <Button variant="outline" className="flex-1" onClick={() => { setFilterStatus("all"); setShowFilterModal(false); }}>
-                      Clear Filters
-                    </Button>
-                    <Button className="flex-1" onClick={() => setShowFilterModal(false)}>
-                      Apply Filters
-                    </Button>
-                  </div>
-                </div>
+                  {canModifyInventory && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild><Button variant="ghost" size="icon"><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem className="text-destructive" onClick={() => { setWarehouseToDelete(wh); setShowDeleteWarehouseModal(true); }}>
+                          <Trash2 className="mr-2 h-4 w-4" /> Delete Warehouse
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+                </CardHeader>
+                <CardContent>
+                   <div className="mt-4 space-y-2">
+                     <h4 className="text-[10px] font-bold uppercase text-muted-foreground">Inventory List</h4>
+                     {wh.items && wh.items.length > 0 ? (
+                       <div className="rounded-xl border border-border/10 overflow-hidden divide-y divide-border/10">
+                         {wh.items.map((entry: any) => (
+                            <div key={entry.item_id} className="flex justify-between p-3 text-sm bg-muted/5">
+                               <span>{entry.item_name}</span>
+                               <span className="font-bold">{entry.quantity} {entry.unit}</span>
+                            </div>
+                         ))}
+                       </div>
+                     ) : <p className="text-sm text-muted-foreground italic text-center py-4">No stock in this facility</p>}
+                   </div>
+                </CardContent>
               </Card>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            ))}
+          </div>
+        ) : activeView === "fulfillment" ? (
+          <div className="space-y-6">
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {salesOrders.filter((o: any) => o.status === 'pending').map((order: any) => {
+                // Check if items are already in stock
+                const stockChecks = order.items.map((oi: any) => {
+                  const invItem = availableInventory.find((i: any) => i.id === oi.item);
+                  const available = invItem?.available_for_sales || 0;
+                  return { name: oi.item_name, available, needed: oi.quantity, ok: available >= oi.quantity };
+                });
+                const allStockAvailable = stockChecks.every((s: any) => s.ok);
 
-      {/* Add Item Modal */}
-      <AnimatePresence>
-        {showAddModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm"
-            onClick={() => setShowAddModal(false)}
-          >
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <Card variant="glass" className="p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-lg font-semibold text-foreground">Add New Item</h3>
-                  <Button variant="ghost" size="icon-sm" onClick={() => setShowAddModal(false)}>
-                    <X className="h-4 w-4" />
-                  </Button>
-                </div>
-                <div className="space-y-4">
-                  <div className="grid grid-cols-1 gap-4">
-                    <div>
-                      <Label>Item Name</Label>
-                      <Input 
-                        value={newItem.name} 
-                        onChange={(e) => setNewItem({...newItem, name: e.target.value})}
-                        placeholder="Enter item name"
-                      />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <Label>Category</Label>
-                      <Select value={newItem.category} onValueChange={(v: any) => setNewItem({...newItem, category: v})}>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="raw_material">Raw Materials</SelectItem>
-                          <SelectItem value="packaging">Packaging</SelectItem>
-                          <SelectItem value="finished_good">Finished Goods</SelectItem>
-                          <SelectItem value="component">Components</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div>
-                      <Label>Unit</Label>
-                      <Select value={newItem.unit} onValueChange={(v) => setNewItem({...newItem, unit: v})}>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="bottle">Bottle</SelectItem>
-                          <SelectItem value="kg">Kilograms</SelectItem>
-                          <SelectItem value="L">Liters</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                  <div className="flex gap-3 pt-4">
-                    <Button variant="outline" className="flex-1" onClick={() => setShowAddModal(false)}>
-                      Cancel
-                    </Button>
-                    <Button className="flex-1" onClick={handleAddItem} disabled={addItemMutation.isPending}>
-                      {addItemMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                      Add Item
-                    </Button>
-                  </div>
-                </div>
-              </Card>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+                // Pre-calculate material availability for this order (only if not already in stock)
+                const materialChecks = allStockAvailable ? [] : order.items.flatMap((orderItem: any) => {
+                  const recipe = recipes.find((r: any) => r.product === orderItem.item);
+                  if (!recipe?.ingredients) return [];
+                  return recipe.ingredients.map((ing: any) => {
+                    const needed = ing.quantity * orderItem.quantity;
+                    const available = stock
+                      .filter((s: any) => s.item === ing.item)
+                      .reduce((sum: number, s: any) => sum + s.quantity, 0);
+                    return { name: ing.item_name, needed, available, ok: available >= needed };
+                  });
+                });
+                const allMaterialsOk = allStockAvailable || (materialChecks.length > 0 && materialChecks.every((m: any) => m.ok));
+                const hasRecipe = order.items.some((oi: any) => recipes.find((r: any) => r.product === oi.item));
 
-      {/* Edit Item Modal */}
-      <AnimatePresence>
-        {showEditModal && selectedItem && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm"
-            onClick={() => { setShowEditModal(false); setSelectedItem(null); }}
-          >
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <Card variant="glass" className="p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-lg font-semibold text-foreground">Edit Item</h3>
-                  <Button variant="ghost" size="icon-sm" onClick={() => { setShowEditModal(false); setSelectedItem(null); }}>
-                    <X className="h-4 w-4" />
-                  </Button>
-                </div>
-                <div className="space-y-4">
-                  <div className="grid grid-cols-1 gap-4">
-                    <div>
-                      <Label>Item Name</Label>
-                      <Input 
-                        value={selectedItem.name} 
-                        onChange={(e) => setSelectedItem({...selectedItem, name: e.target.value})}
-                      />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <Label>Category</Label>
-                      <Select value={selectedItem.category} onValueChange={(v: any) => setSelectedItem({...selectedItem, category: v})}>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="raw_material">Raw Materials</SelectItem>
-                          <SelectItem value="packaging">Packaging</SelectItem>
-                          <SelectItem value="finished_good">Finished Goods</SelectItem>
-                          <SelectItem value="component">Components</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div>
-                      <Label>Unit</Label>
-                      <Select value={selectedItem.unit} onValueChange={(v) => setSelectedItem({...selectedItem, unit: v})}>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="bottle">Bottle</SelectItem>
-                          <SelectItem value="kg">Kilograms</SelectItem>
-                          <SelectItem value="L">Liters</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                  <div className="flex gap-3 pt-4">
-                    <Button variant="outline" className="flex-1" onClick={() => { setShowEditModal(false); setSelectedItem(null); }}>
-                      Cancel
-                    </Button>
-                    <Button className="flex-1" onClick={() => setShowEditModal(false)}>
-                      Close
-                    </Button>
-                  </div>
-                </div>
-              </Card>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Scan Modal */}
-      <AnimatePresence>
-        {showScanModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm"
-            onClick={() => { setShowScanModal(false); setSelectedItem(null); }}
-          >
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="w-full max-w-md mx-4"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <Card variant="glass" className="p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-lg font-semibold text-foreground">Barcode Scanner</h3>
-                  <Button variant="ghost" size="icon-sm" onClick={() => { setShowScanModal(false); setSelectedItem(null); }}>
-                    <X className="h-4 w-4" />
-                  </Button>
-                </div>
-                {!selectedItem ? (
-                  <div className="text-center py-8">
-                    <Barcode className="h-16 w-16 mx-auto text-primary animate-pulse mb-4" />
-                    <p className="text-muted-foreground">Scanning barcode...</p>
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    <div className="p-4 rounded-lg bg-muted/30">
-                      <h4 className="font-semibold text-foreground">{selectedItem.name}</h4>
-                      <p className="text-sm text-muted-foreground">{selectedItem.sku}</p>
-                    </div>
-                    <div className="grid grid-cols-2 gap-4 text-sm">
+                return (
+                <Card key={order.id} variant="glass" className={cn("border-l-4 overflow-hidden", allStockAvailable ? "border-l-success" : "border-l-warning")}>
+                  <CardHeader className="pb-3">
+                    <div className="flex justify-between items-start">
                       <div>
-                        <p className="text-muted-foreground">Current Stock</p>
-                        <p className="font-semibold text-foreground">{selectedItem.currentStock.toLocaleString()} {selectedItem.unit}</p>
+                        <CardTitle className="text-base">SO-{order.id}</CardTitle>
+                        <CardDescription>{order.customer_name}</CardDescription>
                       </div>
-                      <div>
-                        <p className="text-muted-foreground">Location</p>
-                        <p className="font-semibold text-foreground">{selectedItem.location}</p>
-                      </div>
-                      <div>
-                        <p className="text-muted-foreground">Status</p>
-                        <Badge variant={statusConfig[selectedItem.status].variant}>
-                          {statusConfig[selectedItem.status].label}
+                      <Badge variant={allStockAvailable ? "success" : "warning"}>
+                        {allStockAvailable ? "Ready to Ship" : "Prep Required"}
+                      </Badge>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="space-y-2">
+                       <h4 className="text-[10px] font-bold uppercase text-muted-foreground">Finished Product</h4>
+                       {order.items.map((item: any) => (
+                         <div key={item.id} className="flex justify-between text-sm">
+                            <span>{item.item_name}</span>
+                            <span className="font-bold">{item.quantity}u</span>
+                         </div>
+                       ))}
+                    </div>
+
+                    <div className="space-y-2 border-t border-border/10 pt-3">
+                       <h4 className="text-[10px] font-bold uppercase text-muted-foreground">
+                         {allStockAvailable ? "Finished Goods Status" : "Raw Materials Check"}
+                       </h4>
+                       {allStockAvailable ? (
+                         stockChecks.map((s: any, idx: number) => (
+                           <div key={idx} className="flex justify-between items-center text-xs py-1">
+                             <span className="text-muted-foreground">{s.name} (Ready)</span>
+                             <Badge variant="success" className="bg-success/10 text-success">
+                                {s.available} in stock
+                             </Badge>
+                           </div>
+                         ))
+                       ) : !hasRecipe ? (
+                         <p className="text-[10px] text-destructive italic">⚠ No recipe found — cannot plan production</p>
+                       ) : materialChecks.length === 0 ? (
+                         <p className="text-[10px] text-muted-foreground italic">Computing...</p>
+                       ) : (
+                         materialChecks.map((m: any, idx: number) => (
+                           <div key={idx} className="flex justify-between items-center text-xs py-1">
+                             <span className="text-muted-foreground">{m.name}</span>
+                             <div className="flex items-center gap-2">
+                               <span className={cn("font-medium text-xs", m.ok ? "text-success" : "text-destructive")}>
+                                 {m.needed.toFixed(2)} needed
+                               </span>
+                               <span className={cn("text-[10px] px-1.5 py-0.5 rounded font-bold", m.ok ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive")}>
+                                 {m.ok ? `✓ ${m.available.toFixed(1)} avail` : `✗ ${m.available.toFixed(1)} avail`}
+                               </span>
+                             </div>
+                           </div>
+                         ))
+                       )}
+                    </div>
+                  </CardContent>
+                  <CardFooter className="bg-muted/5 border-t border-border/10 p-3 flex flex-col gap-2">
+                     {!allMaterialsOk && hasRecipe && (
+                       <p className="text-[10px] text-destructive text-center w-full">
+                         ⚠ Insufficient materials — procurement needed before production
+                       </p>
+                     )}
+                     <Button
+                       variant={allMaterialsOk ? "default" : "ghost"}
+                       size="sm"
+                       className="w-full text-xs h-8"
+                       disabled={!allMaterialsOk || (!allStockAvailable && !hasRecipe) || markReadyMutation.isPending}
+                       onClick={() => markReadyMutation.mutate(order.id)}
+                     >
+                       {markReadyMutation.isPending ? (
+                         <Loader2 className="h-3 w-3 animate-spin mr-2" />
+                       ) : allMaterialsOk ? (
+                         <CheckCircle className="h-3 w-3 mr-2 text-success" />
+                       ) : (
+                         <AlertTriangle className="h-3 w-3 mr-2 text-warning" />
+                       )}
+                        {allStockAvailable
+                          ? "In Stock — Allocate & Ready for Shipment"
+                          : allMaterialsOk
+                            ? "Mark as Ready — Reserve Materials & Notify Production"
+                            : "Materials Not Available"}
+                     </Button>
+                  </CardFooter>
+                </Card>
+                );
+              })}
+              {salesOrders.filter((o: any) => o.status === 'pending').length === 0 && (
+                <div className="col-span-full py-20 text-center opacity-40">
+                   <CheckCircle className="h-12 w-12 mx-auto mb-4" />
+                   <p>No sales orders requiring material prep</p>
+                </div>
+              )}
+            </div>
+          </div>
+        ) :
+          <div className="space-y-6">
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {requests
+                .filter((r: any) => {
+                  if (r.status !== 'pending') return false;
+                  const targetStock = stock.find((s: any) => s.item === r.item && s.warehouse === r.warehouse);
+                  const available = targetStock?.quantity || 0;
+                  return available < r.quantity;
+                })
+                .map((req: any) => {
+                const targetStock = stock.find((s: any) => s.item === req.item && s.warehouse === req.warehouse);
+                const available = targetStock?.quantity || 0;
+
+                return (
+                  <Card key={req.id} variant="glass" className={cn("border-l-4 overflow-hidden border-l-warning")}>
+                    <CardHeader className="pb-3">
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <CardTitle className="text-base">MREQ-{req.id}</CardTitle>
+                          <CardDescription>Order #{req.production_order}</CardDescription>
+                        </div>
+                        <Badge variant="warning">
+                          Deficient
                         </Badge>
                       </div>
-                      <div>
-                        <p className="text-muted-foreground">Category</p>
-                        <p className="font-semibold text-foreground">{selectedItem.category}</p>
-                      </div>
-                    </div>
-                    <div className="flex gap-3 pt-4">
-                      <Button variant="outline" className="flex-1" onClick={() => { setShowScanModal(false); setShowEditModal(true); }}>
-                        Edit Item
-                      </Button>
-                      <Button className="flex-1" onClick={() => { setShowScanModal(false); setSelectedItem(null); }}>
-                        Close
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </Card>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-      {/* Add Warehouse Modal */}
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                       <div className="space-y-2">
+                          <h4 className="text-[10px] font-bold uppercase text-muted-foreground">Product Details</h4>
+                          <div className="flex justify-between text-sm">
+                            <span className="font-medium">{req.item_name}</span>
+                            <span className="font-bold">{req.quantity} units</span>
+                          </div>
+                   <div className="text-[10px] text-muted-foreground flex justify-between">
+                            <span>Warehouse:</span>
+                            <span className="font-medium">{req.warehouse_name || `ID: ${req.warehouse}`}</span>
+                          </div>
+                       </div>
+
+                       <div className="space-y-2 border-t border-border/10 pt-3">
+                          <h4 className="text-[10px] font-bold uppercase text-muted-foreground">Local Stock Availability</h4>
+                          <div className="flex justify-between items-center text-xs">
+                             <span className="text-muted-foreground">Current in {req.warehouse_name || 'Warehouse'}</span>
+                             <Badge variant="destructive" className="bg-opacity-10">
+                                {available.toFixed(1)} / {req.quantity}
+                             </Badge>
+                          </div>
+                          <p className="text-[10px] text-destructive italic mt-1">✗ Missing { (req.quantity - available).toFixed(1) } units</p>
+                       </div>
+                    </CardContent>
+                    <CardFooter className="bg-muted/5 border-t border-border/10 p-3">
+                       {user?.role === 'store' || user?.role === 'admin' ? (
+                         <Button 
+                           className="w-full text-xs h-8" 
+                           disabled={procureRequestMutation.isPending}
+                           onClick={() => procureRequestMutation.mutate(req.id)}
+                         >
+                           {procureRequestMutation.isPending ? (
+                             <Loader2 className="h-3 w-3 animate-spin mr-2" />
+                           ) : (
+                             <RefreshCcw className="h-3 w-3 mr-2" />
+                           )}
+                           Procure missing items (Auto PO)
+                         </Button>
+                       ) : (
+                         <p className="text-[10px] text-center w-full text-muted-foreground italic">Notify Store User to Procure</p>
+                       )}
+                    </CardFooter>
+                  </Card>
+                );
+              })}
+
+
+
+              {requests.filter((r: any) => {
+                 if (r.status !== 'pending') return false;
+                 const targetStock = stock.find((s: any) => s.item === r.item && s.warehouse === r.warehouse);
+                 return (targetStock?.quantity || 0) < r.quantity;
+              }).length === 0 && (
+                <div className="col-span-full py-20 text-center opacity-40">
+                   <CheckCircle className="h-12 w-12 mx-auto mb-4" />
+                   <p>No deficient material requests found</p>
+                </div>
+              )}
+            </div>
+
+          </div>
+        }
+      </div>
+      {/* Modals */}
       <AnimatePresence>
+        {showAddModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
+             <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} className="w-full max-w-md">
+                <Card variant="glass" className="p-6">
+                  <div className="flex justify-between items-center mb-6">
+                    <h3 className="text-lg font-bold">Add New Product</h3>
+                    <X className="h-5 w-5 cursor-pointer" onClick={() => setShowAddModal(false)} />
+                  </div>
+                  <div className="space-y-4">
+                    <div>
+                      <Label>Product Name</Label>
+                      <Input value={newItem.name} onChange={(e) => setNewItem({...newItem, name: e.target.value})} />
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                       <div>
+                         <Label>Category</Label>
+                         <Select value={newItem.category} onValueChange={(v: any) => setNewItem({...newItem, category: v})}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="raw_material">Raw Material</SelectItem>
+                              <SelectItem value="finished_good">Finished Good</SelectItem>
+                            </SelectContent>
+                         </Select>
+                       </div>
+                       <div>
+                         <Label>Unit</Label>
+                         <Input value={newItem.unit} onChange={(e) => setNewItem({...newItem, unit: e.target.value})} />
+                       </div>
+                    </div>
+                    <Button className="w-full" onClick={() => addItemMutation.mutate(newItem)} disabled={addItemMutation.isPending}>
+                       {addItemMutation.isPending ? <Loader2 className="animate-spin h-4 w-4 mr-2" /> : "Create Product"}
+                    </Button>
+                  </div>
+                </Card>
+             </motion.div>
+          </div>
+        )}
+
         {showAddWarehouseModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm"
-            onClick={() => setShowAddWarehouseModal(false)}
-          >
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="w-full max-w-md mx-4"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <Card variant="glass" className="p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-lg font-semibold text-foreground">Create Warehouse</h3>
-                  <Button variant="ghost" size="icon-sm" onClick={() => setShowAddWarehouseModal(false)}>
-                    <X className="h-4 w-4" />
-                  </Button>
-                </div>
-                <div className="space-y-4">
-                  <div>
-                    <Label>Warehouse Name</Label>
-                    <Input 
-                      value={newWarehouse.name} 
-                      onChange={(e) => setNewWarehouse({...newWarehouse, name: e.target.value})}
-                      placeholder="e.g., Central Silo"
-                    />
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
+             <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} className="w-full max-w-md">
+                <Card variant="glass" className="p-6">
+                   <h3 className="text-lg font-bold mb-6">Create New Warehouse</h3>
+                   <div className="space-y-4">
+                      <div><Label>Name</Label><Input value={newWarehouse.name} onChange={(e) => setNewWarehouse({...newWarehouse, name: e.target.value})} /></div>
+                      <div><Label>Location</Label><Input value={newWarehouse.location} onChange={(e) => setNewWarehouse({...newWarehouse, location: e.target.value})} /></div>
+                      <div className="flex gap-2">
+                        <Button variant="outline" className="flex-1" onClick={() => setShowAddWarehouseModal(false)}>Cancel</Button>
+                        <Button className="flex-1" onClick={() => addWarehouseMutation.mutate(newWarehouse)}>Create</Button>
+                      </div>
+                   </div>
+                </Card>
+             </motion.div>
+          </div>
+        )}
+
+        {showDeleteWarehouseModal && warehouseTodelete && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
+            <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} className="w-full max-w-md">
+               <Card variant="glass" className="p-6">
+                  <h3 className="text-lg font-bold text-destructive mb-2">Delete {warehouseTodelete.name}?</h3>
+                  <p className="text-sm text-muted-foreground mb-6 text-balance">All existing items must be moved to another warehouse before this location can be safely removed.</p>
+                  <div className="space-y-4">
+                    <div>
+                      <Label>Move Items To:</Label>
+                      <Select onValueChange={setTransferDestination}>
+                        <SelectTrigger><SelectValue placeholder="Select Destination" /></SelectTrigger>
+                        <SelectContent>
+                          {warehouses.filter((w: any) => w.id !== warehouseTodelete.id).map((w: any) => (
+                            <SelectItem key={w.id} value={w.id.toString()}>{w.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button variant="outline" className="flex-1" onClick={() => setShowDeleteWarehouseModal(false)}>Cancel</Button>
+                      <Button 
+                        variant="destructive" 
+                        className="flex-1" 
+                        disabled={!transferDestination || deleteWarehouseMutation.isPending}
+                        onClick={() => deleteWarehouseMutation.mutate({ id: warehouseTodelete.id, dest: transferDestination })}
+                      >
+                        Transfer & Delete
+                      </Button>
+                    </div>
                   </div>
-                  <div>
-                    <Label>Location</Label>
-                    <Input 
-                      value={newWarehouse.location} 
-                      onChange={(e) => setNewWarehouse({...newWarehouse, location: e.target.value})}
-                      placeholder="e.g., Zone A"
-                    />
-                  </div>
-                  <div className="flex gap-3 pt-4">
-                    <Button variant="outline" className="flex-1" onClick={() => setShowAddWarehouseModal(false)}>
-                      Cancel
-                    </Button>
-                    <Button className="flex-1" onClick={() => addWarehouseMutation.mutate(newWarehouse)} disabled={addWarehouseMutation.isPending}>
-                      {addWarehouseMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                      Create
-                    </Button>
-                  </div>
-                </div>
-              </Card>
+               </Card>
             </motion.div>
-          </motion.div>
+          </div>
+        )}
+
+        {showTransferModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
+             <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} className="w-full max-w-md">
+                <Card variant="glass" className="p-6">
+                   <h3 className="text-lg font-bold mb-6">Stock Transfer</h3>
+                   <div className="space-y-4">
+                      <div>
+                        <Label>Select Item</Label>
+                        <Select value={transferData.item} onValueChange={(v) => setTransferData({...transferData, item: v})}>
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectContent>{items.map((i: any) => <SelectItem key={i.id} value={i.id.toString()}>{i.name}</SelectItem>)}</SelectContent>
+                        </Select>
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <Label>From</Label>
+                          <Select value={transferData.from} onValueChange={(v) => setTransferData({...transferData, from: v})}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>{warehouses.map((w: any) => <SelectItem key={w.id} value={w.id.toString()}>{w.name}</SelectItem>)}</SelectContent>
+                          </Select>
+                        </div>
+                        <div>
+                          <Label>To</Label>
+                          <Select value={transferData.to} onValueChange={(v) => setTransferData({...transferData, to: v})}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>{warehouses.map((w: any) => <SelectItem key={w.id} value={w.id.toString()}>{w.name}</SelectItem>)}</SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                      <div>
+                        <Label>Quantity</Label>
+                        <Input type="number" value={transferData.qty} onChange={(e) => setTransferData({...transferData, qty: parseFloat(e.target.value)})} />
+                      </div>
+                      <div className="flex gap-2 pt-4">
+                         <Button variant="outline" className="flex-1" onClick={() => setShowTransferModal(false)}>Cancel</Button>
+                         <Button 
+                           className="flex-1" 
+                           onClick={() => transferMutation.mutate({
+                             item: parseInt(transferData.item),
+                             from_warehouse: parseInt(transferData.from),
+                             to_warehouse: parseInt(transferData.to),
+                             quantity: transferData.qty
+                           })}
+                           disabled={transferMutation.isPending}
+                         >
+                           Execute
+                         </Button>
+                      </div>
+                   </div>
+                </Card>
+             </motion.div>
+          </div>
         )}
       </AnimatePresence>
     </MainLayout>
