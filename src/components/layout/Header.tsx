@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Bell, Search, Moon, Sun } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-<<<<<<< HEAD
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,11 +10,6 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getNotifications, markNotificationRead } from "@/lib/api";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
-=======
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
->>>>>>> ca24c845999248e961c9349a9e125e44cb959a8d
 
 interface HeaderProps {
   title: string;
@@ -25,7 +19,6 @@ interface HeaderProps {
 export function Header({ title, subtitle }: HeaderProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [isDark, setIsDark] = useState(true);
-<<<<<<< HEAD
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const user_role = user?.role || 'all';
@@ -33,7 +26,7 @@ export function Header({ title, subtitle }: HeaderProps) {
   const { data: notifications = [] } = useQuery({
     queryKey: ['notifications', user_role],
     queryFn: async () => (await getNotifications(user_role)).data,
-    refetchInterval: 10000 // Refetch every 10s
+    refetchInterval: 10000
   });
 
   const markReadMutation = useMutation({
@@ -42,8 +35,6 @@ export function Header({ title, subtitle }: HeaderProps) {
   });
 
   const unreadCount = notifications.filter((n: any) => !n.is_read).length;
-=======
->>>>>>> ca24c845999248e961c9349a9e125e44cb959a8d
 
   const toggleTheme = () => {
     setIsDark(!isDark);
@@ -102,7 +93,6 @@ export function Header({ title, subtitle }: HeaderProps) {
         </Button>
 
         {/* Notifications */}
-<<<<<<< HEAD
         <Popover>
           <PopoverTrigger asChild>
             <Button
@@ -130,8 +120,8 @@ export function Header({ title, subtitle }: HeaderProps) {
                 </div>
               ) : (
                 notifications.map((n: any) => (
-                  <div 
-                    key={n.id} 
+                  <div
+                    key={n.id}
                     className={cn(
                       "flex flex-col gap-1 p-4 transition-colors hover:bg-muted/50 cursor-pointer",
                       !n.is_read && "bg-primary/5"
@@ -148,18 +138,6 @@ export function Header({ title, subtitle }: HeaderProps) {
             </div>
           </PopoverContent>
         </Popover>
-=======
-        <Button
-          variant="ghost"
-          size="icon"
-          className="relative text-muted-foreground hover:text-foreground"
-        >
-          <Bell className="h-5 w-5" />
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[10px] font-bold text-destructive-foreground">
-            5
-          </span>
-        </Button>
->>>>>>> ca24c845999248e961c9349a9e125e44cb959a8d
       </div>
     </header>
   );
