@@ -111,7 +111,7 @@ function UserLimitModal({ open, onClose, user, onSave }: any) {
 
 export default function Finance() {
   const { user: currentUser } = useAuth();
-  const isAdmin = currentUser?.role === "admin";
+  const isFinanceOrAdmin = currentUser?.role === "admin" || currentUser?.role === "finance";
 
   const [activeTab, setActiveTab] = useState<Tab>("overview");
   const [budgets, setBudgets] = useState<any[]>([]);
@@ -142,9 +142,9 @@ export default function Finance() {
     } catch (e) { toast.error("Failed to load Finance data"); }
   };
 
-  useEffect(() => { if (isAdmin) load(); }, [isAdmin]);
+  useEffect(() => { if (isFinanceOrAdmin) load(); }, [isFinanceOrAdmin]);
 
-  if (!isAdmin) return <MainLayout title="Access Denied" subtitle="Insufficient Permissions"><div className="p-10 text-center text-muted-foreground">Finance Area is for Admins only.</div></MainLayout>;
+  if (!isFinanceOrAdmin) return <MainLayout title="Access Denied" subtitle="Insufficient Permissions"><div className="p-10 text-center text-muted-foreground">Finance Area is for Admin and Finance users only.</div></MainLayout>;
 
   return (
     <MainLayout title="Finance Hub" subtitle="Corporate financial planning, budgeting and authority management">
