@@ -582,10 +582,10 @@ const Sales = () => {
                 <CardContent>
                   <div className="space-y-4">
                     {[
-                      { name: "Orange Juice 500ml", increase: "+45%", trend: "up" },
-                      { name: "Apple Juice 1L", increase: "+12%", trend: "up" },
-                      { name: "Mixed Berry 330ml", increase: "-5%", trend: "down" },
-                      { name: "Carrot Ginger 250ml", increase: "+28%", trend: "up" },
+                      { name: "Instant Ramen (Chicken)", increase: "+45%", trend: "up" },
+                      { name: "Yakisoba Noodles 1kg", increase: "+12%", trend: "up" },
+                      { name: "Buckwheat Soba", increase: "-5%", trend: "down" },
+                      { name: "Ramen (Spicy Seafood)", increase: "+28%", trend: "up" },
                     ].map((product, i) => (
                       <div key={i} className="flex items-center justify-between p-3 bg-secondary/20 rounded-lg">
                         <span className="font-medium">{product.name}</span>
@@ -611,13 +611,13 @@ const Sales = () => {
                       <div className="h-5 w-5 rounded-full bg-info/20 flex items-center justify-center shrink-0">
                         <div className="h-2 w-2 rounded-full bg-info" />
                       </div>
-                      <span>Seasonal demand for citrus products is expected to peak early this year due to current weather trends.</span>
+                      <span>Seasonal demand for Instant Ramen is expected to peak early this year due to current weather trends.</span>
                     </li>
                     <li className="flex gap-2 text-sm">
                       <div className="h-5 w-5 rounded-full bg-warning/20 flex items-center justify-center shrink-0">
                         <div className="h-2 w-2 rounded-full bg-warning" />
                       </div>
-                      <span>Possible supply chain delay predicted for PET bottle suppliers in Week 5. Recommend early procurement.</span>
+                      <span>Possible supply chain delay predicted for Wheat Flour suppliers in Week 5. Recommend early procurement.</span>
                     </li>
                     <li className="flex gap-2 text-sm">
                       <div className="h-5 w-5 rounded-full bg-success/20 flex items-center justify-center shrink-0">

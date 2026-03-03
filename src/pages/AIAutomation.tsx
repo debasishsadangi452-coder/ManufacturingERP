@@ -122,7 +122,7 @@ export default function AIAutomation() {
                 </div>
                 <div>
                   <h3 className="text-xl font-bold text-foreground flex items-center justify-center sm:justify-start gap-2">
-                    BevFlow AI
+                    NoodleMaster AI
                     {aiEnabled && (
                       <Badge variant="success" className="animate-pulse">
                         <Activity className="mr-1 h-3 w-3" />
@@ -132,7 +132,7 @@ export default function AIAutomation() {
                   </h3>
                   <p className="text-muted-foreground max-w-md">
                     {aiEnabled
-                      ? "Monitoring inventory, predicting demand, and optimizing operations"
+                      ? "Monitoring flour stock, predicting ramen demand, and optimizing production lines"
                       : "AI monitoring is currently disabled"}
                   </p>
                 </div>
@@ -523,7 +523,13 @@ export default function AIAutomation() {
               </div>
 
               <div className="grid gap-4 grid-cols-1 md:grid-cols-2">
-                {predictions.map((prediction, index) => (
+                {[
+                  { id: 1, type: "demand", title: "Instant Ramen Demand Spike", prediction: "+15% next week", confidence: 87, impact: "high" },
+                  { id: 2, type: "maintenance", title: "Line 2 Roller Maintenance", prediction: "Failure in ~5 days", confidence: 92, impact: "critical" },
+                  { id: 3, type: "inventory", title: "Wheat Flour Depletion", prediction: "7 days until reorder", confidence: 95, impact: "medium" },
+                  { id: 4, type: "weather", title: "Weather Impact", prediction: "Cold weather = +20% demand", confidence: 78, impact: "high" },
+                  { id: 5, type: "quality", title: "Batch Quality Risk", prediction: "Batch B-2024-089 at risk", confidence: 84, impact: "medium" },
+                ].map((prediction, index) => (
                   <motion.div
                     key={prediction.id}
                     initial={{ opacity: 0, y: 20 }}
@@ -621,8 +627,8 @@ export default function AIAutomation() {
               <div className="grid gap-6">
                 {[
                   {
-                    title: "Inventory Optimization: Sugar safety stock",
-                    description: "AI predicts a 20% surge in demand for fruit-based beverages due to local events. Recommend increasing Sugar safety stock to avoid stockouts.",
+                    title: "Inventory Optimization: Wheat Flour safety stock",
+                    description: "AI predicts a 20% surge in demand for instant ramen due to local events. Recommend increasing Wheat Flour safety stock to avoid stockouts.",
                     impact: "Prevented 15% revenue loss",
                     confidence: 94,
                     action: "Adjust Safety Stock",
@@ -683,7 +689,7 @@ export default function AIAutomation() {
                   </div>
                   <div>
                     <h4 className="font-bold text-foreground">Enable Autonomous Decision Making?</h4>
-                    <p className="text-sm text-muted-foreground">Allow BevFlow AI to automatically implement recommendations with confidence scores &gt; 95%.</p>
+                    <p className="text-sm text-muted-foreground">Allow NoodleMaster AI to automatically implement recommendations with confidence scores &gt; 95%.</p>
                   </div>
                   <Button variant="premium" className="w-full lg:w-auto lg:ml-auto">Enable Autonomous Mode</Button>
                 </div>

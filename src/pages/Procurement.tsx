@@ -67,20 +67,20 @@ interface PurchaseOrder {
 }
 
 const vendorsData: Vendor[] = [
-  { id: "V-001", name: "ChemSupply Co.", category: "Raw Materials", rating: 4.8, onTimeDelivery: 96, qualityScore: 98, totalOrders: 145, totalSpend: 285000, status: "active", contact: { name: "James Wilson", email: "j.wilson@chemsupply.com", phone: "+1-555-0201" }, address: "123 Chemical Ave, Industrial District" },
-  { id: "V-002", name: "PackagingPro Inc.", category: "Packaging", rating: 4.6, onTimeDelivery: 94, qualityScore: 95, totalOrders: 89, totalSpend: 156000, status: "active", contact: { name: "Sarah Miller", email: "s.miller@packagingpro.com", phone: "+1-555-0202" }, address: "456 Packaging Blvd, Commerce Park" },
+  { id: "V-001", name: "GrainMasters Inc.", category: "Raw Materials", rating: 4.8, onTimeDelivery: 96, qualityScore: 98, totalOrders: 145, totalSpend: 285000, status: "active", contact: { name: "James Wilson", email: "j.wilson@grainmasters.com", phone: "+1-555-0201" }, address: "123 Harvest Ave, Agricultural District" },
+  { id: "V-002", name: "SpiceFlow Ltd.", category: "Raw Materials", rating: 4.6, onTimeDelivery: 94, qualityScore: 95, totalOrders: 89, totalSpend: 156000, status: "active", contact: { name: "Sarah Miller", email: "s.miller@spiceflow.com", phone: "+1-555-0202" }, address: "456 Spice Blvd, Commerce Park" },
   { id: "V-003", name: "FlavorMasters Ltd.", category: "Raw Materials", rating: 4.9, onTimeDelivery: 98, qualityScore: 99, totalOrders: 67, totalSpend: 198000, status: "active", contact: { name: "Michael Chen", email: "m.chen@flavormasters.com", phone: "+1-555-0203" }, address: "789 Flavor Lane, Food Park" },
-  { id: "V-004", name: "BottleCraft Corp.", category: "Packaging", rating: 4.3, onTimeDelivery: 88, qualityScore: 92, totalOrders: 45, totalSpend: 78000, status: "active", contact: { name: "Emily Brown", email: "e.brown@bottlecraft.com", phone: "+1-555-0204" }, address: "321 Glass Works, Manufacturing Zone" },
-  { id: "V-005", name: "SweetSource Inc.", category: "Raw Materials", rating: 4.5, onTimeDelivery: 91, qualityScore: 94, totalOrders: 112, totalSpend: 345000, status: "active", contact: { name: "Robert Davis", email: "r.davis@sweetsource.com", phone: "+1-555-0205" }, address: "567 Sugar Mill Rd, Agricultural Area" },
+  { id: "V-004", name: "PolyPack Solutions", category: "Packaging", rating: 4.3, onTimeDelivery: 88, qualityScore: 92, totalOrders: 45, totalSpend: 78000, status: "active", contact: { name: "Emily Brown", email: "e.brown@polypack.com", phone: "+1-555-0204" }, address: "321 Polymer Works, Manufacturing Zone" },
+  { id: "V-005", name: "WheatSource Inc.", category: "Raw Materials", rating: 4.5, onTimeDelivery: 91, qualityScore: 94, totalOrders: 112, totalSpend: 345000, status: "active", contact: { name: "Robert Davis", email: "r.davis@wheatsource.com", phone: "+1-555-0205" }, address: "567 Flour Mill Rd, Agricultural Area" },
   { id: "V-006", name: "EcoLabel Solutions", category: "Packaging", rating: 4.1, onTimeDelivery: 85, qualityScore: 90, totalOrders: 23, totalSpend: 34000, status: "pending", contact: { name: "Lisa Taylor", email: "l.taylor@ecolabel.com", phone: "+1-555-0206" }, address: "890 Green Way, Eco Park" },
 ];
 
 const purchaseOrdersData: PurchaseOrder[] = [
-  { id: "PO-2024-001", vendorId: "V-001", vendorName: "ChemSupply Co.", items: [{ name: "Citric Acid", quantity: 500, unitPrice: 5.50 }, { name: "Sodium Benzoate", quantity: 200, unitPrice: 8.25 }], totalAmount: 4400, status: "ordered", createdDate: "Dec 5, 2024", expectedDelivery: "Dec 12, 2024", priority: "normal" },
-  { id: "PO-2024-002", vendorId: "V-002", vendorName: "PackagingPro Inc.", items: [{ name: "PET Bottles 500ml", quantity: 15000, unitPrice: 0.12 }], totalAmount: 1800, status: "pending", createdDate: "Dec 6, 2024", expectedDelivery: "Dec 15, 2024", priority: "high" },
-  { id: "PO-2024-003", vendorId: "V-003", vendorName: "FlavorMasters Ltd.", items: [{ name: "Natural Flavoring Extract", quantity: 50, unitPrice: 45.00 }], totalAmount: 2250, status: "approved", createdDate: "Dec 7, 2024", expectedDelivery: "Dec 18, 2024", priority: "normal" },
-  { id: "PO-2024-004", vendorId: "V-005", vendorName: "SweetSource Inc.", items: [{ name: "Refined Sugar", quantity: 10000, unitPrice: 0.85 }], totalAmount: 8500, status: "received", createdDate: "Dec 1, 2024", expectedDelivery: "Dec 8, 2024", priority: "urgent" },
-  { id: "PO-2024-005", vendorId: "V-004", vendorName: "BottleCraft Corp.", items: [{ name: "Glass Bottles 750ml", quantity: 5000, unitPrice: 0.45 }], totalAmount: 2250, status: "draft", createdDate: "Dec 8, 2024", expectedDelivery: "Dec 20, 2024", priority: "normal" },
+  { id: "PO-2024-001", vendorId: "V-001", vendorName: "GrainMasters Inc.", items: [{ name: "Kansui (Alkaline Water)", quantity: 500, unitPrice: 5.50 }, { name: "Flavor Enhancer", quantity: 200, unitPrice: 8.25 }], totalAmount: 4400, status: "ordered", createdDate: "Dec 5, 2024", expectedDelivery: "Dec 12, 2024", priority: "normal" },
+  { id: "PO-2024-002", vendorId: "V-004", vendorName: "PolyPack Solutions", items: [{ name: "Plastic Packaging Film", quantity: 15000, unitPrice: 0.12 }], totalAmount: 1800, status: "pending", createdDate: "Dec 6, 2024", expectedDelivery: "Dec 15, 2024", priority: "high" },
+  { id: "PO-2024-003", vendorId: "V-003", vendorName: "FlavorMasters Ltd.", items: [{ name: "Seasoning Oil Extract", quantity: 50, unitPrice: 45.00 }], totalAmount: 2250, status: "approved", createdDate: "Dec 7, 2024", expectedDelivery: "Dec 18, 2024", priority: "normal" },
+  { id: "PO-2024-004", vendorId: "V-005", vendorName: "WheatSource Inc.", items: [{ name: "Premium Wheat Flour", quantity: 10000, unitPrice: 0.85 }], totalAmount: 8500, status: "received", createdDate: "Dec 1, 2024", expectedDelivery: "Dec 8, 2024", priority: "urgent" },
+  { id: "PO-2024-005", vendorId: "V-002", vendorName: "SpiceFlow Ltd.", items: [{ name: "MSG (Flavor Enhancer)", quantity: 5000, unitPrice: 0.45 }], totalAmount: 2250, status: "draft", createdDate: "Dec 8, 2024", expectedDelivery: "Dec 20, 2024", priority: "normal" },
 ];
 
 const statusConfig = {
@@ -132,7 +132,7 @@ export default function Procurement() {
   };
 
   const handleApproveOrder = (orderId: string) => {
-    setPurchaseOrders(purchaseOrders.map(o => 
+    setPurchaseOrders(purchaseOrders.map(o =>
       o.id === orderId ? { ...o, status: "approved" as const } : o
     ));
     toast.success("Order Approved", {
@@ -141,7 +141,7 @@ export default function Procurement() {
   };
 
   const handleSubmitOrder = (orderId: string) => {
-    setPurchaseOrders(purchaseOrders.map(o => 
+    setPurchaseOrders(purchaseOrders.map(o =>
       o.id === orderId ? { ...o, status: "ordered" as const } : o
     ));
     toast.success("Order Submitted", {
@@ -150,7 +150,7 @@ export default function Procurement() {
   };
 
   const handleReceiveOrder = (orderId: string) => {
-    setPurchaseOrders(purchaseOrders.map(o => 
+    setPurchaseOrders(purchaseOrders.map(o =>
       o.id === orderId ? { ...o, status: "received" as const } : o
     ));
     toast.success("Order Received", {
@@ -224,7 +224,7 @@ export default function Procurement() {
   };
 
   const handleCancelOrder = (orderId: string) => {
-    setPurchaseOrders(purchaseOrders.map(o => 
+    setPurchaseOrders(purchaseOrders.map(o =>
       o.id === orderId ? { ...o, status: "cancelled" as const } : o
     ));
     toast.success("Order Cancelled", { description: `Purchase order ${orderId} has been cancelled` });
@@ -241,7 +241,7 @@ export default function Procurement() {
 
   const filteredOrders = purchaseOrders.filter((order) => {
     const matchesSearch = order.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         order.vendorName.toLowerCase().includes(searchQuery.toLowerCase());
+      order.vendorName.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesStatus = filterStatus === "all" || order.status === filterStatus;
     const matchesPriority = filterPriority === "all" || order.priority === filterPriority;
     return matchesSearch && matchesStatus && matchesPriority;
@@ -391,7 +391,7 @@ export default function Procurement() {
                               <Badge
                                 variant={
                                   order.priority === "urgent" ? "destructive" :
-                                  order.priority === "high" ? "warning" : "glass"
+                                    order.priority === "high" ? "warning" : "glass"
                                 }
                               >
                                 {order.priority.charAt(0).toUpperCase() + order.priority.slice(1)}
@@ -487,8 +487,8 @@ export default function Procurement() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: index * 0.05 }}
                   >
-                    <Card 
-                      variant="glass" 
+                    <Card
+                      variant="glass"
                       className="p-4 cursor-pointer hover:border-primary/30 transition-all"
                       onClick={() => setSelectedVendor(vendor)}
                     >
@@ -610,7 +610,7 @@ export default function Procurement() {
                     const heights = [60, 75, 55, 80, 90, 85];
                     return (
                       <div key={month} className="flex-1 flex flex-col items-center gap-2">
-                        <div 
+                        <div
                           className="w-full bg-primary/20 rounded-t-lg transition-all hover:bg-primary/30"
                           style={{ height: `${heights[i]}%` }}
                         />
@@ -726,7 +726,7 @@ export default function Procurement() {
                       <FileText className="mr-2 h-4 w-4" />
                       View Orders
                     </Button>
-                    <Button variant="default" className="flex-1" onClick={() => { setNewOrder({...newOrder, vendorId: selectedVendor.id}); setSelectedVendor(null); setShowNewOrderModal(true); }}>
+                    <Button variant="default" className="flex-1" onClick={() => { setNewOrder({ ...newOrder, vendorId: selectedVendor.id }); setSelectedVendor(null); setShowNewOrderModal(true); }}>
                       <Plus className="mr-2 h-4 w-4" />
                       New Order
                     </Button>
@@ -835,7 +835,7 @@ export default function Procurement() {
                   <div className="space-y-4">
                     <div>
                       <Label>Vendor</Label>
-                      <Select value={newOrder.vendorId} onValueChange={(v) => setNewOrder({...newOrder, vendorId: v})}>
+                      <Select value={newOrder.vendorId} onValueChange={(v) => setNewOrder({ ...newOrder, vendorId: v })}>
                         <SelectTrigger>
                           <SelectValue placeholder="Select vendor" />
                         </SelectTrigger>
@@ -848,35 +848,35 @@ export default function Procurement() {
                     </div>
                     <div>
                       <Label>Item Name</Label>
-                      <Input 
+                      <Input
                         value={newOrder.items[0].name}
-                        onChange={(e) => setNewOrder({...newOrder, items: [{...newOrder.items[0], name: e.target.value}]})}
+                        onChange={(e) => setNewOrder({ ...newOrder, items: [{ ...newOrder.items[0], name: e.target.value }] })}
                         placeholder="Enter item name"
                       />
                     </div>
                     <div className="grid grid-cols-2 gap-4">
                       <div>
                         <Label>Quantity</Label>
-                        <Input 
+                        <Input
                           type="number"
                           value={newOrder.items[0].quantity}
-                          onChange={(e) => setNewOrder({...newOrder, items: [{...newOrder.items[0], quantity: parseInt(e.target.value) || 0}]})}
+                          onChange={(e) => setNewOrder({ ...newOrder, items: [{ ...newOrder.items[0], quantity: parseInt(e.target.value) || 0 }] })}
                         />
                       </div>
                       <div>
                         <Label>Unit Price ($)</Label>
-                        <Input 
+                        <Input
                           type="number"
                           step="0.01"
                           value={newOrder.items[0].unitPrice}
-                          onChange={(e) => setNewOrder({...newOrder, items: [{...newOrder.items[0], unitPrice: parseFloat(e.target.value) || 0}]})}
+                          onChange={(e) => setNewOrder({ ...newOrder, items: [{ ...newOrder.items[0], unitPrice: parseFloat(e.target.value) || 0 }] })}
                         />
                       </div>
                     </div>
                     <div className="grid grid-cols-2 gap-4">
                       <div>
                         <Label>Priority</Label>
-                        <Select value={newOrder.priority} onValueChange={(v: "normal" | "high" | "urgent") => setNewOrder({...newOrder, priority: v})}>
+                        <Select value={newOrder.priority} onValueChange={(v: "normal" | "high" | "urgent") => setNewOrder({ ...newOrder, priority: v })}>
                           <SelectTrigger>
                             <SelectValue />
                           </SelectTrigger>
@@ -889,10 +889,10 @@ export default function Procurement() {
                       </div>
                       <div>
                         <Label>Expected Delivery</Label>
-                        <Input 
+                        <Input
                           type="date"
                           value={newOrder.expectedDelivery}
-                          onChange={(e) => setNewOrder({...newOrder, expectedDelivery: e.target.value})}
+                          onChange={(e) => setNewOrder({ ...newOrder, expectedDelivery: e.target.value })}
                         />
                       </div>
                     </div>
@@ -945,15 +945,15 @@ export default function Procurement() {
                     <div className="grid grid-cols-2 gap-4">
                       <div>
                         <Label>Company Name</Label>
-                        <Input 
+                        <Input
                           value={newVendor.name}
-                          onChange={(e) => setNewVendor({...newVendor, name: e.target.value})}
+                          onChange={(e) => setNewVendor({ ...newVendor, name: e.target.value })}
                           placeholder="Enter company name"
                         />
                       </div>
                       <div>
                         <Label>Category</Label>
-                        <Select value={newVendor.category} onValueChange={(v) => setNewVendor({...newVendor, category: v})}>
+                        <Select value={newVendor.category} onValueChange={(v) => setNewVendor({ ...newVendor, category: v })}>
                           <SelectTrigger>
                             <SelectValue />
                           </SelectTrigger>
@@ -968,36 +968,36 @@ export default function Procurement() {
                     </div>
                     <div>
                       <Label>Contact Person</Label>
-                      <Input 
+                      <Input
                         value={newVendor.contact.name}
-                        onChange={(e) => setNewVendor({...newVendor, contact: {...newVendor.contact, name: e.target.value}})}
+                        onChange={(e) => setNewVendor({ ...newVendor, contact: { ...newVendor.contact, name: e.target.value } })}
                         placeholder="Contact name"
                       />
                     </div>
                     <div className="grid grid-cols-2 gap-4">
                       <div>
                         <Label>Email</Label>
-                        <Input 
+                        <Input
                           type="email"
                           value={newVendor.contact.email}
-                          onChange={(e) => setNewVendor({...newVendor, contact: {...newVendor.contact, email: e.target.value}})}
+                          onChange={(e) => setNewVendor({ ...newVendor, contact: { ...newVendor.contact, email: e.target.value } })}
                           placeholder="email@company.com"
                         />
                       </div>
                       <div>
                         <Label>Phone</Label>
-                        <Input 
+                        <Input
                           value={newVendor.contact.phone}
-                          onChange={(e) => setNewVendor({...newVendor, contact: {...newVendor.contact, phone: e.target.value}})}
+                          onChange={(e) => setNewVendor({ ...newVendor, contact: { ...newVendor.contact, phone: e.target.value } })}
                           placeholder="+1-555-0000"
                         />
                       </div>
                     </div>
                     <div>
                       <Label>Address</Label>
-                      <Input 
+                      <Input
                         value={newVendor.address}
-                        onChange={(e) => setNewVendor({...newVendor, address: e.target.value})}
+                        onChange={(e) => setNewVendor({ ...newVendor, address: e.target.value })}
                         placeholder="Full address"
                       />
                     </div>

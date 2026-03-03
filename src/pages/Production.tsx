@@ -48,13 +48,13 @@ const productionLines = ["Line A", "Line B", "Line C", "Line D"];
 const hours = Array.from({ length: 24 }, (_, i) => i);
 
 const tasks: ProductionTask[] = [
-  { id: "1", product: "Premium Cola 500ml", batch: "BTH-001", line: "Line A", startHour: 6, duration: 4, status: "completed" },
-  { id: "2", product: "Orange Juice 1L", batch: "BTH-002", line: "Line B", startHour: 7, duration: 6, status: "running" },
-  { id: "3", product: "Sparkling Water 330ml", batch: "BTH-003", line: "Line A", startHour: 11, duration: 5, status: "running" },
-  { id: "4", product: "Energy Drink 250ml", batch: "BTH-004", line: "Line C", startHour: 8, duration: 8, status: "running" },
-  { id: "5", product: "Lemon Soda 500ml", batch: "BTH-005", line: "Line D", startHour: 14, duration: 4, status: "scheduled" },
-  { id: "6", product: "Apple Juice 1L", batch: "BTH-006", line: "Line B", startHour: 14, duration: 5, status: "scheduled" },
-  { id: "7", product: "Ginger Ale 330ml", batch: "BTH-007", line: "Line A", startHour: 18, duration: 4, status: "delayed" },
+  { id: "1", product: "Instant Ramen (Chicken)", batch: "BTH-001", line: "Line A", startHour: 6, duration: 4, status: "completed" },
+  { id: "2", product: "Yakisoba Noodles 1kg", batch: "BTH-002", line: "Line B", startHour: 7, duration: 6, status: "running" },
+  { id: "3", product: "Udon Noodles (Fresh)", batch: "BTH-003", line: "Line A", startHour: 11, duration: 5, status: "running" },
+  { id: "4", product: "Buckwheat Soba", batch: "BTH-004", line: "Line C", startHour: 8, duration: 8, status: "running" },
+  { id: "5", product: "Ramen (Miso Flavor)", batch: "BTH-005", line: "Line D", startHour: 14, duration: 4, status: "scheduled" },
+  { id: "6", product: "Ramen (Tonkotsu Flavor)", batch: "BTH-006", line: "Line B", startHour: 14, duration: 5, status: "scheduled" },
+  { id: "7", product: "Ramen (Spicy Seafood)", batch: "BTH-007", line: "Line A", startHour: 18, duration: 4, status: "delayed" },
 ];
 
 const statusColors = {

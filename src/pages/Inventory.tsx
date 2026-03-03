@@ -60,15 +60,15 @@ interface InventoryItem {
 }
 
 const initialInventoryData: InventoryItem[] = [
-  { id: "1", name: "Refined Sugar", sku: "RM-SUG-001", category: "Raw Materials", currentStock: 15000, minStock: 5000, maxStock: 25000, unit: "kg", location: "Warehouse A", lastUpdated: "2 hours ago", status: "ok" },
-  { id: "2", name: "Citric Acid", sku: "RM-CIT-001", category: "Raw Materials", currentStock: 800, minStock: 1000, maxStock: 5000, unit: "kg", location: "Warehouse A", lastUpdated: "1 day ago", status: "low" },
-  { id: "3", name: "PET Bottles 500ml", sku: "PK-PET-500", category: "Packaging", currentStock: 2500, minStock: 10000, maxStock: 50000, unit: "units", location: "Warehouse B", lastUpdated: "5 hours ago", status: "critical" },
-  { id: "4", name: "CO2 Cartridges", sku: "RM-CO2-001", category: "Raw Materials", currentStock: 450, minStock: 200, maxStock: 800, unit: "units", location: "Warehouse A", lastUpdated: "3 hours ago", status: "ok" },
-  { id: "5", name: "Premium Cola 500ml", sku: "FG-COL-500", category: "Finished Goods", currentStock: 35000, minStock: 15000, maxStock: 100000, unit: "units", location: "Distribution Center", lastUpdated: "30 min ago", expiryDate: "2025-06-15", status: "ok" },
-  { id: "6", name: "Orange Juice 1L", sku: "FG-ORJ-1000", category: "Finished Goods", currentStock: 12000, minStock: 8000, maxStock: 40000, unit: "units", location: "Distribution Center", lastUpdated: "1 hour ago", expiryDate: "2025-02-28", status: "ok" },
-  { id: "7", name: "Natural Flavoring Extract", sku: "RM-FLV-001", category: "Raw Materials", currentStock: 120, minStock: 100, maxStock: 500, unit: "L", location: "Cold Storage", lastUpdated: "6 hours ago", status: "low" },
-  { id: "8", name: "Aluminum Cans 330ml", sku: "PK-ALU-330", category: "Packaging", currentStock: 85000, minStock: 20000, maxStock: 80000, unit: "units", location: "Warehouse B", lastUpdated: "2 days ago", status: "overstocked" },
-  { id: "9", name: "Wheat Noodles", sku: "RM-NOD-001", category: "Raw Materials", currentStock: 1500, minStock: 1000, maxStock: 5000, unit: "kg", location: "Warehouse A", lastUpdated: "Just now", status: "ok" },
+  { id: "1", name: "Premium Wheat Flour", sku: "RM-FLR-001", category: "Raw Materials", currentStock: 15000, minStock: 5000, maxStock: 25000, unit: "kg", location: "Warehouse A", lastUpdated: "2 hours ago", status: "ok" },
+  { id: "2", name: "Kansui (Alkaline Water)", sku: "RM-KAN-001", category: "Raw Materials", currentStock: 800, minStock: 1000, maxStock: 5000, unit: "L", location: "Warehouse A", lastUpdated: "1 day ago", status: "low" },
+  { id: "3", name: "Plastic Packaging Film", sku: "PK-FLM-500", category: "Packaging", currentStock: 2500, minStock: 10000, maxStock: 50000, unit: "rolls", location: "Warehouse B", lastUpdated: "5 hours ago", status: "critical" },
+  { id: "4", name: "Cardboard Outer Boxes", sku: "PK-BOX-001", category: "Packaging", currentStock: 450, minStock: 200, maxStock: 800, unit: "units", location: "Warehouse B", lastUpdated: "3 hours ago", status: "ok" },
+  { id: "5", name: "Instant Ramen (Chicken)", sku: "FG-RMN-CHX", category: "Finished Goods", currentStock: 35000, minStock: 15000, maxStock: 100000, unit: "packs", location: "Distribution Center", lastUpdated: "30 min ago", expiryDate: "2025-12-15", status: "ok" },
+  { id: "6", name: "Yakisoba Noodles 1kg", sku: "FG-YKI-1000", category: "Finished Goods", currentStock: 12000, minStock: 8000, maxStock: 40000, unit: "packs", location: "Distribution Center", lastUpdated: "1 hour ago", expiryDate: "2025-06-28", status: "ok" },
+  { id: "7", name: "Seasoning Oil Extract", sku: "RM-OIL-001", category: "Raw Materials", currentStock: 120, minStock: 100, maxStock: 500, unit: "L", location: "Cold Storage", lastUpdated: "6 hours ago", status: "low" },
+  { id: "8", name: "Plastic Trays (Bulk)", sku: "PK-TRY-001", category: "Packaging", currentStock: 85000, minStock: 20000, maxStock: 80000, unit: "units", location: "Warehouse B", lastUpdated: "2 days ago", status: "overstocked" },
+  { id: "9", name: "Wheat Noodles (Raw)", sku: "RM-NOD-001", category: "Raw Materials", currentStock: 1500, minStock: 1000, maxStock: 5000, unit: "kg", location: "Warehouse A", lastUpdated: "Just now", status: "ok" },
 ];
 
 const categories = ["All", "Raw Materials", "Packaging", "Finished Goods"];
@@ -95,9 +95,9 @@ export default function Inventory() {
   const [showAIInsights, setShowAIInsights] = useState(false);
 
   const aiRecommendations = {
-    "2": { min: 1200, max: 6000, reason: "Increasing demand for CIT-001" },
-    "3": { min: 15000, max: 60000, reason: "Safety stock low for peak season" },
-    "7": { min: 150, max: 700, reason: "Supplier lead time increasing" },
+    "2": { min: 1200, max: 6000, reason: "Increasing demand for Kansui in upcoming Miso production" },
+    "3": { min: 15000, max: 60000, reason: "Packaging lead times are increasing" },
+    "7": { min: 150, max: 700, reason: "Global seasoning price fluctuation predicted" },
   };
   const [newItem, setNewItem] = useState({
     name: "",
