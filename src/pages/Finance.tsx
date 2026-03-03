@@ -162,7 +162,7 @@ export default function Finance() {
               <t.icon className="h-4 w-4" /> {t.label}
             </Button>
           ))}
-          <Button className="ml-auto" variant="ghost" size="sm" onClick={load}>Refresh</Button>
+          <Button className="ml-auto" variant="outline" size="sm" onClick={load}><Clock className="mr-2 h-4 w-4" />Sync Data</Button>
         </div>
 
         <AnimatePresence mode="wait">
@@ -187,9 +187,9 @@ export default function Finance() {
                     <div className="flex justify-between items-start mb-4">
                       <div>
                         <Badge variant="outline" className="mb-2 bg-primary/10 text-primary border-none">{b.period_label}</Badge>
-                        <h4 className="font-bold text-lg text-foreground">{DEPT_LABELS[b.department]}</h4>
+                        <h4 className="font-bold text-lg text-foreground">{DEPT_LABELS[b.department] || b.department}</h4>
                       </div>
-                      <Button variant="ghost" size="sm" onClick={() => setModal({type: "budget", data: b})}><Edit2 className="h-4 w-4"/></Button>
+                      <Button variant="ghost" size="sm" onClick={() => setModal({type: "budget", data: b})}><Edit2 className="h-4 w-4 text-primary"/></Button>
                     </div>
                     <div className="grid grid-cols-2 gap-4 mb-4">
                       <div><p className="text-[10px] text-muted-foreground uppercase">Budgeted</p><p className="font-bold text-foreground">{fmt(b.total_budget)}</p></div>

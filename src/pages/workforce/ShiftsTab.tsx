@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getShifts, createShift, getShiftAssignments, getWeeklyRoster, getEmployees } from "@/lib/api";
+import { getShifts, createShift, updateShift, getShiftAssignments, getWeeklyRoster, getEmployees } from "@/lib/api";
 
 const weekDays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -28,6 +28,7 @@ export default function ShiftsTab({ canEdit }: { canEdit: boolean }) {
   const qc = useQueryClient();
   const [weekOffset, setWeekOffset] = useState(0);
   const [showAdd, setShowAdd] = useState(false);
+  const [editingShift, setEditingShift] = useState<any>(null);
   const [form, setForm] = useState({ name: "", shift_type: "morning", start_time: "06:00", end_time: "14:00", capacity: 20 });
 
   const { data: shifts = [], isLoading } = useQuery({ queryKey: ["shifts"], queryFn: async () => (await getShifts()).data });
@@ -45,6 +46,16 @@ export default function ShiftsTab({ canEdit }: { canEdit: boolean }) {
     mutationFn: (d: any) => createShift(d),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["shifts"] }); toast.success("Shift created"); setShowAdd(false); },
     onError: () => toast.error("Failed to create shift"),
+  });
+
+  const updateShiftMut = useMutation({
+     mutationFn: ({ id, data }: any) => updateShift(id, data),
+     onSuccess: () => { 
+       qc.invalidateQueries({ queryKey: ["shifts"] }); 
+       toast.success("Shift updated"); 
+       setEditingShift(null);
+     },
+     onError: () => toast.error("Failed to update shift"),
   });
 
   const shiftColors: Record<string, string> = {
@@ -101,8 +112,11 @@ export default function ShiftsTab({ canEdit }: { canEdit: boolean }) {
                   </div>
                   {canEdit && (
                     <div className="flex gap-2 mt-4 pt-3 border-t border-border">
-                      <Button variant="outline" size="sm" className="flex-1"><Users className="mr-1 h-3.5 w-3.5" />Team</Button>
-                      <Button size="sm" className="flex-1"><Edit2 className="mr-1 h-3.5 w-3.5" />Edit</Button>
+                      <Button variant="outline" size="sm" className="flex-1" onClick={() => toast.info(`Managing team for ${shift.name}`)}><Users className="mr-1 h-3.5 w-3.5" />Team</Button>
+                      <Button size="sm" className="flex-1" onClick={() => {
+                        setForm({ name: shift.name, shift_type: shift.shift_type, start_time: shift.start_time, end_time: shift.end_time, capacity: shift.capacity });
+                        setEditingShift(shift);
+                      }}><Edit2 className="mr-1 h-3.5 w-3.5" />Edit</Button>
                     </div>
                   )}
                 </Card>
@@ -160,6 +174,31 @@ export default function ShiftsTab({ canEdit }: { canEdit: boolean }) {
               <div className="flex gap-3 mt-4">
                 <Button variant="outline" className="flex-1" onClick={() => setShowAdd(false)}>Cancel</Button>
                 <Button className="flex-1" disabled={addShiftMut.isPending} onClick={() => addShiftMut.mutate(form)}>{addShiftMut.isPending ? "Creating..." : "Create Shift"}</Button>
+              </div>
+            </Card>
+          </div>
+        </div>
+      )}
+      {/* Edit Shift Modal */}
+      {editingShift && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm" onClick={() => setEditingShift(null)}>
+          <div className="w-full max-w-md mx-4" onClick={e => e.stopPropagation()}>
+            <Card variant="glass" className="p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-bold">Edit Shift: {editingShift.name}</h3>
+                <Button variant="ghost" size="icon-sm" onClick={() => setEditingShift(null)}><X className="h-4 w-4" /></Button>
+              </div>
+              <div className="space-y-3">
+                <div><label className="text-xs text-muted-foreground mb-1 block">Shift Name</label><Input value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} /></div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div><label className="text-xs text-muted-foreground mb-1 block">Start Time</label><Input type="time" value={form.start_time} onChange={e => setForm(p => ({ ...p, start_time: e.target.value }))} /></div>
+                  <div><label className="text-xs text-muted-foreground mb-1 block">End Time</label><Input type="time" value={form.end_time} onChange={e => setForm(p => ({ ...p, end_time: e.target.value }))} /></div>
+                </div>
+                <div><label className="text-xs text-muted-foreground mb-1 block">Capacity</label><Input type="number" value={form.capacity} onChange={e => setForm(p => ({ ...p, capacity: +e.target.value }))} /></div>
+              </div>
+              <div className="flex gap-3 mt-4">
+                <Button variant="outline" className="flex-1" onClick={() => setEditingShift(null)}>Cancel</Button>
+                <Button className="flex-1" disabled={updateShiftMut.isPending} onClick={() => updateShiftMut.mutate({ id: editingShift.id, data: form })}>{updateShiftMut.isPending ? "Saving..." : "Save Changes"}</Button>
               </div>
             </Card>
           </div>

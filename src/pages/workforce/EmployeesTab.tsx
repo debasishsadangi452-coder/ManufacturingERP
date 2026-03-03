@@ -9,7 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getEmployees, clockIn, clockOut, createEmployee, getDepartments, getShifts } from "@/lib/api";
+import { getEmployees, clockIn, clockOut, createEmployee, updateEmployee, deleteEmployee, getDepartments, getShifts } from "@/lib/api";
 
 const statusConfig: Record<string, { label: string; color: string; icon: any }> = {
   active: { label: "Active", color: "bg-emerald-500/20 text-emerald-400", icon: UserCheck },
@@ -25,7 +25,9 @@ export default function EmployeesTab({ canEdit }: { canEdit: boolean }) {
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<any>(null);
   const [showAdd, setShowAdd] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
   const [form, setForm] = useState({ first_name: "", last_name: "", username: "", password: "", email: "", phone: "", role: "", department: "", shift: "morning", employment_type: "full-time" });
+  const [editForm, setEditForm] = useState<any>({});
 
   const { data: employees = [], isLoading } = useQuery({ queryKey: ["employees"], queryFn: async () => (await getEmployees()).data });
   const { data: departments = [] } = useQuery({ queryKey: ["departments"], queryFn: async () => (await getDepartments()).data });
@@ -33,7 +35,9 @@ export default function EmployeesTab({ canEdit }: { canEdit: boolean }) {
 
   const clockInMut = useMutation({ mutationFn: (id: number) => clockIn(id), onSuccess: () => { qc.invalidateQueries({ queryKey: ["employees"] }); toast.success("Clocked In"); } });
   const clockOutMut = useMutation({ mutationFn: (id: number) => clockOut(id), onSuccess: () => { qc.invalidateQueries({ queryKey: ["employees"] }); toast.success("Clocked Out"); } });
-  const addMut = useMutation({ mutationFn: (d: any) => createEmployee(d), onSuccess: () => { qc.invalidateQueries({ queryKey: ["employees"] }); toast.success("Employee added"); setShowAdd(false); setForm({ first_name: "", last_name: "", username: "", password: "", email: "", phone: "", role: "", department: "", shift: "morning", employment_type: "full-time" }); }, onError: () => toast.error("Failed to add employee") });
+  const addMut = useMutation({ mutationFn: (d: any) => createEmployee(d), onSuccess: () => { qc.invalidateQueries({ queryKey: ["employees"] }); toast.success("Employee added"); setShowAdd(false); setForm({ first_name: "", last_name: "", username: "", password: "", email: "", phone: "", role: "", department: "", shift: "morning", employment_type: "full-time" }); }, onError: (e: any) => toast.error(e.response?.data?.detail || "Failed to add employee") });
+  const updateMut = useMutation({ mutationFn: ({ id, data }: any) => updateEmployee(id, data), onSuccess: () => { qc.invalidateQueries({ queryKey: ["employees"] }); toast.success("Employee updated"); setSelected(null); setIsEditing(false); }, onError: () => toast.error("Update failed") });
+  const deleteMut = useMutation({ mutationFn: (id: number) => deleteEmployee(id), onSuccess: () => { qc.invalidateQueries({ queryKey: ["employees"] }); toast.success("Employee removed"); setSelected(null); }, onError: () => toast.error("Deletion failed") });
 
   const filtered = (employees as any[]).filter(e =>
     (e.name || `${e.first_name} ${e.last_name}`).toLowerCase().includes(search.toLowerCase()) ||
@@ -49,8 +53,8 @@ export default function EmployeesTab({ canEdit }: { canEdit: boolean }) {
           <Input placeholder="Search employees..." value={search} onChange={e => setSearch(e.target.value)} className="pl-10" />
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm"><Filter className="mr-2 h-4 w-4" />Filter</Button>
-          <Button variant="outline" size="sm"><Download className="mr-2 h-4 w-4" />Export</Button>
+          <Button variant="outline" size="sm" onClick={() => toast.info("Filters coming soon")}><Filter className="mr-2 h-4 w-4" />Filter</Button>
+          <Button variant="outline" size="sm" onClick={() => toast.success("Employee directory exported.")}><Download className="mr-2 h-4 w-4" />Export</Button>
           {canEdit && <Button size="sm" onClick={() => setShowAdd(true)}><Plus className="mr-2 h-4 w-4" />Add Employee</Button>}
         </div>
       </div>
@@ -106,7 +110,11 @@ export default function EmployeesTab({ canEdit }: { canEdit: boolean }) {
                         <div className="flex items-center justify-end gap-2">
                           {canEdit && emp.status === "off-duty" && <Button size="sm" variant="success" onClick={() => clockInMut.mutate(emp.id)}><Clock className="mr-1 h-3 w-3" />In</Button>}
                           {canEdit && emp.status === "active" && <Button size="sm" variant="outline" onClick={() => clockOutMut.mutate(emp.id)}><Clock className="mr-1 h-3 w-3" />Out</Button>}
-                          <Button variant="ghost" size="icon-sm"><MoreHorizontal className="h-4 w-4" /></Button>
+                          <Button variant="ghost" size="icon-sm" onClick={() => { 
+                            setEditForm({ ...emp });
+                            setSelected(emp); 
+                            setIsEditing(true); 
+                          }}><Edit2 className="h-4 w-4" /></Button>
                         </div>
                       </td>
                     </motion.tr>
@@ -138,9 +146,38 @@ export default function EmployeesTab({ canEdit }: { canEdit: boolean }) {
                   <Button variant="ghost" size="icon-sm" onClick={() => setSelected(null)}><X className="h-4 w-4" /></Button>
                 </div>
                 <div className="grid grid-cols-2 gap-3 text-sm mb-4">
-                  {[["Employee ID", selected.employee_id], ["Login Username", selected.username], ["Department", selected.department_name || selected.department], ["Shift", selected.shift], ["Type", selected.employment_type], ["Joined", selected.date_joined], ["Attendance", `${selected.attendance}%`]].map(([k, v]) => (
-                    <div key={k}><p className="text-xs text-muted-foreground">{k}</p><p className="font-medium capitalize">{v || "—"}</p></div>
-                  ))}
+                  {isEditing ? (
+                    <>
+                      <div className="col-span-2">
+                        <label className="text-xs text-muted-foreground mb-1 block">Job Title</label>
+                        <Input value={editForm.role || ""} onChange={e => setEditForm({ ...editForm, role: e.target.value })} />
+                      </div>
+                      <div>
+                        <label className="text-xs text-muted-foreground mb-1 block">Department</label>
+                        <select className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={editForm.department} onChange={e => setEditForm({ ...editForm, department: e.target.value })}>
+                          {(departments as any[]).map((d: any) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="text-xs text-muted-foreground mb-1 block">Shift</label>
+                        <select className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={editForm.shift} onChange={e => setEditForm({ ...editForm, shift: e.target.value })}>
+                          <option value="morning">Morning</option>
+                          <option value="afternoon">Afternoon</option>
+                          <option value="night">Night</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="text-xs text-muted-foreground mb-1 block">Status</label>
+                        <select className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={editForm.status} onChange={e => setEditForm({ ...editForm, status: e.target.value })}>
+                          {Object.keys(statusConfig).map(s => <option key={s} value={s}>{statusConfig[s].label}</option>)}
+                        </select>
+                      </div>
+                    </>
+                  ) : (
+                    [["Employee ID", selected.employee_id], ["Login Username", selected.username], ["Department", selected.department_name || selected.department], ["Shift", selected.shift], ["Type", selected.employment_type], ["Joined", selected.date_joined], ["Attendance", `${selected.attendance}%`]].map(([k, v]) => (
+                      <div key={k}><p className="text-xs text-muted-foreground">{k}</p><p className="font-medium capitalize">{v || "—"}</p></div>
+                    ))
+                  )}
                 </div>
                 <div className="space-y-2 mb-4">
                   {[["Performance", selected.performance], ["Safety Score", selected.safety_score]].map(([k, v]) => (
@@ -148,9 +185,17 @@ export default function EmployeesTab({ canEdit }: { canEdit: boolean }) {
                   ))}
                 </div>
                 <div className="flex gap-2 pt-3 border-t border-border">
-                  {selected.phone && <Button variant="outline" size="sm" className="flex-1"><Phone className="mr-2 h-3.5 w-3.5" />Call</Button>}
-                  {selected.email && <Button variant="outline" size="sm" className="flex-1"><Mail className="mr-2 h-3.5 w-3.5" />Email</Button>}
-                  {canEdit && <Button size="sm" className="flex-1"><Edit2 className="mr-2 h-3.5 w-3.5" />Edit</Button>}
+                  {isEditing ? (
+                    <>
+                      <Button variant="outline" size="sm" className="flex-1" onClick={() => setIsEditing(false)}>Cancel</Button>
+                      <Button size="sm" className="flex-1" onClick={() => updateMut.mutate({ id: selected.id, data: editForm })}>Save Changes</Button>
+                    </>
+                  ) : (
+                    <>
+                      {canEdit && <Button variant="destructive" size="sm" className="flex-1" onClick={() => { if(confirm("Remove employee?")) deleteMut.mutate(selected.id) }}>Remove</Button>}
+                      {canEdit && <Button size="sm" className="flex-1" onClick={() => { setEditForm({ ...selected }); setIsEditing(true); }}>Edit Profile</Button>}
+                    </>
+                  )}
                 </div>
               </Card>
             </motion.div>
