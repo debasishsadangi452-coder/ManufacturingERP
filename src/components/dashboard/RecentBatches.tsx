@@ -13,11 +13,11 @@ interface Batch {
 }
 
 const batches: Batch[] = [
-  { id: "BTH-2024-001", product: "Premium Cola 500ml", quantity: 12000, progress: 78, status: "running", line: "Line A" },
-  { id: "BTH-2024-002", product: "Orange Juice 1L", quantity: 8000, progress: 100, status: "completed", line: "Line B" },
-  { id: "BTH-2024-003", product: "Sparkling Water 330ml", quantity: 15000, progress: 45, status: "running", line: "Line C" },
-  { id: "BTH-2024-004", product: "Energy Drink 250ml", quantity: 20000, progress: 0, status: "pending", line: "Line A" },
-  { id: "BTH-2024-005", product: "Lemon Soda 500ml", quantity: 10000, progress: 23, status: "issue", line: "Line D" },
+  { id: "BTH-2024-001", product: "Ramen (Chicken Flavor)", quantity: 12000, progress: 78, status: "running", line: "Line A" },
+  { id: "BTH-2024-002", product: "Yakisoba Noodles", quantity: 8000, progress: 100, status: "completed", line: "Line B" },
+  { id: "BTH-2024-003", product: "Udon (Fresh)", quantity: 15000, progress: 45, status: "running", line: "Line C" },
+  { id: "BTH-2024-004", product: "Buckwheat Soba", quantity: 20000, progress: 0, status: "pending", line: "Line A" },
+  { id: "BTH-2024-005", product: "Ramen (Miso Flavor)", quantity: 10000, progress: 23, status: "issue", line: "Line D" },
 ];
 
 const statusVariants = {

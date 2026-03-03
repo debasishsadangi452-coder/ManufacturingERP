@@ -114,15 +114,15 @@ export function AIProvider({ children }: { children: ReactNode }) {
       id: "n4",
       type: "info",
       title: "Demand Forecast Update",
-      message: "AI predicts 15% increase in Instant Ramen demand next week based on weather patterns.",
+      message: "AI predicts 15% increase in Instant Ramen demand next week based on regional trends.",
       timestamp: new Date(Date.now() - 1000 * 60 * 60 * 5),
       read: true,
     },
     {
       id: "n5",
       type: "success",
-      title: "Maintenance Optimized",
-      message: "AI rescheduled preventive maintenance for Line 3 Roller to minimize production impact.",
+      title: "Production Optimized",
+      message: "AI rescheduled Line 4 Drying Stage to optimize energy consumption during peak production.",
       timestamp: new Date(Date.now() - 1000 * 60 * 60 * 8),
       read: true,
     },
@@ -432,7 +432,7 @@ export function AIProvider({ children }: { children: ReactNode }) {
       return {
         id: `msg-${Date.now()}`,
         role: "assistant",
-        content: "📈 **Sales Overview - This Month**\n\n**Total Revenue:** $2.4M (+12% vs last month)\n**Orders Completed:** 1,247\n**Average Order Value:** $1,925\n\n**Top Products:**\n• Orange Juice 500ml - $420K\n• Cola Classic 330ml - $380K\n• Sparkling Water 1L - $290K\n\n**Sales Channels:**\n• Distributors: 65%\n• Direct Retail: 25%\n• Online: 10%\n\nWould you like more details on any metric?",
+        content: "📈 **Sales Overview - This Month**\n\n**Total Revenue:** $2.4M (+12% vs last month)\n**Orders Completed:** 1,247\n**Average Order Value:** $1,925\n\n**Top Products:**\n• Ramen (Chicken) - $420K\n• Ramen (Miso) - $380K\n• Yakisoba - $290K\n\n**Sales Channels:**\n• Distributors: 65%\n• Direct Retail: 25%\n• Online: 10%\n\nWould you like more details on any metric?",
         timestamp: new Date(),
         actions: [
           { label: "View Sales Dashboard", action: "navigate", data: { path: "/sales" } },
@@ -460,7 +460,7 @@ export function AIProvider({ children }: { children: ReactNode }) {
       return {
         id: `msg-${Date.now()}`,
         role: "assistant",
-        content: "🏭 **Production Status**\n\n**Today's Output:** 45,200 units (92% of target)\n**Active Lines:** 4 of 5\n**OEE Score:** 87.5%\n\n**Current Batches:**\n• Batch #2024-1247: Orange Juice - 78% complete\n• Batch #2024-1248: Cola Classic - 45% complete\n• Batch #2024-1249: Sparkling Water - 12% complete\n\n**Alerts:**\n⚠️ Line 3 scheduled for maintenance at 2:00 PM",
+        content: "🏭 **Production Status**\n\n**Today's Output:** 45,200 units (92% of target)\n**Active Lines:** 4 of 5\n**OEE Score:** 87.5%\n\n**Current Batches:**\n• Batch #2024-1247: Chicken Ramen - 78% complete\n• Batch #2024-1248: Miso Ramen - 45% complete\n• Batch #2024-1249: Udon Noodles - 12% complete\n\n**Alerts:**\n⚠️ Line 3 Roller scheduled for maintenance at 2:00 PM",
         timestamp: new Date(),
         actions: [
           { label: "View Production", action: "navigate", data: { path: "/production" } },
@@ -474,7 +474,7 @@ export function AIProvider({ children }: { children: ReactNode }) {
       return {
         id: `msg-${Date.now()}`,
         role: "assistant",
-        content: "🚚 **Logistics Overview**\n\n**Shipments Today:** 24\n**In Transit:** 18\n**Delivered:** 156 (this week)\n\n**Fleet Status:**\n• Available: 12 vehicles\n• On Route: 8 vehicles\n• Maintenance: 2 vehicles\n\n**Pending Deliveries:**\n• Priority: 5 orders\n• Standard: 19 orders",
+        content: "🚚 **Logistics Overview**\n\n**Shipments Today:** 24\n**In Transit:** 18\n**Delivered:** 156 (this week)\n\n**Fleet Status:**\n• Available: 12 vehicles\n• On Route: 8 vehicles\n• Maintenance: 2 vehicles\n\n**Pending Deliveries:**\n• Priority: 5 orders (Bulk Ramen export)\n• Standard: 19 orders (Local distribution)",
         timestamp: new Date(),
         actions: [
           { label: "View Logistics", action: "navigate", data: { path: "/logistics" } },
