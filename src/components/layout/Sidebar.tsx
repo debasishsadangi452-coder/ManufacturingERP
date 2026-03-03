@@ -73,7 +73,7 @@ export function Sidebar() {
                 <Factory className="h-5 w-5 text-primary-foreground" />
               </div>
               <div className="flex flex-col">
-                <span className="text-sm font-bold text-foreground">BevFlow</span>
+                <span className="text-sm font-bold text-foreground">NoodleFlow</span>
                 <span className="text-xs text-muted-foreground">ERP System</span>
               </div>
             </motion.div>

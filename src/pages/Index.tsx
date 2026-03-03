@@ -16,7 +16,7 @@ import { QuickActions } from "@/components/dashboard/QuickActions";
 
 const Index = () => {
   return (
-    <MainLayout title="Dashboard" subtitle="Real-time overview of your beverage manufacturing operations">
+    <MainLayout title="Dashboard" subtitle="Real-time overview of your noodle manufacturing operations">
       <div className="space-y-6">
         {/* Quick Actions */}
         <QuickActions />

@@ -1,73 +1,60 @@
-# Welcome to your Lovable project
+# NoodleFlow ERP
 
-## Project info
+NoodleFlow is a state-of-the-art Enterprise Resource Planning (ERP) and Manufacturing Execution System (MES) designed specifically for noodle manufacturing plants. It leverages real-time data and AI-driven insights to optimize production, manage inventory, and streamline supply chain operations.
 
-**URL**: https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID
+## ✨ Key Features
 
-## How can I edit this code
+- **Dashboard**: Real-time overview of production metrics, quality rates, and inventory alerts.
+- **Production Management**: Track active batches, manage production lines, and monitor OEE (Overall Equipment Effectiveness).
+- **Inventory Control**: Comprehensive tracking of raw materials (flour, salt, kansui) and finished goods with AI-powered low-stock alerts.
+- **Procurement & Vendors**: Manage supplier relationships, purchase orders, and price catalogs.
+- **Quality Control**: Automated quality tests (moisture, texture, taste) to ensure product excellence.
+- **Logistics & Fleet**: Real-time tracking of shipments and delivery optimization.
+- **Workforce Management**: Employee scheduling, performance tracking, and self-service portals.
+- **AI & Automation**: Built-in AI engine for demand forecasting and automated order fulfillment.
+- **Finance**: Integrated budgeting and spend analysis by department.
 
-There are several ways of editing your application.
+## 🚀 Getting Started
 
-**Use Lovable**
+### Prerequisites
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and start prompting.
+- Node.js (v18 or higher)
+- npm
 
-Changes made via Lovable will be committed automatically to this repo.
+### Installation
 
-**Use your preferred IDE**
+1. Clone the repository:
+   ```bash
+   git clone <repository-url>
+   cd noodleflow-erp
+   ```
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
+2. Install dependencies:
+   ```bash
+   npm install
+   ```
 
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
+3. Start the development server:
+   ```bash
+   npm run dev
+   ```
 
-Follow these steps:
+## 🛠️ Tech Stack
 
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
+- **Framework**: [React](https://reactjs.org/) + [Vite](https://vitejs.dev/)
+- **Language**: [TypeScript](https://www.typescriptlang.org/)
+- **Styling**: [Tailwind CSS](https://tailwindcss.com/)
+- **Components**: [shadcn/ui](https://ui.shadcn.com/)
+- **Animations**: [Framer Motion](https://www.framer.com/motion/)
+- **Data Fetching**: [TanStack Query](https://tanstack.com/query)
+- **Icons**: [Lucide React](https://lucide.dev/)
 
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
+## 🍱 Noodle Factory Theme
 
-# Step 3: Install the necessary dependencies.
-npm i
+The system is pre-configured with data specific to noodle manufacturing:
+- **Raw Materials**: Premium Wheat Flour, Kansui (Alkaline Water), Seasoning Oils, Packaging Film.
+- **Products**: Instant Ramen (Chicken/Miso/Tonkotsu Flavor), Yakisoba, Udon, Buckwheat Soba.
+- **Quality Metrics**: Moisture Content, Noodle Texture/Elasticity, Salt Levels.
 
-# Step 4: Start the development server with auto-reloading and an instant preview.
-npm run dev
-```
-
-**Edit a file directly in GitHub**
-
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
-
-**Use GitHub Codespaces**
-
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
-
-## What technologies are used for this project?
-
-This project is built with:
-
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
-
-## How can I deploy this project?
-
-Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
-
-## Can I connect a custom domain to my Lovable project?
-
-Yes, you can!
-
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
-
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+---
+Built with ❤️ for the Noodle Manufacturing Industry.
