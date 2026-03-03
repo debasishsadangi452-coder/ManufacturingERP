@@ -1,6 +1,6 @@
 # NoodleFlow ERP
 
-NoodleFlow is a state-of-the-art Enterprise Resource Planning (ERP) and Manufacturing Execution System (MES) designed specifically for noodle manufacturing plants. It leverages real-time data and AI-driven insights to optimize production, manage inventory, and streamline supply chain operations.
+NoodleFlow is a state-of-the-art Enterprise Resource Planning (ERP) and Manufacturing Execution System (MES) designed specifically for noodle manufacturing plants. It leverages real-time data and AI-driven insights to optimize production, manage inventory, and streamline supply chain operation.
 
 ## ✨ Key Features
 
