@@ -10,17 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
+import api from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
-
-const API = "http://127.0.0.1:8000/api/finance";
-
-function authHeaders() {
-  return {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${localStorage.getItem("access_token")}`,
-  };
-}
 
 const fmt = (n: number) => `$${(n ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const pct = (v: number) => `${(v ?? 0).toFixed(1)}%`;
@@ -66,10 +58,18 @@ function BudgetModal({ open, onClose, budget, onSave }: any) {
   }, [budget, open]);
 
   const save = async () => {
-    const method = budget?.id ? "PUT" : "POST";
-    const url = budget?.id ? `${API}/budgets/${budget.id}/` : `${API}/budgets/`;
-    const res = await fetch(url, { method, headers: authHeaders(), body: JSON.stringify(form) });
-    if (res.ok) { toast.success("Saved"); onSave(); onClose(); } else toast.error("Error saving budget");
+    try {
+      if (budget?.id) {
+        await api.put(`/api/finance/budgets/${budget.id}/`, form);
+      } else {
+        await api.post(`/api/finance/budgets/`, form);
+      }
+      toast.success("Saved");
+      onSave();
+      onClose();
+    } catch (e) {
+      toast.error("Error saving budget");
+    }
   };
 
   return (
@@ -92,10 +92,14 @@ function UserLimitModal({ open, onClose, user, onSave }: any) {
   useEffect(() => { if (user) setLimit(user.auto_approve_limit?.toString() || "0"); }, [user, open]);
 
   const save = async () => {
-    const res = await fetch(`http://127.0.0.1:8000/api/auth/users/${user.id}/`, { 
-      method: "PATCH", headers: authHeaders(), body: JSON.stringify({ auto_approve_limit: limit }) 
-    });
-    if (res.ok) { toast.success("Authority updated"); onSave(); onClose(); } else toast.error("Error updating authority");
+    try {
+      await api.patch(`/api/auth/users/${user.id}/`, { auto_approve_limit: limit });
+      toast.success("Authority updated");
+      onSave();
+      onClose();
+    } catch (e) {
+      toast.error("Error updating authority");
+    }
   };
 
   return (
@@ -125,21 +129,24 @@ export default function Finance() {
 
   const load = async () => {
     try {
-      const urls = [
-        `${API}/budgets/dashboard/`, `${API}/budgets/`, `${API}/expenses/`,
-        `${API}/operational-costs/`, `${API}/payroll/`, `http://127.0.0.1:8000/api/auth/users/`
-      ];
-      // Note: Use /operational-costs/ or /costs/ depending on your router. Let's try /operational-costs/ based on recent changes.
-      // Wait, earlier the endpoint was /costs/, but then changed to /operational-costs/. I will try handling both or just what we had.
-      const res = await Promise.all(urls.map(u => fetch(u, {headers: authHeaders()}).catch(() => ({ok: false})) as Promise<any>));
+      const [summaryRes, budgetsRes, expensesRes, costsRes, payrollRes, usersRes] = await Promise.all([
+        api.get('/api/finance/budgets/dashboard/'),
+        api.get('/api/finance/budgets/'),
+        api.get('/api/finance/expenses/'),
+        api.get('/api/finance/operational-costs/'),
+        api.get('/api/finance/payroll/'),
+        api.get('/api/auth/users/')
+      ]);
       
-      if (res[0].ok) setSummary(await res[0].json());
-      if (res[1].ok) setBudgets(await res[1].json());
-      if (res[2].ok) setExpenses(await res[2].json());
-      if (res[3].ok) setCosts(await res[3].json());
-      if (res[4].ok) setPayroll(await res[4].json());
-      if (res[5].ok) setUsers(await res[5].json());
-    } catch (e) { toast.error("Failed to load Finance data"); }
+      setSummary(summaryRes.data);
+      setBudgets(budgetsRes.data);
+      setExpenses(expensesRes.data);
+      setCosts(costsRes.data);
+      setPayroll(payrollRes.data);
+      setUsers(usersRes.data);
+    } catch (e) {
+      toast.error("Failed to load Finance data");
+    }
   };
 
   useEffect(() => { if (isFinanceOrAdmin) load(); }, [isFinanceOrAdmin]);
@@ -227,8 +234,8 @@ export default function Finance() {
                           <td className="px-5 py-3 text-right">
                             {e.status === "pending" && (
                               <div className="flex justify-end gap-2">
-                                <Button size="sm" variant="outline" className="text-success border-success/30 hover:bg-success/10" onClick={async () => { await fetch(`${API}/expenses/${e.id}/approve/`, {method:"POST", headers:authHeaders(), body:JSON.stringify({status:"approved"})}); load(); }}><CheckCircle className="w-4 h-4" /></Button>
-                                <Button size="sm" variant="outline" className="text-destructive border-destructive/30 hover:bg-destructive/10" onClick={async () => { await fetch(`${API}/expenses/${e.id}/approve/`, {method:"POST", headers:authHeaders(), body:JSON.stringify({status:"rejected"})}); load(); }}><XCircle className="w-4 h-4" /></Button>
+                                <Button size="sm" variant="outline" className="text-success border-success/30 hover:bg-success/10" onClick={async () => { await api.post(`/api/finance/expenses/${e.id}/approve/`, { status: "approved" }); load(); }}><CheckCircle className="w-4 h-4" /></Button>
+                                <Button size="sm" variant="outline" className="text-destructive border-destructive/30 hover:bg-destructive/10" onClick={async () => { await api.post(`/api/finance/expenses/${e.id}/approve/`, { status: "rejected" }); load(); }}><XCircle className="w-4 h-4" /></Button>
                               </div>
                             )}
                           </td>
@@ -279,8 +286,8 @@ export default function Finance() {
                              </Badge>
                           </td>
                           <td className="px-5 py-3 text-right">
-                            {p.pay_status === "pending" && <Button size="sm" onClick={async () => { await fetch(`${API}/payroll/${p.id}/process_payroll/`, {method:"POST", headers:authHeaders()}); load();}}>Process</Button>}
-                            {p.pay_status === "processed" && <Button size="sm" className="bg-success text-white hover:bg-success/90" onClick={async () => { await fetch(`${API}/payroll/${p.id}/mark_paid/`, {method:"POST", headers:authHeaders()}); load();}}>Pay</Button>}
+                            {p.pay_status === "pending" && <Button size="sm" onClick={async () => { await api.post(`/api/finance/payroll/${p.id}/process_payroll/`); load(); }}>Process</Button>}
+                            {p.pay_status === "processed" && <Button size="sm" className="bg-success text-white hover:bg-success/90" onClick={async () => { await api.post(`/api/finance/payroll/${p.id}/mark_paid/`); load(); }}>Pay</Button>}
                           </td>
                         </tr>
                       ))}

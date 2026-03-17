@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from "react";
 import { toast } from "sonner";
+import { sendAIChat } from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
 
 export interface AINotification {
   id: string;
@@ -36,9 +38,18 @@ export interface ChatMessage {
   actions?: { label: string; action: string; data?: Record<string, unknown> }[];
 }
 
+export interface AIInsight {
+  id: string;
+  title: string;
+  prediction: string;
+  impact: "critical" | "high" | "medium" | "low";
+  confidence: number;
+}
+
 interface AIContextType {
   notifications: AINotification[];
   autoOrders: AutoOrder[];
+  insights: AIInsight[];
   unreadCount: number;
   aiEnabled: boolean;
   autoOrderEnabled: boolean;
@@ -50,6 +61,7 @@ interface AIContextType {
   triggerManualOrder: (itemId: string, itemName: string, quantity: number) => void;
   confirmAutoOrder: (orderId: string) => void;
   cancelAutoOrder: (orderId: string) => void;
+  fetchInsights: () => Promise<void>;
   // Chatbot properties
   chatMessages: ChatMessage[];
   isChatOpen: boolean;
@@ -57,6 +69,7 @@ interface AIContextType {
   toggleChat: () => void;
   sendChatMessage: (message: string) => void;
   executeChatAction: (action: string, data?: Record<string, unknown>) => void;
+  clearChat: () => void;
 }
 
 const AIContext = createContext<AIContextType | undefined>(undefined);
@@ -162,6 +175,8 @@ export function AIProvider({ children }: { children: ReactNode }) {
     },
   ]);
 
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const [insights, setInsights] = useState<AIInsight[]>([]);
   const [aiEnabled, setAiEnabled] = useState(true);
   const [autoOrderEnabled, setAutoOrderEnabled] = useState(true);
   
@@ -479,7 +494,29 @@ export function AIProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const sendChatMessage = useCallback((message: string) => {
+  const fetchInsights = useCallback(async () => {
+    try {
+      const { getAIInsights } = await import("@/lib/api");
+      const response = await getAIInsights();
+      const newInsights = response.data.insights.map((insight: any, idx: number) => ({
+        id: `insight-${idx}-${Date.now()}`,
+        ...insight
+      }));
+      setInsights(newInsights);
+    } catch (error) {
+      console.error("Error fetching AI insights:", error);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (aiEnabled && isAuthenticated && !authLoading) {
+      fetchInsights();
+      const interval = setInterval(fetchInsights, 60000); // Refresh every minute
+      return () => clearInterval(interval);
+    }
+  }, [aiEnabled, isAuthenticated, authLoading, fetchInsights]);
+
+  const sendChatMessage = useCallback(async (message: string) => {
     const userMessage: ChatMessage = {
       id: `msg-${Date.now()}`,
       role: "user",
@@ -490,13 +527,69 @@ export function AIProvider({ children }: { children: ReactNode }) {
     setChatMessages(prev => [...prev, userMessage]);
     setIsProcessing(true);
     
-    // Simulate AI processing delay
-    setTimeout(() => {
-      const response = processAIResponse(message);
-      setChatMessages(prev => [...prev, response]);
+    try {
+      // Build history from existing messages to give the AI full context
+      const historySnapshot = chatMessages
+        .filter(m => m.role === 'user' || m.role === 'assistant')
+        .map(m => ({ role: m.role, content: m.content }));
+
+      const response = await sendAIChat(message, historySnapshot);
+      const data = response.data;
+      
+      const assistantMessage: ChatMessage = {
+        id: `msg-${Date.now() + 1}`,
+        role: "assistant",
+        content: data.response,
+        timestamp: new Date(),
+        actions: []
+      };
+
+      // Detect if this is a confirmation request so we surface quick-reply buttons
+      const lowerResponse = data.response.toLowerCase();
+      const isConfirmationRequest =
+        (lowerResponse.includes("shall i proceed") ||
+         lowerResponse.includes("should i proceed") ||
+         lowerResponse.includes("would you like me to") ||
+         lowerResponse.includes("do you confirm"));
+
+      const backendActions = data.actions || [];
+      const confirmationActions = isConfirmationRequest ? [
+        { label: "✅ Yes, proceed", action: "confirm_suggested_action" },
+        { label: "❌ Cancel", action: "cancel_action" }
+      ] : [];
+
+      assistantMessage.actions = [...backendActions, ...confirmationActions];
+
+      setChatMessages(prev => [...prev, assistantMessage]);
+
+      if (data.refresh) {
+        toast.success("ERP Data Updated", {
+          description: "Nova has updated the system. Refreshing your view...",
+          duration: 3000,
+        });
+        // Briefly delay to let the user see the toast before refreshing
+        setTimeout(() => {
+          window.dispatchEvent(new CustomEvent('erp-data-updated'));
+          // If on a list page, we could invalidate queries here, but a reload is most reliable for now
+          // window.location.reload(); 
+        }, 1500);
+      }
+    } catch (error: any) {
+      console.error('AI Chat Error:', error);
+      const errorDetail = error.response?.data?.details || error.message;
+      toast.error('AI Assistant Error', { description: errorDetail });
+      
+      const errorMessage: ChatMessage = {
+        id: `msg-${Date.now() + 1}`,
+        role: "assistant",
+        content: `❌ **Error**: ${errorDetail}`,
+        timestamp: new Date(),
+      };
+      setChatMessages(prev => [...prev, errorMessage]);
+    } finally {
       setIsProcessing(false);
-    }, 1000 + Math.random() * 1000);
-  }, [processAIResponse]);
+    }
+  }, [chatMessages]);
 
   const executeChatAction = useCallback((action: string, data?: Record<string, unknown>) => {
     switch (action) {
@@ -568,11 +661,53 @@ export function AIProvider({ children }: { children: ReactNode }) {
         }
         break;
       }
+
+      case "select_warehouse":
+        if (data?.warehouseName) {
+          sendChatMessage(`Select warehouse: ${data.warehouseName} (ID: ${data.warehouseId})`);
+        }
+        break;
         
+      case "confirm_suggested_action": {
+        // Here we could also trigger specific ERP APIs if we had more structured data
+        // For now, we continue the conversation by telling the AI to proceed
+        sendChatMessage("Yes, please proceed with that action.");
+        toast.success("Action confirmed");
+        break;
+      }
+      
+      case "cancel_action": {
+        const cancelResponse: ChatMessage = {
+          id: `msg-${Date.now()}`,
+          role: "assistant",
+          content: "Understood. I have cancelled the proposed action. How else can I help?",
+          timestamp: new Date(),
+        };
+        setChatMessages(prev => [...prev, cancelResponse]);
+        toast.info("Action cancelled");
+        break;
+      }
+
+      case "edit_action_details": {
+        sendChatMessage("I want to change some of these details.");
+        break;
+      }
+
+      case "adjust_stock_flow": {
+        if (data?.itemName) {
+          sendChatMessage(`I want to adjust the stock for ${data.itemName}`);
+        }
+        break;
+      }
+
       default:
         toast.info(`Action: ${action}`, { description: "This feature is coming soon!" });
     }
   }, [triggerManualOrder, sendChatMessage]);
+
+  const clearChat = useCallback(() => {
+    setChatMessages([]);
+  }, []);
 
   return (
     <AIContext.Provider
@@ -590,6 +725,8 @@ export function AIProvider({ children }: { children: ReactNode }) {
         triggerManualOrder,
         confirmAutoOrder,
         cancelAutoOrder,
+        insights,
+        fetchInsights,
         // Chatbot
         chatMessages,
         isChatOpen,
@@ -597,6 +734,7 @@ export function AIProvider({ children }: { children: ReactNode }) {
         toggleChat,
         sendChatMessage,
         executeChatAction,
+        clearChat,
       }}
     >
       {children}

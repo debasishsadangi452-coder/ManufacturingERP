@@ -25,8 +25,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   const fetchProfile = async (token: string) => {
+    const baseUrl = import.meta.env.DEV 
+      ? 'http://127.0.0.1:8000' 
+      : 'https://manufacturingerp-production.up.railway.app';
+      
     try {
-      const response = await fetch('http://127.0.0.1:8000/api/auth/profile/', {
+      const response = await fetch(`${baseUrl}/api/auth/profile/`, {
         headers: {
           'Authorization': `Bearer ${token}`
         }

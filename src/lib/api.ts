@@ -1,6 +1,8 @@
 import axios from 'axios';
 
-const BASE_URL = 'https://manufacturingerp-production.up.railway.app/';
+const BASE_URL = import.meta.env.DEV 
+    ? 'http://127.0.0.1:8000' 
+    : 'https://manufacturingerp-production.up.railway.app/';
 
 const api = axios.create({
     baseURL: BASE_URL,
@@ -54,12 +56,16 @@ api.interceptors.response.use(
                     // Refresh token expired or invalid
                     localStorage.removeItem('access_token');
                     localStorage.removeItem('refresh_token');
-                    window.location.href = '/login';
+                    if (window.location.pathname !== '/login') {
+                        window.location.href = '/login';
+                    }
                     return Promise.reject(refreshError);
                 }
             } else {
                 console.warn('[API] No refresh token found, redirecting to login');
-                window.location.href = '/login';
+                if (window.location.pathname !== '/login') {
+                    window.location.href = '/login';
+                }
             }
         }
         return Promise.reject(error);
@@ -272,3 +278,8 @@ export const approveExpenseRequest = (id: number, data: any) => api.post(`/api/f
 export const getFinancePayrollRecords = (params?: any) => api.get('/api/finance/payroll/', { params });
 export const getFinancialSummary = () => api.get('/api/finance/summary/');
 export const getFinanceDashboard = () => api.get('/api/finance/budgets/dashboard/');
+
+// AI Assistant
+export const sendAIChat = (message: string, history: {role: string; content: string}[] = []) =>
+    api.post('/api/ai/chat/', { message, history });
+export const getAIInsights = () => api.get('/api/ai/insights/');

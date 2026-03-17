@@ -42,6 +42,7 @@ export default function AIAutomation() {
   const {
     notifications,
     autoOrders,
+    insights,
     aiEnabled,
     autoOrderEnabled,
     toggleAI,
@@ -77,14 +78,6 @@ export default function AIAutomation() {
     { id: "quality", name: "Quality Prediction", icon: Target, status: "active", accuracy: 92, actions: 5 },
     { id: "logistics", name: "Route Optimization", icon: Truck, status: "learning", accuracy: 78, actions: 3 },
     { id: "pricing", name: "Dynamic Pricing", icon: DollarSign, status: "inactive", accuracy: 0, actions: 0 },
-  ];
-
-  const predictions = [
-    { id: 1, type: "demand", title: "Orange Juice Demand Spike", prediction: "+15% next week", confidence: 87, impact: "high" },
-    { id: 2, type: "maintenance", title: "Line 2 Pump Maintenance", prediction: "Failure in ~5 days", confidence: 92, impact: "critical" },
-    { id: 3, type: "inventory", title: "Sugar Stock Depletion", prediction: "7 days until reorder", confidence: 95, impact: "medium" },
-    { id: 4, type: "weather", title: "Weather Impact", prediction: "Hot weather = +20% demand", confidence: 78, impact: "high" },
-    { id: 5, type: "quality", title: "Batch Quality Risk", prediction: "Batch B-2024-089 at risk", confidence: 84, impact: "medium" },
   ];
 
   const formatTimeAgo = (date: Date) => {
@@ -521,40 +514,40 @@ export default function AIAutomation() {
               </div>
 
               <div className="grid gap-4 lg:grid-cols-2">
-                {predictions.map((prediction, index) => (
+                {insights.map((insight, index) => (
                   <motion.div
-                    key={prediction.id}
+                    key={insight.id}
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: index * 0.05 }}
                   >
                     <Card variant="glass" className={cn(
                       "p-4 border-l-4",
-                      prediction.impact === "critical" ? "border-l-destructive" :
-                      prediction.impact === "high" ? "border-l-warning" : "border-l-info"
+                      insight.impact === "critical" ? "border-l-destructive" :
+                      insight.impact === "high" ? "border-l-warning" : "border-l-info"
                     )}>
                       <div className="flex items-start justify-between mb-3">
                         <div>
-                          <h4 className="font-semibold text-foreground">{prediction.title}</h4>
+                          <h4 className="font-semibold text-foreground">{insight.title}</h4>
                           <Badge
                             variant={
-                              prediction.impact === "critical" ? "destructive" :
-                              prediction.impact === "high" ? "warning" : "info"
+                              insight.impact === "critical" ? "destructive" :
+                              insight.impact === "high" ? "warning" : "info"
                             }
                             className="text-xs mt-1"
                           >
-                            {prediction.impact.charAt(0).toUpperCase() + prediction.impact.slice(1)} Impact
+                            {insight.impact.charAt(0).toUpperCase() + insight.impact.slice(1)} Impact
                           </Badge>
                         </div>
                         <div className="text-right">
                           <p className="text-xs text-muted-foreground">Confidence</p>
-                          <p className="text-lg font-bold text-foreground">{prediction.confidence}%</p>
+                          <p className="text-lg font-bold text-foreground">{insight.confidence}%</p>
                         </div>
                       </div>
 
                       <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/30 mb-3">
                         <Sparkles className="h-4 w-4 text-primary" />
-                        <span className="text-sm text-foreground">{prediction.prediction}</span>
+                        <span className="text-sm text-foreground">{insight.prediction}</span>
                       </div>
 
                       <div className="flex items-center gap-2">
@@ -569,6 +562,13 @@ export default function AIAutomation() {
                     </Card>
                   </motion.div>
                 ))}
+                
+                {insights.length === 0 && (
+                  <Card variant="glass" className="p-8 text-center lg:col-span-2">
+                    <Sparkles className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                    <p className="text-muted-foreground">AI is currently analyzing data to generate new insights...</p>
+                  </Card>
+                )}
               </div>
 
               {/* AI Insights Summary */}

@@ -1,9 +1,10 @@
+import { useEffect } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { AIProvider } from "@/contexts/AIContext";
+import { AIProvider, useAI } from "@/contexts/AIContext";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { AIChatbot } from "@/components/ai/AIChatbot";
 import Index from "./pages/Index";
@@ -44,14 +45,32 @@ const ProtectedRoute = ({ children, roles }: { children: React.ReactNode; roles?
   return <>{children}</>;
 };
 
+const ToasterManager = () => {
+  const { isChatOpen } = useAI();
+  return (
+    <>
+      <Toaster position={isChatOpen ? "top" : "bottom"} />
+      <Sonner position={isChatOpen ? "top-center" : "bottom-right"} />
+    </>
+  );
+};
+
 const App = () => {
+  useEffect(() => {
+    const handleUpdate = () => {
+      console.log("ERP data updated event received - invalidating queries");
+      queryClient.invalidateQueries();
+    };
+    window.addEventListener('erp-data-updated', handleUpdate);
+    return () => window.removeEventListener('erp-data-updated', handleUpdate);
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <AIProvider>
           <TooltipProvider>
-            <Toaster />
-            <Sonner />
+            <ToasterManager />
             <AuthWrapper />
           </TooltipProvider>
         </AIProvider>

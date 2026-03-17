@@ -10,7 +10,12 @@ import {
   Bell,
   Package,
   Minimize2,
-  Maximize2
+  Maximize2,
+  Mic,
+  MicOff,
+  Volume2,
+  VolumeX,
+  Trash2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -25,13 +30,17 @@ export const AIChatbot: React.FC = () => {
     isProcessing, 
     toggleChat, 
     sendChatMessage,
-    executeChatAction 
+    executeChatAction,
+    clearChat,
   } = useAI();
   
   const [input, setInput] = useState('');
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const [useVoice, setUseVoice] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const recognitionRef = useRef<any>(null);
 
   const unreadCount = notifications.filter(n => !n.read).length;
 
@@ -44,6 +53,53 @@ export const AIChatbot: React.FC = () => {
       inputRef.current?.focus();
     }
   }, [isChatOpen]);
+
+  // Handle Speech Recognition
+  useEffect(() => {
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (SpeechRecognition) {
+      recognitionRef.current = new SpeechRecognition();
+      recognitionRef.current.continuous = false;
+      recognitionRef.current.interimResults = false;
+      recognitionRef.current.lang = 'en-US';
+
+      recognitionRef.current.onresult = (event: any) => {
+        const transcript = event.results[0][0].transcript;
+        setInput(transcript);
+        setIsListening(false);
+      };
+
+      recognitionRef.current.onerror = (event: any) => {
+        console.error('Speech recognition error:', event.error);
+        setIsListening(false);
+      };
+
+      recognitionRef.current.onend = () => {
+        setIsListening(false);
+      };
+    }
+  }, []);
+
+  // Handle TTS for new messages
+  useEffect(() => {
+    if (useVoice && chatMessages.length > 0) {
+      const lastMessage = chatMessages[chatMessages.length - 1];
+      if (lastMessage.role === 'assistant') {
+        const utterance = new SpeechSynthesisUtterance(lastMessage.content);
+        window.speechSynthesis.speak(utterance);
+      }
+    }
+  }, [chatMessages, useVoice]);
+
+  const toggleListening = () => {
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+    } else {
+      recognitionRef.current?.start();
+      setIsListening(true);
+    }
+  };
 
   const handleSend = () => {
     if (input.trim() && !isProcessing) {
@@ -122,6 +178,24 @@ export const AIChatbot: React.FC = () => {
                 <Button
                   variant="ghost"
                   size="icon"
+                  onClick={() => setUseVoice(!useVoice)}
+                  className={cn("h-8 w-8", useVoice ? "text-primary" : "text-muted-foreground")}
+                  title="Toggle voice"
+                >
+                  {useVoice ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={clearChat}
+                  className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                  title="Clear conversation"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
                   onClick={() => setIsExpanded(!isExpanded)}
                   className="h-8 w-8"
                 >
@@ -166,15 +240,23 @@ export const AIChatbot: React.FC = () => {
                       ? "bg-primary text-primary-foreground" 
                       : "bg-secondary text-foreground"
                   )}>
-                    <div className="text-sm whitespace-pre-wrap">
-                      {message.content.split('\n').map((line, i) => (
-                        <span key={i}>
-                          {line.split('**').map((part, j) => 
-                            j % 2 === 1 ? <strong key={j}>{part}</strong> : part
-                          )}
-                          {i < message.content.split('\n').length - 1 && <br />}
-                        </span>
-                      ))}
+                    <div className="text-sm whitespace-pre-wrap leading-relaxed">
+                      {message.content.split('\n').map((line, i) => {
+                        // Render bullet lines
+                        const isBullet = /^(\s*[-*•]\s)/.test(line);
+                        const stripped = isBullet ? line.replace(/^\s*[-*•]\s/, '') : line;
+                        // Inline bold: split by **
+                        const parts = stripped.split(/\*\*(.*?)\*\*/g);
+                        const rendered = parts.map((part, j) =>
+                          j % 2 === 1 ? <strong key={j} className="font-semibold">{part}</strong> : part
+                        );
+                        return (
+                          <div key={i} className={isBullet ? "flex gap-1.5 mt-0.5" : (line === '' ? 'mt-1' : '')}>
+                            {isBullet && <span className="text-primary mt-0.5 shrink-0">•</span>}
+                            <span>{rendered}</span>
+                          </div>
+                        );
+                      })}
                     </div>
                     
                     {/* Action Buttons */}
@@ -251,6 +333,18 @@ export const AIChatbot: React.FC = () => {
                   className="flex-1 bg-secondary/50 border border-border rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
                   disabled={isProcessing}
                 />
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={toggleListening}
+                  className={cn(
+                    "rounded-xl",
+                    isListening ? "text-destructive animate-pulse bg-destructive/10" : "text-muted-foreground hover:bg-secondary"
+                  )}
+                  disabled={isProcessing}
+                >
+                  {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                </Button>
                 <Button
                   onClick={handleSend}
                   disabled={!input.trim() || isProcessing}

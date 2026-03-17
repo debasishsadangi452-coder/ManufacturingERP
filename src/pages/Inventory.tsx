@@ -99,6 +99,8 @@ export default function Inventory() {
     name: "",
     unit: "unit",
     category: "raw_material" as const,
+    warehouse_id: "",
+    initial_quantity: 0,
   });
 
   const [newWarehouse, setNewWarehouse] = useState({
@@ -156,9 +158,11 @@ export default function Inventory() {
     mutationFn: createItem,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['items'] });
+      queryClient.invalidateQueries({ queryKey: ['stock'] });
+      queryClient.invalidateQueries({ queryKey: ['warehouses'] });
       toast.success("Item Added", { description: "New item has been added successfully" });
       setShowAddModal(false);
-      setNewItem({ name: "", unit: "unit", category: "raw_material" });
+      setNewItem({ name: "", unit: "unit", category: "raw_material", warehouse_id: "", initial_quantity: 0 });
     },
     onError: (error: any) => {
       const msg = error.response?.data?.error || error.response?.data?.name?.[0] || "Something went wrong";
@@ -707,7 +711,24 @@ export default function Inventory() {
                          <Input value={newItem.unit} onChange={(e) => setNewItem({...newItem, unit: e.target.value})} />
                        </div>
                     </div>
-                    <Button className="w-full" onClick={() => addItemMutation.mutate(newItem)} disabled={addItemMutation.isPending}>
+                    <div className="grid grid-cols-2 gap-4">
+                       <div>
+                         <Label>Initial Warehouse</Label>
+                         <Select value={newItem.warehouse_id} onValueChange={(v: any) => setNewItem({...newItem, warehouse_id: v})}>
+                            <SelectTrigger><SelectValue placeholder="Select Warehouse" /></SelectTrigger>
+                            <SelectContent>
+                              {warehouses.map((w: any) => (
+                                <SelectItem key={w.id} value={w.id.toString()}>{w.name}</SelectItem>
+                              ))}
+                            </SelectContent>
+                         </Select>
+                       </div>
+                       <div>
+                         <Label>Initial Quantity</Label>
+                         <Input type="number" value={newItem.initial_quantity} onChange={(e) => setNewItem({...newItem, initial_quantity: parseFloat(e.target.value) || 0})} />
+                       </div>
+                    </div>
+                    <Button className="w-full" onClick={() => addItemMutation.mutate(newItem)} disabled={addItemMutation.isPending || !newItem.warehouse_id}>
                        {addItemMutation.isPending ? <Loader2 className="animate-spin h-4 w-4 mr-2" /> : "Create Product"}
                     </Button>
                   </div>
