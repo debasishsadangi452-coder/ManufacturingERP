@@ -54,11 +54,11 @@ interface ComplianceCheck {
 }
 
 const qualityTests: QualityTest[] = [
-  { id: "1", batchId: "BTH-001", product: "Premium Cola 500ml", testType: "Chemical", parameter: "pH Level", result: "3.2", target: "3.0-3.5", status: "pass", testedBy: "Sarah M.", testedAt: "10:30 AM" },
-  { id: "2", batchId: "BTH-001", product: "Premium Cola 500ml", testType: "Chemical", parameter: "Sugar Content", result: "11.2%", target: "10-12%", status: "pass", testedBy: "Sarah M.", testedAt: "10:35 AM" },
-  { id: "3", batchId: "BTH-002", product: "Orange Juice 1L", testType: "Microbiological", parameter: "Total Plate Count", result: "45 CFU/ml", target: "<100 CFU/ml", status: "pass", testedBy: "John D.", testedAt: "11:00 AM" },
-  { id: "4", batchId: "BTH-003", product: "Sparkling Water 330ml", testType: "Physical", parameter: "Carbonation Level", result: "2.8 vol", target: "3.0-3.5 vol", status: "fail", testedBy: "Mike R.", testedAt: "11:15 AM" },
-  { id: "5", batchId: "BTH-004", product: "Energy Drink 250ml", testType: "Chemical", parameter: "Caffeine Content", result: "Pending", target: "30-32mg/100ml", status: "pending", testedBy: "-", testedAt: "-" },
+  { id: "1", batchId: "BTH-001", product: "Instant Ramen (Chicken)", testType: "Physical", parameter: "Moisture Content", result: "11.2%", target: "10-12%", status: "pass", testedBy: "Sarah M.", testedAt: "10:30 AM" },
+  { id: "2", batchId: "BTH-001", product: "Instant Ramen (Chicken)", testType: "Physical", parameter: "Texture (Firmness)", result: "4.2 N", target: "4.0-4.5 N", status: "pass", testedBy: "Sarah M.", testedAt: "10:35 AM" },
+  { id: "3", batchId: "BTH-002", product: "Yakisoba Noodles 1kg", testType: "Microbiological", parameter: "Total Plate Count", result: "45 CFU/g", target: "<100 CFU/g", status: "pass", testedBy: "John D.", testedAt: "11:00 AM" },
+  { id: "4", batchId: "BTH-003", product: "Udon Noodles (Fresh)", testType: "Chemical", parameter: "Salt Content", result: "1.8%", target: "1.2-1.5%", status: "fail", testedBy: "Mike R.", testedAt: "11:15 AM" },
+  { id: "5", batchId: "BTH-004", product: "Buckwheat Soba", testType: "Physical", parameter: "Ash Content", result: "Pending", target: "<1.5%", status: "pending", testedBy: "-", testedAt: "-" },
 ];
 
 const complianceChecks: ComplianceCheck[] = [

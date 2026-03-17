@@ -915,6 +915,7 @@ const Sales = () => {
             </div>
           )}
         </AnimatePresence>
+
       </div>
     </MainLayout>
   );

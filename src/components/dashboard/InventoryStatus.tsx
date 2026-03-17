@@ -16,12 +16,12 @@ interface InventoryStatusProps {
 }
 
 const defaultItems: InventoryItem[] = [
-  { name: "Sugar (Refined)", current: 15000, minimum: 5000, unit: "kg", status: "ok" },
-  { name: "Citric Acid", current: 800, minimum: 1000, unit: "kg", status: "low" },
-  { name: "PET Bottles 500ml", current: 2500, minimum: 10000, unit: "units", status: "critical" },
-  { name: "CO2 Cartridges", current: 450, minimum: 200, unit: "units", status: "ok" },
-  { name: "Aluminum Cans 330ml", current: 35000, minimum: 15000, unit: "units", status: "ok" },
-  { name: "Natural Flavoring", current: 120, minimum: 100, unit: "L", status: "low" },
+  { name: "Premium Wheat Flour", current: 15000, minimum: 5000, unit: "kg", status: "ok" },
+  { name: "Salt / Kansui", current: 800, minimum: 1000, unit: "kg", status: "low" },
+  { name: "Packaging Film (Rolls)", current: 2500, minimum: 10000, unit: "units", status: "critical" },
+  { name: "Water / MSG", current: 450, minimum: 200, unit: "L/kg", status: "ok" },
+  { name: "Seasoning Oil", current: 35000, minimum: 15000, unit: "units", status: "ok" },
+  { name: "Cardboard Boxes", current: 120, minimum: 100, unit: "units", status: "low" },
 ];
 
 const statusConfig = {

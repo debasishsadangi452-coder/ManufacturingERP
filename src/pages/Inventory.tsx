@@ -62,6 +62,7 @@ interface Warehouse {
   }>;
 }
 
+
 interface Stock {
   id: number;
   item: number;
@@ -94,6 +95,12 @@ export default function Inventory() {
   const [transferDestination, setTransferDestination] = useState("");
   const [showTransferModal, setShowTransferModal] = useState(false);
   const [transferData, setTransferData] = useState({ item: "", from: "", to: "", qty: 1 });
+
+  const aiRecommendations: Record<string, { min: number; max: number; reason: string }> = {
+    "2": { min: 1200, max: 6000, reason: "Increasing demand for Kansui in upcoming Miso production" },
+    "3": { min: 15000, max: 60000, reason: "Packaging lead times are increasing" },
+    "7": { min: 150, max: 700, reason: "Global seasoning price fluctuation predicted" },
+  };
 
   const [newItem, setNewItem] = useState({
     name: "",

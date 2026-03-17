@@ -54,7 +54,7 @@ export default function AIAutomation() {
     cancelAutoOrder,
   } = useAI();
 
-  const [activeTab, setActiveTab] = useState<"overview" | "notifications" | "orders" | "predictions">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "notifications" | "orders" | "predictions" | "decisions">("overview");
 
   const notificationTypeConfig = {
     critical: { icon: AlertTriangle, color: "text-destructive bg-destructive/10" },
@@ -114,8 +114,8 @@ export default function AIAutomation() {
                   )} />
                 </div>
                 <div>
-                  <h3 className="text-xl font-bold text-foreground flex items-center gap-2">
-                    BevFlow AI
+                  <h3 className="text-xl font-bold text-foreground flex items-center justify-center sm:justify-start gap-2">
+                    NoodleMaster AI
                     {aiEnabled && (
                       <Badge variant="success" className="animate-pulse">
                         <Activity className="mr-1 h-3 w-3" />
@@ -123,9 +123,9 @@ export default function AIAutomation() {
                       </Badge>
                     )}
                   </h3>
-                  <p className="text-muted-foreground">
-                    {aiEnabled 
-                      ? "Monitoring inventory, predicting demand, and optimizing operations" 
+                  <p className="text-muted-foreground max-w-md">
+                    {aiEnabled
+                      ? "Monitoring flour stock, predicting ramen demand, and optimizing production lines"
                       : "AI monitoring is currently disabled"}
                   </p>
                 </div>
@@ -174,19 +174,20 @@ export default function AIAutomation() {
         </div>
 
         {/* Tabs */}
-        <div className="flex items-center gap-2 border-b border-border pb-2">
+        <div className="flex items-center gap-2 border-b border-border pb-2 overflow-x-auto no-scrollbar">
           {[
             { id: "overview", label: "AI Modules", icon: Brain },
             { id: "notifications", label: `Notifications (${notifications.filter(n => !n.read).length})`, icon: Bell },
             { id: "orders", label: "Auto-Orders", icon: ShoppingCart },
             { id: "predictions", label: "Predictions", icon: TrendingUp },
+            { id: "decisions", label: "Decisions", icon: Sparkles },
           ].map((tab) => (
             <Button
               key={tab.id}
               variant={activeTab === tab.id ? "default" : "ghost"}
               size="sm"
               onClick={() => setActiveTab(tab.id as typeof activeTab)}
-              className="gap-2"
+              className="gap-2 whitespace-nowrap"
             >
               <tab.icon className="h-4 w-4" />
               {tab.label}
@@ -595,6 +596,95 @@ export default function AIAutomation() {
                     <p className="text-2xl font-bold text-info">47</p>
                     <p className="text-sm text-muted-foreground">Automated actions</p>
                   </div>
+                </div>
+              </Card>
+            </motion.div>
+          )}
+
+          {/* AI Decisions Tab */}
+          {activeTab === "decisions" && (
+            <motion.div
+              key="decisions"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              className="space-y-6"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-semibold text-foreground">Intelligent Decision Recommendations</h3>
+                <Badge variant="premium">
+                  <Sparkles className="mr-1 h-3 w-3" /> Autonomous Mode Available
+                </Badge>
+              </div>
+
+              <div className="grid gap-6">
+                {[
+                  {
+                    title: "Inventory Optimization: Wheat Flour safety stock",
+                    description: "AI predicts a 20% surge in demand for instant ramen due to local events. Recommend increasing Wheat Flour safety stock to avoid stockouts.",
+                    impact: "Prevented 15% revenue loss",
+                    confidence: 94,
+                    action: "Adjust Safety Stock",
+                    icon: Package,
+                    color: "text-primary bg-primary/10"
+                  },
+                  {
+                    title: "Energy Efficiency: Line 3 power state",
+                    description: "Line 3 has a 4-hour gap between batches. AI recommends switching to 'Eco-Idle' mode to save $450 in energy costs.",
+                    impact: "$450 cost saving",
+                    confidence: 98,
+                    action: "Switch to Eco-Idle",
+                    icon: Zap,
+                    color: "text-warning bg-warning/10"
+                  },
+                  {
+                    title: "Logistics: Route Re-optimization",
+                    description: "Carrier 'LogisticsPro' is reporting delays on Route 47. AI recommends switching pending deliveries to 'FastTrack Inc' to maintain ETL.",
+                    impact: "On-time delivery guarantee",
+                    confidence: 89,
+                    action: "Reroute Shipments",
+                    icon: Truck,
+                    color: "text-info bg-info/10"
+                  }
+                ].map((decision, i) => (
+                  <Card key={i} variant="glass" className="p-4 sm:p-6 border-l-4 border-l-primary">
+                    <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4">
+                      <div className={cn("rounded-2xl p-4 shrink-0", decision.color)}>
+                        <decision.icon className="h-6 w-6" />
+                      </div>
+                      <div className="flex-1 text-center sm:text-left">
+                        <div className="flex flex-col sm:flex-row items-center justify-between mb-2 gap-2">
+                          <h4 className="font-bold text-lg text-foreground">{decision.title}</h4>
+                          <span className="text-sm font-medium text-muted-foreground shrink-0">Confidence: {decision.confidence}%</span>
+                        </div>
+                        <p className="text-muted-foreground mb-4">{decision.description}</p>
+                        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+                          <Badge variant="glass" className="text-success border-success/20">
+                            <CheckCircle className="mr-1 h-3 w-3" /> {decision.impact}
+                          </Badge>
+                          <div className="flex gap-2 w-full sm:w-auto">
+                            <Button variant="ghost" size="sm" className="flex-1 sm:flex-none">Ignore</Button>
+                            <Button variant="default" size="sm" className="flex-1 sm:flex-none" onClick={() => toast.success("Decision Implemented", { description: "AI recommendation has been applied successfully." })}>
+                              {decision.action}
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+
+              <Card className="bg-primary/5 border-primary/20 p-6">
+                <div className="flex flex-col lg:flex-row items-center gap-4 text-center lg:text-left">
+                  <div className="h-12 w-12 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
+                    <Bot className="h-6 w-6 text-primary" />
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-foreground">Enable Autonomous Decision Making?</h4>
+                    <p className="text-sm text-muted-foreground">Allow NoodleMaster AI to automatically implement recommendations with confidence scores &gt; 95%.</p>
+                  </div>
+                  <Button variant="premium" className="w-full lg:w-auto lg:ml-auto">Enable Autonomous Mode</Button>
                 </div>
               </Card>
             </motion.div>

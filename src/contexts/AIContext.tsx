@@ -76,13 +76,14 @@ const AIContext = createContext<AIContextType | undefined>(undefined);
 
 // Mock inventory data for AI monitoring
 const inventoryItems = [
-  { id: "1", name: "Sugar", currentStock: 5000, minStock: 2000, vendor: "SugarWorld Inc.", unitCost: 2.50 },
-  { id: "2", name: "Citric Acid", currentStock: 800, minStock: 1000, vendor: "ChemSupply Co.", unitCost: 5.50 },
-  { id: "3", name: "PET Bottles 500ml", currentStock: 2500, minStock: 10000, vendor: "PackagingPro Inc.", unitCost: 0.12 },
-  { id: "4", name: "Aluminum Cans", currentStock: 15000, minStock: 5000, vendor: "MetalPack Ltd.", unitCost: 0.08 },
-  { id: "5", name: "Fruit Concentrate", currentStock: 300, minStock: 500, vendor: "FruitSource Co.", unitCost: 25.00 },
-  { id: "6", name: "Carbonation CO2", currentStock: 800, minStock: 400, vendor: "GasTech Inc.", unitCost: 3.00 },
-  { id: "7", name: "Natural Flavoring Extract", currentStock: 120, minStock: 100, vendor: "FlavorMasters Ltd.", unitCost: 45.00 },
+  { id: "1", name: "Premium Wheat Flour", currentStock: 5000, minStock: 2000, vendor: "GrainMasters Inc.", unitCost: 2.50 },
+  { id: "2", name: "Kansui (Alkaline Water)", currentStock: 800, minStock: 1000, vendor: "GrainMasters Inc.", unitCost: 5.50 },
+  { id: "3", name: "Plastic Packaging Film", currentStock: 2500, minStock: 10000, vendor: "PolyPack Solutions", unitCost: 0.12 },
+  { id: "4", name: "Cardboard Outer Boxes", currentStock: 15000, minStock: 5000, vendor: "PolyPack Solutions", unitCost: 0.08 },
+  { id: "5", name: "Seasoning Oil Extract", currentStock: 300, minStock: 500, vendor: "FlavorMasters Ltd.", unitCost: 25.00 },
+  { id: "6", name: "Flavor Enhancer (MSG)", currentStock: 800, minStock: 400, vendor: "SpiceFlow Ltd.", unitCost: 3.00 },
+  { id: "7", name: "Instant Ramen (Chicken)", currentStock: 120, minStock: 100, vendor: "Distribution Center", unitCost: 45.00 },
+  { id: "8", name: "Wheat Noodles (Raw)", currentStock: 1500, minStock: 1000, vendor: "NoodleLine Alpha", unitCost: 1.20 },
 ];
 
 export function AIProvider({ children }: { children: ReactNode }) {
@@ -91,46 +92,46 @@ export function AIProvider({ children }: { children: ReactNode }) {
       id: "n1",
       type: "critical",
       title: "Critical Stock Alert",
-      message: "PET Bottles 500ml stock at 25% - below safety threshold. AI recommends immediate reorder.",
+      message: "Plastic Packaging Film stock at 25% - below safety threshold. AI recommends immediate reorder.",
       timestamp: new Date(Date.now() - 1000 * 60 * 30),
       read: false,
       itemId: "3",
-      itemName: "PET Bottles 500ml",
+      itemName: "Plastic Packaging Film",
     },
     {
       id: "n2",
       type: "warning",
       title: "Low Stock Warning",
-      message: "Citric Acid approaching minimum stock level. Current: 800kg, Minimum: 1000kg",
+      message: "Kansui (Alkaline Water) approaching minimum stock level. Current: 800L, Minimum: 1000L",
       timestamp: new Date(Date.now() - 1000 * 60 * 60 * 2),
       read: false,
       itemId: "2",
-      itemName: "Citric Acid",
+      itemName: "Kansui (Alkaline Water)",
     },
     {
       id: "n3",
       type: "auto-order",
       title: "Auto-Order Placed",
-      message: "AI automatically ordered 15,000 units of PET Bottles 500ml from PackagingPro Inc.",
+      message: "AI automatically ordered 15,000 rolls of Plastic Packaging Film from PolyPack Solutions.",
       timestamp: new Date(Date.now() - 1000 * 60 * 45),
       read: false,
       orderId: "AO-001",
-      itemName: "PET Bottles 500ml",
+      itemName: "Plastic Packaging Film",
       quantity: 15000,
     },
     {
       id: "n4",
       type: "info",
       title: "Demand Forecast Update",
-      message: "AI predicts 15% increase in Orange Juice demand next week based on weather patterns.",
+      message: "AI predicts 15% increase in Instant Ramen demand next week based on regional trends.",
       timestamp: new Date(Date.now() - 1000 * 60 * 60 * 5),
       read: true,
     },
     {
       id: "n5",
       type: "success",
-      title: "Maintenance Optimized",
-      message: "AI rescheduled preventive maintenance for Line 3 to minimize production impact.",
+      title: "Production Optimized",
+      message: "AI rescheduled Line 4 Drying Stage to optimize energy consumption during peak production.",
       timestamp: new Date(Date.now() - 1000 * 60 * 60 * 8),
       read: true,
     },
@@ -140,9 +141,9 @@ export function AIProvider({ children }: { children: ReactNode }) {
     {
       id: "AO-001",
       itemId: "3",
-      itemName: "PET Bottles 500ml",
+      itemName: "Plastic Packaging Film",
       quantity: 15000,
-      vendor: "PackagingPro Inc.",
+      vendor: "PolyPack Solutions",
       estimatedCost: 1800,
       status: "pending",
       createdAt: new Date(Date.now() - 1000 * 60 * 45),
@@ -152,9 +153,9 @@ export function AIProvider({ children }: { children: ReactNode }) {
     {
       id: "AO-002",
       itemId: "2",
-      itemName: "Citric Acid",
+      itemName: "Kansui (Alkaline Water)",
       quantity: 500,
-      vendor: "ChemSupply Co.",
+      vendor: "GrainMasters Inc.",
       estimatedCost: 2750,
       status: "confirmed",
       createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24),
@@ -163,8 +164,8 @@ export function AIProvider({ children }: { children: ReactNode }) {
     },
     {
       id: "AO-003",
-      itemId: "7",
-      itemName: "Natural Flavoring Extract",
+      itemId: "5",
+      itemName: "Seasoning Oil Extract",
       quantity: 50,
       vendor: "FlavorMasters Ltd.",
       estimatedCost: 2250,
@@ -187,7 +188,7 @@ export function AIProvider({ children }: { children: ReactNode }) {
     {
       id: "welcome",
       role: "assistant",
-      content: "👋 Hello! I'm your AI Assistant for the Beverage ERP system. I can help you with:\n\n• **Inventory monitoring** - Check stock levels and get alerts\n• **Ordering materials** - Place orders for raw materials\n• **Sales insights** - Get sales data and forecasts\n• **Workforce status** - View employee information\n\nHow can I assist you today?",
+      content: "👋 Hello! I'm your AI Assistant for the Noodle Manufacturing ERP system. I can help you with:\n\n• **Inventory monitoring** - Check flour and packaging stock levels\n• **Ordering materials** - Place orders for raw ingredients\n• **Sales insights** - Get ramen demand data and forecasts\n• **Production status** - View manufacturing line information\n\nHow can I assist you today?",
       timestamp: new Date(),
     },
   ]);
@@ -429,7 +430,7 @@ export function AIProvider({ children }: { children: ReactNode }) {
       return {
         id: `msg-${Date.now()}`,
         role: "assistant",
-        content: "📈 **Sales Overview - This Month**\n\n**Total Revenue:** $2.4M (+12% vs last month)\n**Orders Completed:** 1,247\n**Average Order Value:** $1,925\n\n**Top Products:**\n• Orange Juice 500ml - $420K\n• Cola Classic 330ml - $380K\n• Sparkling Water 1L - $290K\n\n**Sales Channels:**\n• Distributors: 65%\n• Direct Retail: 25%\n• Online: 10%\n\nWould you like more details on any metric?",
+        content: "📈 **Sales Overview - This Month**\n\n**Total Revenue:** $2.4M (+12% vs last month)\n**Orders Completed:** 1,247\n**Average Order Value:** $1,925\n\n**Top Products:**\n• Ramen (Chicken) - $420K\n• Ramen (Miso) - $380K\n• Yakisoba - $290K\n\n**Sales Channels:**\n• Distributors: 65%\n• Direct Retail: 25%\n• Online: 10%\n\nWould you like more details on any metric?",
         timestamp: new Date(),
         actions: [
           { label: "View Sales Dashboard", action: "navigate", data: { path: "/sales" } },
@@ -457,7 +458,7 @@ export function AIProvider({ children }: { children: ReactNode }) {
       return {
         id: `msg-${Date.now()}`,
         role: "assistant",
-        content: "🏭 **Production Status**\n\n**Today's Output:** 45,200 units (92% of target)\n**Active Lines:** 4 of 5\n**OEE Score:** 87.5%\n\n**Current Batches:**\n• Batch #2024-1247: Orange Juice - 78% complete\n• Batch #2024-1248: Cola Classic - 45% complete\n• Batch #2024-1249: Sparkling Water - 12% complete\n\n**Alerts:**\n⚠️ Line 3 scheduled for maintenance at 2:00 PM",
+        content: "🏭 **Production Status**\n\n**Today's Output:** 45,200 units (92% of target)\n**Active Lines:** 4 of 5\n**OEE Score:** 87.5%\n\n**Current Batches:**\n• Batch #2024-1247: Chicken Ramen - 78% complete\n• Batch #2024-1248: Miso Ramen - 45% complete\n• Batch #2024-1249: Udon Noodles - 12% complete\n\n**Alerts:**\n⚠️ Line 3 Roller scheduled for maintenance at 2:00 PM",
         timestamp: new Date(),
         actions: [
           { label: "View Production", action: "navigate", data: { path: "/production" } },
@@ -471,7 +472,7 @@ export function AIProvider({ children }: { children: ReactNode }) {
       return {
         id: `msg-${Date.now()}`,
         role: "assistant",
-        content: "🚚 **Logistics Overview**\n\n**Shipments Today:** 24\n**In Transit:** 18\n**Delivered:** 156 (this week)\n\n**Fleet Status:**\n• Available: 12 vehicles\n• On Route: 8 vehicles\n• Maintenance: 2 vehicles\n\n**Pending Deliveries:**\n• Priority: 5 orders\n• Standard: 19 orders",
+        content: "🚚 **Logistics Overview**\n\n**Shipments Today:** 24\n**In Transit:** 18\n**Delivered:** 156 (this week)\n\n**Fleet Status:**\n• Available: 12 vehicles\n• On Route: 8 vehicles\n• Maintenance: 2 vehicles\n\n**Pending Deliveries:**\n• Priority: 5 orders (Bulk Ramen export)\n• Standard: 19 orders (Local distribution)",
         timestamp: new Date(),
         actions: [
           { label: "View Logistics", action: "navigate", data: { path: "/logistics" } },
