@@ -166,7 +166,10 @@ export default function Procurement() {
   const createOrderMutation = useMutation({
     mutationFn: async (orderData: any) => {
       const { items: orderItems, ...poData } = orderData;
-      const poResponse = await createPurchaseOrder(poData);
+      const poResponse = await createPurchaseOrder({
+        ...poData,
+        vendor: parseInt(poData.vendor)
+      });
       const poId = poResponse.data.id;
       for (const item of orderItems) {
         await api.post('/api/procurement/purchase-order-items/', {
@@ -348,32 +351,38 @@ export default function Procurement() {
         </div>
 
         {/* Navigation */}
-        <div className="flex gap-2 border-b pb-2 overflow-x-auto no-scrollbar">
-          {[
-            { id: "orders", label: "Orders", icon: FileText },
-            { id: "vendors", label: "Vendors", icon: Building2 },
-            { id: "prices", label: "Price Catalog", icon: Tag },
-            { id: "analytics", label: "Analytics", icon: TrendingUp },
-          ].map((tab) => (
-            <Button key={tab.id} variant={activeTab === tab.id ? "default" : "ghost"} size="sm" onClick={() => setActiveTab(tab.id as any)} className="gap-2 shrink-0">
-              <tab.icon className="h-4 w-4" /> {tab.label}
-            </Button>
-          ))}
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-2 overflow-x-auto no-scrollbar">
+          <div className="flex items-center gap-2">
+            {[
+              { id: "orders", label: "Orders", icon: FileText },
+              { id: "vendors", label: "Vendors", icon: Building2 },
+              { id: "prices", label: "Price Catalog", icon: Tag },
+              { id: "analytics", label: "Analytics", icon: TrendingUp },
+            ].map((tab) => (
+              <Button key={tab.id} variant={activeTab === tab.id ? "default" : "ghost"} size="sm" onClick={() => setActiveTab(tab.id as any)} className="gap-2 shrink-0">
+                <tab.icon className="h-4 w-4" /> {tab.label}
+              </Button>
+            ))}
+          </div>
+        <div className="flex items-center gap-3">
+          {canModifyProcurement && (
+            <>
+              <Button variant="outline" size="sm" onClick={handleExport}><Download className="h-4 w-4 mr-2" /> Export</Button>
+              <Button variant="premium" size="sm" onClick={() => setShowNewOrderModal(true)}><Plus className="h-4 w-4 mr-2" /> New Order</Button>
+            </>
+          )}
         </div>
+      </div>
 
-        <AnimatePresence mode="wait">
-          {activeTab === "orders" && (
-            <motion.div key="orders" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
-              <div className="flex justify-between gap-4">
-                <div className="relative flex-1 max-w-sm">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input placeholder="Search orders..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-10" />
-                </div>
-                <div className="flex gap-2">
-                  <Button variant="outline" size="sm" onClick={handleExport}><Download className="h-4 w-4 mr-2" /> Export</Button>
-                  <Button variant="premium" size="sm" onClick={() => setShowNewOrderModal(true)}><Plus className="h-4 w-4 mr-2" /> New Order</Button>
-                </div>
+      <AnimatePresence mode="wait">
+        {activeTab === "orders" && (
+          <motion.div key="orders" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
+            <div className="flex justify-between gap-4">
+              <div className="relative flex-1 max-w-sm">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="Search orders..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-10" />
               </div>
+            </div>
 
               <Card variant="glass">
                 <CardContent className="p-0">
@@ -434,9 +443,8 @@ export default function Procurement() {
             </motion.div>
           )}
         </AnimatePresence>
-      </div>
 
-      {/* Recieve Modal */}
+      {/* Receive Modal */}
       <AnimatePresence>
         {showReceiveModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
@@ -454,6 +462,170 @@ export default function Procurement() {
                  <Button className="flex-1" onClick={handleReceiveOrder}>Confirm Receipt</Button>
                </div>
              </Card>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* New Order Modal */}
+      <AnimatePresence>
+        {showNewOrderModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4">
+            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }}>
+              <Card variant="glass" className="w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <div>
+                    <CardTitle>Create Purchase Order</CardTitle>
+                    <CardDescription>Issue a new order to a vendor</CardDescription>
+                  </div>
+                  <Button variant="ghost" size="icon" onClick={() => setShowNewOrderModal(false)}><X className="h-4 w-4" /></Button>
+                </CardHeader>
+                <CardContent className="overflow-y-auto space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>Vendor</Label>
+                      <Select onValueChange={(val) => setNewOrder({ ...newOrder, vendor: val })}>
+                        <SelectTrigger><SelectValue placeholder="Select Vendor" /></SelectTrigger>
+                        <SelectContent>
+                          {vendors.map((v: any) => <SelectItem key={v.id} value={v.id.toString()}>{v.name}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                      {vendors.length === 0 && <p className="text-xs text-destructive mt-1">No vendors found. Please add a vendor first in the Vendors tab.</p>}
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Priority</Label>
+                      <Select defaultValue="normal" onValueChange={(val: any) => setNewOrder({ ...newOrder, priority: val })}>
+                        <SelectTrigger><SelectValue placeholder="Select Priority" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="normal">Normal</SelectItem>
+                          <SelectItem value="high">High</SelectItem>
+                          <SelectItem value="urgent">Urgent</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>Items to Order</Label>
+                    <div className="flex gap-2">
+                      <Select onValueChange={(val) => {
+                        const price = getCatalogPrice(newOrder.vendor, val);
+                        setNewItem({ ...newItem, item: val, unit_price: price });
+                      }}>
+                        <SelectTrigger className="flex-1"><SelectValue placeholder="Select Item" /></SelectTrigger>
+                        <SelectContent>
+                          {items.map((i: any) => <SelectItem key={i.id} value={i.id.toString()}>{i.name}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                      <Input type="number" placeholder="Qty" className="w-24" value={newItem.quantity || ""} onChange={(e) => setNewItem({ ...newItem, quantity: parseFloat(e.target.value) })} />
+                      <Button type="button" size="icon" onClick={() => {
+                        if (!newItem.item || !newItem.quantity) return;
+                        setNewOrder({ ...newOrder, items: [...newOrder.items, newItem] });
+                        setNewItem({ item: "", quantity: 0, unit_price: 0 });
+                      }}><Plus className="h-4 w-4" /></Button>
+                    </div>
+                    {items.length === 0 && <p className="text-xs text-destructive mt-1">No items found in inventory.</p>}
+                    
+                    <div className="border rounded-xl p-2 bg-muted/20 min-h-[100px] space-y-2">
+                      {newOrder.items.length === 0 && <p className="text-xs text-muted-foreground text-center py-8">No items added yet</p>}
+                      {newOrder.items.map((it, idx) => {
+                        const itemObj = items.find((i: any) => i.id.toString() === it.item);
+                        return (
+                          <div key={idx} className="flex justify-between items-center bg-background/50 p-2 rounded-lg text-sm border border-primary/10">
+                            <div>
+                              <p className="font-semibold">{itemObj?.name || 'Unknown'}</p>
+                              <p className="text-xs text-muted-foreground">{it.quantity} units @ ${it.unit_price}</p>
+                            </div>
+                            <div className="flex items-center gap-4">
+                              <span className="font-bold">${(it.quantity * it.unit_price).toLocaleString()}</span>
+                              <Button variant="ghost" size="icon-sm" onClick={() => {
+                                const updated = [...newOrder.items];
+                                updated.splice(idx, 1);
+                                setNewOrder({ ...newOrder, items: updated });
+                              }}><X className="h-3 w-3" /></Button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  
+                  <div className="flex justify-between items-center p-4 rounded-xl bg-primary/10 border border-primary/20 mt-4">
+                    <span className="font-semibold">Estimated Total</span>
+                    <span className="text-xl font-bold text-primary">${orderTotal.toLocaleString()}</span>
+                  </div>
+                </CardContent>
+                <div className="p-6 border-t flex gap-2">
+                  <Button variant="outline" className="flex-1" onClick={() => setShowNewOrderModal(false)}>Cancel</Button>
+                  <Button className="flex-1" disabled={!newOrder.vendor || newOrder.items.length === 0 || createOrderMutation.isPending} onClick={() => createOrderMutation.mutate(newOrder)}>
+                    {createOrderMutation.isPending ? "Creating..." : "Create Order"}
+                  </Button>
+                </div>
+              </Card>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* View Order Modal */}
+      <AnimatePresence>
+        {showViewOrderModal && selectedOrder && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4">
+            <Card variant="glass" className="w-full max-w-md">
+              <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle>Order Details</CardTitle>
+                  <CardDescription>PO-{selectedOrder.id}</CardDescription>
+                </div>
+                <Button variant="ghost" size="icon" onClick={() => setShowViewOrderModal(false)}><X className="h-4 w-4" /></Button>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <Label className="text-muted-foreground">Vendor</Label>
+                    <p className="font-semibold">{selectedOrder.vendor_name}</p>
+                  </div>
+                  <div>
+                    <Label className="text-muted-foreground">Status</Label>
+                    <div><Badge className={statusConfig[selectedOrder.status as keyof typeof statusConfig]?.color}>{statusConfig[selectedOrder.status as keyof typeof statusConfig]?.label}</Badge></div>
+                  </div>
+                  <div>
+                    <Label className="text-muted-foreground">Priority</Label>
+                    <p className="capitalize">{selectedOrder.priority}</p>
+                  </div>
+                  <div>
+                    <Label className="text-muted-foreground">Total Amount</Label>
+                    <p className="font-bold text-primary">${parseFloat(selectedOrder.total_amount).toLocaleString()}</p>
+                  </div>
+                </div>
+                
+                <div className="space-y-2">
+                   <Label className="text-muted-foreground">Items</Label>
+                   <div className="border rounded-xl overflow-hidden">
+                      <table className="w-full text-sm">
+                        <thead className="bg-muted/50">
+                          <tr className="text-left">
+                            <th className="p-2">Item</th>
+                            <th className="p-2 text-center">Qty</th>
+                            <th className="p-2 text-right">Price</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {selectedOrder.items?.map((it: any, idx: number) => (
+                            <tr key={idx} className="border-t">
+                              <td className="p-2">{it.item_name}</td>
+                              <td className="p-2 text-center">{it.quantity}</td>
+                              <td className="p-2 text-right">${parseFloat(it.unit_price).toLocaleString()}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                   </div>
+                </div>
+              </CardContent>
+              <div className="p-6 border-t">
+                <Button className="w-full" onClick={() => setShowViewOrderModal(false)}>Close</Button>
+              </div>
+            </Card>
           </div>
         )}
       </AnimatePresence>

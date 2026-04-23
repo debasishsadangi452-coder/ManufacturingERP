@@ -484,7 +484,7 @@ const Sales = () => {
                             <div className="space-y-3 mb-6">
                                 <div className="flex items-center gap-3 text-sm">
                                     <Building2 className="h-4 w-4 text-muted-foreground" />
-                                    <span className="text-foreground">Destination: {ship.warehouse_name || "Main Warehouse"}</span>
+                                    <span className="text-foreground">Destination: {ship.warehouse_name || "Fizz Warehouse"}</span>
                                 </div>
                                 <div className="flex items-center gap-3 text-sm">
                                     <Truck className="h-4 w-4 text-muted-foreground" />

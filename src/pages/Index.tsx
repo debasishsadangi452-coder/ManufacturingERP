@@ -37,7 +37,7 @@ const Index = () => {
   const lowStockAlerts = stock.filter((s: any) => s.quantity < 10).length;
 
   return (
-    <MainLayout title="Dashboard" subtitle="Real-time overview of your noodle manufacturing operations">
+    <MainLayout title="Dashboard" subtitle="Real-time overview of your Fizz manufacturing operations">
       <div className="space-y-6">
         {/* Quick Actions & Workflow Feed */}
         <div className="grid gap-6 lg:grid-cols-4">

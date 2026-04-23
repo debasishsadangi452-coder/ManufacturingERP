@@ -54,11 +54,11 @@ interface ComplianceCheck {
 }
 
 const qualityTests: QualityTest[] = [
-  { id: "1", batchId: "BTH-001", product: "Instant Ramen (Chicken)", testType: "Physical", parameter: "Moisture Content", result: "11.2%", target: "10-12%", status: "pass", testedBy: "Sarah M.", testedAt: "10:30 AM" },
-  { id: "2", batchId: "BTH-001", product: "Instant Ramen (Chicken)", testType: "Physical", parameter: "Texture (Firmness)", result: "4.2 N", target: "4.0-4.5 N", status: "pass", testedBy: "Sarah M.", testedAt: "10:35 AM" },
-  { id: "3", batchId: "BTH-002", product: "Yakisoba Noodles 1kg", testType: "Microbiological", parameter: "Total Plate Count", result: "45 CFU/g", target: "<100 CFU/g", status: "pass", testedBy: "John D.", testedAt: "11:00 AM" },
-  { id: "4", batchId: "BTH-003", product: "Udon Noodles (Fresh)", testType: "Chemical", parameter: "Salt Content", result: "1.8%", target: "1.2-1.5%", status: "fail", testedBy: "Mike R.", testedAt: "11:15 AM" },
-  { id: "5", batchId: "BTH-004", product: "Buckwheat Soba", testType: "Physical", parameter: "Ash Content", result: "Pending", target: "<1.5%", status: "pending", testedBy: "-", testedAt: "-" },
+  { id: "1", batchId: "BTH-001", product: "Fizz Classic (500ml)", testType: "Physical", parameter: "Carbonation Level", result: "3.8 Vol", target: "3.5-4.0 Vol", status: "pass", testedBy: "Sarah M.", testedAt: "10:30 AM" },
+  { id: "2", batchId: "BTH-001", product: "Fizz Classic (500ml)", testType: "Chemical", parameter: "Brix Level", result: "11.2%", target: "11.0-11.5%", status: "pass", testedBy: "Sarah M.", testedAt: "10:35 AM" },
+  { id: "3", batchId: "BTH-002", product: "Lemonade Fizz (1L)", testType: "Microbiological", parameter: "Total Plate Count", result: "45 CFU/g", target: "<100 CFU/g", status: "pass", testedBy: "John D.", testedAt: "11:00 AM" },
+  { id: "4", batchId: "BTH-003", product: "Ginger Fizz (330ml)", testType: "Chemical", parameter: "pH Level", result: "3.2", target: "2.8-3.0", status: "fail", testedBy: "Mike R.", testedAt: "11:15 AM" },
+  { id: "5", batchId: "BTH-004", product: "Diet Fizz (500ml)", testType: "Physical", parameter: "Clarity", result: "Pending", target: "Clear", status: "pending", testedBy: "-", testedAt: "-" },
 ];
 
 const complianceChecks: ComplianceCheck[] = [

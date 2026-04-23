@@ -115,7 +115,7 @@ export default function AIAutomation() {
                 </div>
                 <div>
                   <h3 className="text-xl font-bold text-foreground flex items-center justify-center sm:justify-start gap-2">
-                    NoodleMaster AI
+                    FizzMaster AI
                     {aiEnabled && (
                       <Badge variant="success" className="animate-pulse">
                         <Activity className="mr-1 h-3 w-3" />
@@ -125,7 +125,7 @@ export default function AIAutomation() {
                   </h3>
                   <p className="text-muted-foreground max-w-md">
                     {aiEnabled
-                      ? "Monitoring flour stock, predicting ramen demand, and optimizing production lines"
+                      ? "Monitoring syrup stock, predicting fizz demand, and optimizing production lines"
                       : "AI monitoring is currently disabled"}
                   </p>
                 </div>
@@ -620,8 +620,8 @@ export default function AIAutomation() {
               <div className="grid gap-6">
                 {[
                   {
-                    title: "Inventory Optimization: Wheat Flour safety stock",
-                    description: "AI predicts a 20% surge in demand for instant ramen due to local events. Recommend increasing Wheat Flour safety stock to avoid stockouts.",
+                    title: "Inventory Optimization: Fizz Concentrate safety stock",
+                    description: "AI predicts a 20% surge in demand for fruit fizz due to local events. Recommend increasing Concentrate safety stock to avoid stockouts.",
                     impact: "Prevented 15% revenue loss",
                     confidence: 94,
                     action: "Adjust Safety Stock",
@@ -682,7 +682,7 @@ export default function AIAutomation() {
                   </div>
                   <div>
                     <h4 className="font-bold text-foreground">Enable Autonomous Decision Making?</h4>
-                    <p className="text-sm text-muted-foreground">Allow NoodleMaster AI to automatically implement recommendations with confidence scores &gt; 95%.</p>
+                    <p className="text-sm text-muted-foreground">Allow FizzMaster AI to automatically implement recommendations with confidence scores &gt; 95%.</p>
                   </div>
                   <Button variant="premium" className="w-full lg:w-auto lg:ml-auto">Enable Autonomous Mode</Button>
                 </div>

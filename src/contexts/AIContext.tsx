@@ -83,7 +83,7 @@ const inventoryItems = [
   { id: "5", name: "Seasoning Oil Extract", currentStock: 300, minStock: 500, vendor: "FlavorMasters Ltd.", unitCost: 25.00 },
   { id: "6", name: "Flavor Enhancer (MSG)", currentStock: 800, minStock: 400, vendor: "SpiceFlow Ltd.", unitCost: 3.00 },
   { id: "7", name: "Instant Ramen (Chicken)", currentStock: 120, minStock: 100, vendor: "Distribution Center", unitCost: 45.00 },
-  { id: "8", name: "Wheat Noodles (Raw)", currentStock: 1500, minStock: 1000, vendor: "NoodleLine Alpha", unitCost: 1.20 },
+  { id: "8", name: "Wheat Fizzs (Raw)", currentStock: 1500, minStock: 1000, vendor: "FizzLine Alpha", unitCost: 1.20 },
 ];
 
 export function AIProvider({ children }: { children: ReactNode }) {
@@ -188,7 +188,7 @@ export function AIProvider({ children }: { children: ReactNode }) {
     {
       id: "welcome",
       role: "assistant",
-      content: "👋 Hello! I'm your AI Assistant for the Noodle Manufacturing ERP system. I can help you with:\n\n• **Inventory monitoring** - Check flour and packaging stock levels\n• **Ordering materials** - Place orders for raw ingredients\n• **Sales insights** - Get ramen demand data and forecasts\n• **Production status** - View manufacturing line information\n\nHow can I assist you today?",
+      content: "👋 Hello! I'm your AI Assistant for the Fizz Manufacturing ERP system. I can help you with:\n\n• **Inventory monitoring** - Check flour and packaging stock levels\n• **Ordering materials** - Place orders for raw ingredients\n• **Sales insights** - Get ramen demand data and forecasts\n• **Production status** - View manufacturing line information\n\nHow can I assist you today?",
       timestamp: new Date(),
     },
   ]);
@@ -458,7 +458,7 @@ export function AIProvider({ children }: { children: ReactNode }) {
       return {
         id: `msg-${Date.now()}`,
         role: "assistant",
-        content: "🏭 **Production Status**\n\n**Today's Output:** 45,200 units (92% of target)\n**Active Lines:** 4 of 5\n**OEE Score:** 87.5%\n\n**Current Batches:**\n• Batch #2024-1247: Chicken Ramen - 78% complete\n• Batch #2024-1248: Miso Ramen - 45% complete\n• Batch #2024-1249: Udon Noodles - 12% complete\n\n**Alerts:**\n⚠️ Line 3 Roller scheduled for maintenance at 2:00 PM",
+        content: "🏭 **Production Status**\n\n**Today's Output:** 45,200 units (92% of target)\n**Active Lines:** 4 of 5\n**OEE Score:** 87.5%\n\n**Current Batches:**\n• Batch #2024-1247: Chicken Ramen - 78% complete\n• Batch #2024-1248: Miso Ramen - 45% complete\n• Batch #2024-1249: Udon Fizzs - 12% complete\n\n**Alerts:**\n⚠️ Line 3 Roller scheduled for maintenance at 2:00 PM",
         timestamp: new Date(),
         actions: [
           { label: "View Production", action: "navigate", data: { path: "/production" } },
