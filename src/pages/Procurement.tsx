@@ -628,7 +628,8 @@ export default function Procurement() {
             </Card>
           </div>
         )}
-      </AnimatePresence>
+        </AnimatePresence>
+      </div>
     </MainLayout>
   );
 }
