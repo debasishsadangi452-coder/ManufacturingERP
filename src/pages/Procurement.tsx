@@ -412,7 +412,10 @@ export default function Procurement() {
                             <td className="font-bold">${parseFloat(order.total_amount).toLocaleString()}</td>
                             <td><Badge className={statusConfig[order.status as keyof typeof statusConfig]?.color}>{statusConfig[order.status as keyof typeof statusConfig]?.label}</Badge></td>
                             <td className="text-right space-x-2">
-                              {order.status === "draft" && <Button variant="outline" size="sm" onClick={() => handleRequestApproval(order.id)}>Approve</Button>}
+                              {order.status === "draft" && <Button variant="outline" size="sm" onClick={() => handleRequestApproval(order.id)}>Request Approval</Button>}
+                              {order.status === "pending" && user?.role === 'admin' && (
+                                <Button variant="success" size="sm" onClick={() => handleApproveOrder(order.id)}>Approve</Button>
+                              )}
                               {order.status === "approved" && <Button size="sm" onClick={() => handleSubmitOrder(order.id)}>Submit</Button>}
                               {order.status === "ordered" && <Button variant="success" size="sm" onClick={() => { setSelectedOrder(order); setShowReceiveModal(true); }}>Receive</Button>}
                               <Button variant="ghost" size="icon-sm" onClick={() => { setSelectedOrder(order); setShowViewOrderModal(true); }}><Eye className="h-4 w-4" /></Button>
