@@ -167,10 +167,16 @@ export default function Procurement() {
   const createOrderMutation = useMutation({
     mutationFn: async (orderData: any) => {
       const { items: orderItems, ...poData } = orderData;
-      const poResponse = await createPurchaseOrder({
-        ...poData,
-        vendor: parseInt(poData.vendor)
-      });
+      // Clean up poData
+      const payload: any = {
+        vendor: parseInt(poData.vendor),
+        priority: poData.priority
+      };
+      if (poData.expected_delivery) {
+        payload.expected_delivery = poData.expected_delivery;
+      }
+      
+      const poResponse = await createPurchaseOrder(payload);
       const poId = poResponse.data.id;
       for (const item of orderItems) {
         await api.post('/api/procurement/purchase-order-items/', {
@@ -502,6 +508,16 @@ export default function Procurement() {
                             <SelectItem value="urgent">Urgent</SelectItem>
                           </SelectContent>
                         </Select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label>Expected Delivery</Label>
+                        <Input type="date" value={newOrder.expected_delivery} onChange={(e) => setNewOrder({ ...newOrder, expected_delivery: e.target.value })} />
+                      </div>
+                      <div className="flex items-end pb-1">
+                        <p className="text-xs text-muted-foreground italic">Optional: Leave blank for standard lead time.</p>
                       </div>
                     </div>
 
