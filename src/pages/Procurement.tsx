@@ -314,7 +314,7 @@ export default function Procurement() {
   );
 
   return (
-    <MainLayout title="Procurement" subtitle="Manage vendors, purchase orders, and supplier relationships">
+    <MainLayout title="Procurement Management" subtitle="Manage vendors, purchase orders, and goods receipts">
       <div className="space-y-6">
         {/* Budget Status */}
         {currentBudget && (
