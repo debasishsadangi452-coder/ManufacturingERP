@@ -8,7 +8,6 @@ const actions = [
   { label: "Generate Report", icon: FileText, variant: "secondary" as const },
   { label: "Log Issue", icon: AlertCircle, variant: "secondary" as const },
   { label: "View Analytics", icon: BarChart3, variant: "secondary" as const },
-  { label: "Schedule Delivery", icon: Truck, variant: "secondary" as const },
   { label: "Quality Check", icon: ClipboardList, variant: "secondary" as const },
 ];
 
