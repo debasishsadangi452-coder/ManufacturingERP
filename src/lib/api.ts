@@ -43,7 +43,7 @@ api.interceptors.response.use(
             const refreshToken = localStorage.getItem('refresh_token');
             if (refreshToken) {
                 try {
-                    const response = await axios.post(`${BASE_URL}/api/token/refresh/`, {
+                    const response = await axios.post(`${BASE_URL}api/token/refresh/`, {
                         refresh: refreshToken,
                     });
                     const { access } = response.data;

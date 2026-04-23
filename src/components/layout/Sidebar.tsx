@@ -55,12 +55,7 @@ const navGroups: NavGroup[] = [
       { title: "Maintenance", icon: Wrench, path: "/maintenance", roles: ["admin", "production", "quality"] },
     ]
   },
-  {
-    label: "Sales & Fulfillment",
-    items: [
-      { title: "Logistics", icon: Truck, path: "/logistics", roles: ["admin", "sales", "store"] },
-    ]
-  },
+
   {
     label: "Management",
     items: [
