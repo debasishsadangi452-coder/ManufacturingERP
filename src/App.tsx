@@ -9,6 +9,7 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { AIChatbot } from "@/components/ai/AIChatbot";
 import Index from "./pages/Index";
 import Production from "./pages/Production";
+import Projection from "./pages/Projection";
 import Inventory from "./pages/Inventory";
 import Procurement from "./pages/Procurement";
 import Quality from "./pages/Quality";
@@ -99,6 +100,7 @@ const AuthWrapper = () => {
         <Route path="/login" element={<Login />} />
         <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
         <Route path="/production" element={<ProtectedRoute roles={["admin", "production"]}><Production /></ProtectedRoute>} />
+        <Route path="/projection" element={<ProtectedRoute roles={["admin", "production", "quality"]}><Projection /></ProtectedRoute>} />
         <Route path="/inventory" element={<ProtectedRoute roles={["admin", "store", "production"]}><Inventory /></ProtectedRoute>} />
         <Route path="/procurement" element={<ProtectedRoute roles={["admin", "store"]}><Procurement /></ProtectedRoute>} />
         <Route path="/quality" element={<ProtectedRoute roles={["admin", "quality"]}><Quality /></ProtectedRoute>} />

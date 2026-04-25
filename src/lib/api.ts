@@ -112,6 +112,7 @@ export const completeProductionOrder = (id: number) =>
 export const updateProductionOrder = (id: number, data: any) =>
     api.patch(`/api/production/production-orders/${id}/`, data);
 export const getProductionLines = () => api.get('/api/production/lines/');
+export const getProjectionDashboard = () => api.get('/api/production/projection/');
 
 // Procurement
 export const getVendors = () => api.get('/api/procurement/vendors/');
@@ -276,8 +277,8 @@ export const getExpenseRequests = (params?: any) => api.get('/api/finance/expens
 export const createExpenseRequest = (data: any) => api.post('/api/finance/expenses/', data);
 export const approveExpenseRequest = (id: number, data: any) => api.post(`/api/finance/expenses/${id}/approve/`, data);
 export const getFinancePayrollRecords = (params?: any) => api.get('/api/finance/payroll/', { params });
-export const getFinancialSummary = () => api.get('/api/finance/summary/');
-export const getFinanceDashboard = () => api.get('/api/finance/budgets/dashboard/');
+export const getFinancialSummary = () => api.get('/api/finance/summaries/');
+export const getFinanceDashboard = () => api.get('/api/finance/summaries/dashboard/');
 
 // AI Assistant
 export const sendAIChat = (message: string, history: {role: string; content: string}[] = []) =>

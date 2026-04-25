@@ -11,6 +11,7 @@ import {
   Truck,
   Users,
   Brain,
+  TrendingUp,
   DollarSign,
   ChevronLeft,
   ChevronRight,
@@ -53,6 +54,7 @@ const navGroups: NavGroup[] = [
       { title: "Procurement", icon: ShoppingCart, path: "/procurement", roles: ["admin", "store"] },
       { title: "Quality Control", icon: ClipboardCheck, path: "/quality", roles: ["admin", "quality"] },
       { title: "Maintenance", icon: Wrench, path: "/maintenance", roles: ["admin", "production", "quality"] },
+      { title: "Projection", icon: TrendingUp, path: "/projection", roles: ["admin", "production", "quality"] },
     ]
   },
 

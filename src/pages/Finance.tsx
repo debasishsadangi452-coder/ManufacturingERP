@@ -130,7 +130,7 @@ export default function Finance() {
   const load = async () => {
     try {
       const [summaryRes, budgetsRes, expensesRes, costsRes, payrollRes, usersRes] = await Promise.all([
-        api.get('/api/finance/budgets/dashboard/'),
+        api.get('/api/finance/summaries/dashboard/'),
         api.get('/api/finance/budgets/'),
         api.get('/api/finance/expenses/'),
         api.get('/api/finance/operational-costs/'),
