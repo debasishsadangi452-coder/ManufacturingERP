@@ -31,13 +31,13 @@ STATICFILES_DIRS = [
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "django-insecure-xydi-hi0o#%xi+-b5=kp0$g(1)*ccdw()!&9$*f_7rxf+v41+=")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv("DEBUG", "False") == "True"
+DEBUG = True
 
 ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "localhost 127.0.0.1 .railway.app").split()
 
 CORS_ALLOWED_ORIGINS = os.getenv(
     "CORS_ALLOWED_ORIGINS", 
-    "http://localhost:8080 https://brewmaster-ui.vercel.app"
+    "http://localhost:5173 http://localhost:8080 http://localhost:3000 https://brewmaster-ui.vercel.app"
 ).split()
 
 if not DEBUG:

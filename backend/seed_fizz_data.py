@@ -56,10 +56,60 @@ def seed_fizz_data():
     )
 
     # 5. Production Lines
-    ProductionLine.objects.get_or_create(name="Fizz Bottling Line A", defaults={"location": "Main Facility"})
-    ProductionLine.objects.get_or_create(name="Fizz Canning Line B", defaults={"location": "Main Facility"})
+    line_a, _ = ProductionLine.objects.get_or_create(name="Fizz Bottling Line A", defaults={"location": "Main Facility", "capacity": 1000})
+    line_b, _ = ProductionLine.objects.get_or_create(name="Fizz Canning Line B", defaults={"location": "Main Facility", "capacity": 1500})
+
+    # 6. Recipes
+    classic_product = Item.objects.get(name="Fizz Classic 500ml")
+    diet_product = Item.objects.get(name="Fizz Diet 330ml")
+    
+    syrup_item = Item.objects.get(name="Fizz Classic Syrup (20L)")
+    diet_concentrate = Item.objects.get(name="Fizz Diet Concentrate (10L)")
+    co2_item = Item.objects.get(name="Carbon Dioxide (CO2)")
+    bottle_item = Item.objects.get(name="Glass Bottles (500ml)")
+    can_item = Item.objects.get(name="Aluminum Cans (330ml)")
+
+    from production.models import Recipe, RecipeIngredient, ProductionOrder
+
+    recipe_classic, _ = Recipe.objects.get_or_create(product=classic_product)
+    RecipeIngredient.objects.get_or_create(recipe=recipe_classic, item=syrup_item, defaults={"quantity": 0.05})
+    RecipeIngredient.objects.get_or_create(recipe=recipe_classic, item=co2_item, defaults={"quantity": 0.01})
+    RecipeIngredient.objects.get_or_create(recipe=recipe_classic, item=bottle_item, defaults={"quantity": 1.0})
+
+    recipe_diet, _ = Recipe.objects.get_or_create(product=diet_product)
+    RecipeIngredient.objects.get_or_create(recipe=recipe_diet, item=diet_concentrate, defaults={"quantity": 0.03})
+    RecipeIngredient.objects.get_or_create(recipe=recipe_diet, item=co2_item, defaults={"quantity": 0.01})
+    RecipeIngredient.objects.get_or_create(recipe=recipe_diet, item=can_item, defaults={"quantity": 1.0})
+
+    # 7. Production Orders (Batches)
+    now = timezone.now()
+    ProductionOrder.objects.get_or_create(
+        recipe=recipe_classic,
+        quantity=5000,
+        warehouse=wh_dist,
+        defaults={
+            "line": line_a,
+            "status": "running",
+            "start_time": now - timedelta(hours=2),
+            "end_time": now + timedelta(hours=3)
+        }
+    )
+
+    ProductionOrder.objects.get_or_create(
+        recipe=recipe_diet,
+        quantity=8000,
+        warehouse=wh_dist,
+        defaults={
+            "line": line_b,
+            "status": "scheduled",
+            "start_time": now + timedelta(hours=1),
+            "end_time": now + timedelta(hours=6)
+        }
+    )
 
     print("FreshFizz Seeding Complete!")
 
 if __name__ == "__main__":
+    from django.utils import timezone
+    from datetime import timedelta
     seed_fizz_data()

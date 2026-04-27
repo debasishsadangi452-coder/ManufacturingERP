@@ -98,6 +98,7 @@ export default function Production() {
   });
 
   const [newOrder, setNewOrder] = useState({ recipe: "", quantity: 5000, line: "", warehouse: "" });
+  const [newRecipe, setNewRecipe] = useState({ product: "" });
 
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [selectedOrderToSchedule, setSelectedOrderToSchedule] = useState<any>(null);
@@ -159,6 +160,15 @@ export default function Production() {
       queryClient.invalidateQueries({ queryKey: ['production-orders'] });
       toast.success("Production Order Created");
       setShowAddOrderModal(false);
+    }
+  });
+
+  const createRecipeMutation = useMutation({
+    mutationFn: (data: any) => createRecipe(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['recipes'] });
+      toast.success("New Formula Created");
+      setShowAddRecipeModal(false);
     }
   });
 
@@ -305,12 +315,21 @@ export default function Production() {
             >
               <Zap className="mr-2 h-4 w-4 text-amber-500" /> AI Optimize
             </Button>
-            <Button
-              className="h-9 px-4 rounded bg-primary hover:bg-primary/90 text-white text-sm font-medium"
-              onClick={() => setShowAddOrderModal(true)}
-            >
-              <Plus className="mr-2 h-4 w-4" /> New Batch
-            </Button>
+            {activeTab === "recipes" ? (
+              <Button
+                className="h-9 px-4 rounded bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium"
+                onClick={() => setShowAddRecipeModal(true)}
+              >
+                <Plus className="mr-2 h-4 w-4" /> New Formula
+              </Button>
+            ) : (
+              <Button
+                className="h-9 px-4 rounded bg-primary hover:bg-primary/90 text-white text-sm font-medium"
+                onClick={() => setShowAddOrderModal(true)}
+              >
+                <Plus className="mr-2 h-4 w-4" /> New Batch
+              </Button>
+            )}
           </div>
         </div>
 
@@ -623,6 +642,54 @@ export default function Production() {
           )}
         </AnimatePresence>
       </div>
+
+      {/* Add Recipe Modal */}
+      <AnimatePresence>
+        {showAddRecipeModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 backdrop-blur-md p-4">
+            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="w-full max-w-md">
+              <Card variant="glass" className="p-8 border-blue-500/20 shadow-2xl">
+                <div className="flex justify-between items-center mb-8">
+                  <div className="space-y-1">
+                    <h3 className="text-xl font-semibold uppercase tracking-tight text-slate-900 dark:text-white">New Formula</h3>
+                    <p className="text-[10px] font-bold text-blue-600/60 uppercase tracking-widest">Define a production recipe</p>
+                  </div>
+                  <Button variant="ghost" size="icon" onClick={() => setShowAddRecipeModal(false)} className="rounded-full h-8 w-8 text-slate-400"><X className="h-4 w-4" /></Button>
+                </div>
+
+                <div className="space-y-6">
+                  <div className="space-y-2">
+                    <Label className="text-xs font-medium text-muted-foreground text-slate-500">Target Product</Label>
+                    <Select value={newRecipe.product} onValueChange={(v) => setNewRecipe({ ...newRecipe, product: v })}>
+                      <SelectTrigger className="h-12 bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 rounded-xl font-bold">
+                        <SelectValue placeholder="Select Finished Good" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {items.filter((i: any) => i.category === 'finished_good').map((item: any) => (
+                          <SelectItem key={item.id} value={item.id.toString()} className="text-xs font-bold uppercase">{item.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="pt-4 flex gap-4">
+                    <Button variant="ghost" className="flex-1 h-12 rounded-xl font-semibold uppercase text-xs text-slate-500" onClick={() => setShowAddRecipeModal(false)}>Cancel</Button>
+                    <Button
+                      className="flex-1 h-12 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold uppercase text-xs shadow-lg shadow-blue-200"
+                      disabled={!newRecipe.product || createRecipeMutation.isPending}
+                      onClick={() => createRecipeMutation.mutate({ 
+                        product: parseInt(newRecipe.product)
+                      })}
+                    >
+                      {createRecipeMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create Formula"}
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
       {/* Modals - Same Premium Pattern */}
       <AnimatePresence>

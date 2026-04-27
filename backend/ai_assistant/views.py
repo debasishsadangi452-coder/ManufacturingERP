@@ -37,7 +37,17 @@ class InsightsView(APIView):
         state = get_erp_state_summary()
         
         config = getattr(settings, 'AI_CONFIG', {})
-        client = Groq(api_key=config.get('GROQ_API_KEY'))
+        api_key = config.get('GROQ_API_KEY')
+        
+        if not api_key:
+            return Response({
+                "insights": [
+                    {"title": "AI Assistant Offline", "prediction": "Please configure your GROQ_API_KEY in the backend to enable live AI insights.", "impact": "medium", "confidence": 100}
+                ],
+                "raw_state": state
+            }, status=status.HTTP_200_OK)
+
+        client = Groq(api_key=api_key)
         
         prompt = f"""
         Given the following state of a Manufacturing ERP, provide 3 short, actionable AI insights or predictions.
@@ -64,7 +74,13 @@ class InsightsView(APIView):
                 "raw_state": state
             }, status=status.HTTP_200_OK)
         except Exception as e:
-            return Response({"error": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            logger.error(f"AI Insights Error: {e}")
+            return Response({
+                "insights": [
+                    {"title": "AI Analysis Failed", "prediction": f"The AI engine encountered an error: {str(e)}", "impact": "medium", "confidence": 0}
+                ],
+                "error": str(e)
+            }, status=status.HTTP_200_OK) # Return 200 with error info to keep UI happy
 
 
 class ChatView(APIView):
@@ -83,7 +99,16 @@ class ChatView(APIView):
             return Response({"error": "Message is required"}, status=status.HTTP_400_BAD_REQUEST)
 
         config = getattr(settings, 'AI_CONFIG', {})
-        client = Groq(api_key=config.get('GROQ_API_KEY'))
+        api_key = config.get('GROQ_API_KEY')
+        
+        if not api_key:
+            return Response({
+                "response": "I'm currently offline because my GROQ_API_KEY is not configured in the backend. Please add your API key to the environment variables to start chatting!",
+                "refresh": False,
+                "actions": []
+            }, status=status.HTTP_200_OK)
+
+        client = Groq(api_key=api_key)
         model = config.get('MODEL', "llama-3.3-70b-versatile")
 
         system_prompt = (
