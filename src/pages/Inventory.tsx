@@ -479,6 +479,77 @@ export default function Inventory() {
             </motion.div>
           )}
 
+          {activeView === "requests" && (
+            <motion.div 
+              key="requests-view"
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="space-y-6"
+            >
+              <Card variant="glass" className="overflow-hidden border-none shadow-none">
+                <CardContent className="p-0">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-slate-50/50 dark:bg-slate-900/50 border-b border-blue-50 dark:border-blue-900/10">
+                          <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Request Details</th>
+                          <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Origin / Facility</th>
+                          <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Allocation</th>
+                          <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Current Status</th>
+                          <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-blue-50 dark:divide-blue-900/10">
+                        {requests.map((request: any) => (
+                          <motion.tr key={request.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="hover:bg-blue-50/20 dark:hover:bg-blue-900/10 transition-colors group">
+                            <td className="px-6 py-5">
+                              <div className="flex flex-col">
+                                <span className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-tight">{request.item_name}</span>
+                                <span className="text-[9px] font-bold text-blue-600/60 uppercase tracking-widest">REQ-ID: #{request.id}</span>
+                              </div>
+                            </td>
+                            <td className="px-6 py-5">
+                              <div className="flex flex-col">
+                                <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">{request.warehouse_name || 'Global Stock'}</span>
+                                <span className="text-[9px] font-bold text-slate-400 uppercase">Sector A-12</span>
+                              </div>
+                            </td>
+                            <td className="px-6 py-5">
+                              <div className="flex items-end gap-2">
+                                <span className="text-base font-black text-slate-900 dark:text-white">{request.quantity.toLocaleString()}</span>
+                                <span className="text-[9px] font-bold text-slate-400 uppercase pb-1">Units</span>
+                              </div>
+                            </td>
+                            <td className="px-6 py-5">
+                              <div className={cn(
+                                "inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider",
+                                request.status === 'pending' ? "bg-amber-500/10 text-amber-500" : "bg-emerald-500/10 text-emerald-500"
+                              )}>
+                                <div className={cn("h-1.5 w-1.5 rounded-full mr-2", request.status === 'pending' ? "bg-amber-500" : "bg-emerald-500")} />
+                                {request.status}
+                              </div>
+                            </td>
+                            <td className="px-6 py-5 text-right">
+                               <Button variant="premium" size="sm" className="h-8 rounded-lg text-[9px] font-black uppercase tracking-widest">
+                                 Fulfill Request
+                               </Button>
+                            </td>
+                          </motion.tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </CardContent>
+              </Card>
+              {requests.length === 0 && (
+                <div className="py-32 text-center border-2 border-dashed border-blue-50 dark:border-blue-900/20 rounded-3xl">
+                   <History className="h-12 w-12 mx-auto mb-6 text-blue-100 dark:text-blue-900/30" />
+                   <p className="text-sm font-black uppercase tracking-[0.3em] text-slate-300 dark:text-slate-700">No active material requests</p>
+                </div>
+              )}
+            </motion.div>
+          )}
+
           {activeView === "fulfillment" && (
             <motion.div 
               key="fulfillment-view"
