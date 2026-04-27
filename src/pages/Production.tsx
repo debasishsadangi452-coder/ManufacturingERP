@@ -693,6 +693,20 @@ export default function Production() {
                     />
                   </div>
 
+                  <div className="space-y-2">
+                    <Label className="text-xs font-medium text-muted-foreground text-slate-500">Destination Warehouse</Label>
+                    <Select value={newOrder.warehouse} onValueChange={(v) => setNewOrder({ ...newOrder, warehouse: v })}>
+                      <SelectTrigger className="h-12 bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 rounded-xl font-bold">
+                        <SelectValue placeholder="Select Warehouse" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {warehouses.map((w: any) => (
+                          <SelectItem key={w.id} value={w.id.toString()} className="text-xs font-bold uppercase">{w.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
                   <div className="pt-4 flex gap-4">
                     <Button variant="ghost" className="flex-1 h-12 rounded-xl font-semibold uppercase text-xs text-slate-500" onClick={() => setShowAddOrderModal(false)}>Cancel</Button>
                     <Button
