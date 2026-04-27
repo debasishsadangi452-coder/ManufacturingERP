@@ -654,7 +654,6 @@ export default function Production() {
                   </div>
 
                   <div className="grid grid-cols-2 gap-6">
-                  <div className="grid grid-cols-2 gap-6">
                     <div className="space-y-2">
                       <Label className="text-xs font-medium text-muted-foreground text-slate-500">Production Line</Label>
                       <Select value={newOrder.line} onValueChange={(v) => setNewOrder({ ...newOrder, line: v })}>
@@ -691,20 +690,6 @@ export default function Production() {
                       value={newOrder.quantity}
                       onChange={(e) => setNewOrder({ ...newOrder, quantity: parseInt(e.target.value) || 0 })}
                     />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label className="text-xs font-medium text-muted-foreground text-slate-500">Destination Warehouse</Label>
-                    <Select value={newOrder.warehouse} onValueChange={(v) => setNewOrder({ ...newOrder, warehouse: v })}>
-                      <SelectTrigger className="h-12 bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 rounded-xl font-bold">
-                        <SelectValue placeholder="Select Warehouse" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {warehouses.map((w: any) => (
-                          <SelectItem key={w.id} value={w.id.toString()} className="text-xs font-bold uppercase">{w.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
                   </div>
 
                   <div className="pt-4 flex gap-4">
