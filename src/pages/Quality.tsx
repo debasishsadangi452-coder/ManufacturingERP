@@ -139,6 +139,20 @@ export default function Quality() {
     criticalAlerts: maintenanceTasks.filter((t: any) => t.priority === 'urgent' && t.status === 'requested').length,
   };
 
+  const handleExport = () => {
+    const rows = [
+      ["Test ID", "Production Order", "Operational Parameter", "Result", "Target", "Status"],
+      ...qualityChecks.map((q: any) => [
+        `QTC-${q.id}`, `PO-${q.production_order}`, q.parameter || 'System Check', q.remarks || 'Pending', q.target || 'Standard', q.status,
+      ]),
+    ];
+    const csv = rows.map((r) => r.join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = "quality_ledger_export.csv"; a.click();
+    toast.success("Quality Ledger Exported");
+  };
+
   return (
     <MainLayout title="Quality Control" subtitle="QC tests, batch inspections, and compliance records">
       <div className="space-y-8 pb-20">
@@ -217,7 +231,7 @@ export default function Quality() {
              <Button 
               variant="outline" 
               className="h-11 px-6 rounded-xl border-blue-100 dark:border-blue-900/50 text-blue-600 dark:text-blue-400 font-semibold text-[10px] uppercase tracking-[0.2em] hover:bg-blue-50 dark:hover:bg-blue-900/20"
-              onClick={() => toast.info("Generating Quality Ledger...")}
+              onClick={handleExport}
              >
                 <Download className="mr-2 h-4 w-4" /> Ledger
              </Button>

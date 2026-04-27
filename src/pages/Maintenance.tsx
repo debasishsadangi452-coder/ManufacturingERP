@@ -149,10 +149,19 @@ export default function Maintenance() {
     criticalRequests: maintenanceTasks.filter((t: any) => t.status === "requested" && t.priority === "high").length,
   };
 
-  const filteredEquipment = equipment.filter((eq: any) => 
-    eq.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-    eq.line_name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const handleExport = () => {
+    const rows = [
+      ["ID", "Asset Name", "Operational Line", "Status", "Health (%)", "Uptime (%)"],
+      ...equipment.map((eq: any) => [
+        eq.id, eq.name, eq.line_name, eq.status, eq.health, eq.uptime,
+      ]),
+    ];
+    const csv = rows.map((r) => r.join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = "asset_telemetry_export.csv"; a.click();
+    toast.success("Asset Telemetry Exported");
+  };
 
   return (
     <MainLayout title="Maintenance" subtitle="Equipment health, service schedules, and work orders">
@@ -225,7 +234,7 @@ export default function Maintenance() {
                     {tab.label}
                     {tab.id === "requests" && stats.criticalRequests > 0 && (
                       <span className="ml-2 bg-rose-500 text-white text-[8px] px-1.5 py-0.5 rounded-full font-semibold animate-pulse">
-                        {maintenanceTasks.filter(t => t.status === 'requested').length}
+                        {maintenanceTasks.filter((t: any) => t.status === 'requested').length}
                       </span>
                     )}
                   </Button>
@@ -237,7 +246,7 @@ export default function Maintenance() {
              <Button 
               variant="outline" 
               className="h-11 px-6 rounded-xl border-blue-100 dark:border-blue-900/50 text-blue-600 dark:text-blue-400 font-semibold text-[10px] uppercase tracking-[0.2em] hover:bg-blue-50 dark:hover:bg-blue-900/20"
-              onClick={() => toast.info("Exporting Asset Telemetry...")}
+              onClick={handleExport}
              >
                 <Download className="mr-2 h-4 w-4" /> Export
              </Button>

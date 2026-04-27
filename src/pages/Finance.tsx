@@ -126,6 +126,20 @@ export default function Finance() {
     </MainLayout>
   );
 
+  const handleExport = () => {
+    const rows = [
+      ["Type", "Title", "Department", "Amount", "Status/Date"],
+      ...budgets.map(b => ["Budget", b.department, DEPT_LABELS[b.department], b.total_budget, b.period_label]),
+      ...expenses.map(e => ["Expense", e.title, e.department, e.amount, e.status]),
+      ...costs.map(c => ["Op-Cost", c.title, c.department, c.amount, c.date]),
+    ];
+    const csv = rows.map((r) => r.join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = "finance_ledger_export.csv"; a.click();
+    toast.success("Fiscal Ledger Exported");
+  };
+
   return (
     <MainLayout title="Finance" subtitle="Budget, expenditure, P&amp;L, and procurement spend">
       <div className="space-y-8 pb-20">
@@ -220,7 +234,7 @@ export default function Finance() {
                 >
                   <t.icon className="h-3.5 w-3.5 mr-2" />
                   {t.label}
-                  {t.id === "expenses" && summary?.pending_approvals > 0 && (
+                  {t.id === "expenses" && (summary?.pending_approvals || 0) > 0 && (
                     <span className="ml-2 bg-rose-500 text-white text-[8px] px-1.5 py-0.5 rounded-full font-semibold animate-pulse">
                       {summary.pending_approvals}
                     </span>
@@ -233,7 +247,7 @@ export default function Finance() {
              <Button 
               variant="outline" 
               className="h-10 px-4 rounded-lg border-blue-100 dark:border-blue-900/50 text-blue-600 dark:text-blue-400 font-semibold text-[10px] uppercase tracking-widest"
-              onClick={() => toast.info("Generating Fiscal Export...")}
+              onClick={handleExport}
              >
                 <Download className="mr-2 h-4 w-4" /> Export Ledger
              </Button>
