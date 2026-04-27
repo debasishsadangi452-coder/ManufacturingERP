@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Bell, Search, Moon, Sun } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,8 +16,7 @@ interface HeaderProps {
 }
 
 export function Header({ title, subtitle }: HeaderProps) {
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [isDark, setIsDark] = useState(true);
+  const [isDark, setIsDark] = useState(false);
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const user_role = user?.role || 'all';
@@ -38,16 +36,16 @@ export function Header({ title, subtitle }: HeaderProps) {
 
   const toggleTheme = () => {
     setIsDark(!isDark);
-    document.documentElement.classList.toggle("light");
+    document.documentElement.classList.toggle("dark");
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-slate-200 bg-white/80 px-8 backdrop-blur-md">
+    <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-blue-100 bg-white/80 px-8 backdrop-blur-md">
       {/* Title */}
       <div className="flex flex-col">
         <h1 className="text-lg font-bold text-slate-900 tracking-tight uppercase">{title}</h1>
         {subtitle && (
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">{subtitle}</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-blue-600/60">{subtitle}</p>
         )}
       </div>
 
@@ -56,11 +54,11 @@ export function Header({ title, subtitle }: HeaderProps) {
         {/* Search */}
         <div className="hidden md:block">
           <div className="relative group">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 group-focus-within:text-slate-900 transition-colors" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 group-focus-within:text-blue-600 transition-colors" />
             <Input
               type="search"
               placeholder="System Search..."
-              className="h-10 w-64 pl-10 bg-slate-50 border-slate-200 focus:border-slate-400 rounded-md transition-all duration-200 placeholder:text-slate-400 text-xs font-semibold"
+              className="h-10 w-64 pl-10 bg-blue-50/30 border-blue-100 focus:border-blue-300 rounded-md transition-all duration-200 placeholder:text-slate-400 text-xs font-semibold"
             />
           </div>
         </div>
@@ -70,7 +68,7 @@ export function Header({ title, subtitle }: HeaderProps) {
           variant="ghost"
           size="icon"
           onClick={toggleTheme}
-          className="h-10 w-10 rounded-md text-slate-500 hover:bg-slate-100 transition-all duration-200"
+          className="h-10 w-10 rounded-md text-slate-500 hover:bg-blue-50 hover:text-blue-600 transition-all duration-200"
         >
           {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </Button>
@@ -81,7 +79,7 @@ export function Header({ title, subtitle }: HeaderProps) {
             <Button
               variant="ghost"
               size="icon"
-              className="relative h-10 w-10 rounded-md text-slate-500 hover:bg-slate-100 transition-all duration-200"
+              className="relative h-10 w-10 rounded-md text-slate-500 hover:bg-blue-50 hover:text-blue-600 transition-all duration-200"
             >
               <Bell className="h-4 w-4" />
               {unreadCount > 0 && (
@@ -89,11 +87,11 @@ export function Header({ title, subtitle }: HeaderProps) {
               )}
             </Button>
           </PopoverTrigger>
-          <PopoverContent className="w-80 p-0 industrial-card shadow-xl mt-2" align="end">
-            <div className="flex items-center justify-between border-b border-slate-100 p-4">
+          <PopoverContent className="w-80 p-0 industrial-card border-blue-100 shadow-xl mt-2" align="end">
+            <div className="flex items-center justify-between border-b border-blue-50 p-4">
               <span className="text-[10px] font-bold uppercase tracking-widest text-slate-900">Notifications</span>
               {unreadCount > 0 && (
-                <Badge className="bg-slate-900 text-white border-none text-[9px] font-bold h-5 px-1.5 rounded-sm">
+                <Badge className="bg-blue-600 text-white border-none text-[9px] font-bold h-5 px-1.5 rounded-sm">
                   {unreadCount} NEW
                 </Badge>
               )}
@@ -104,12 +102,12 @@ export function Header({ title, subtitle }: HeaderProps) {
                   No alerts detected
                 </div>
               ) : (
-                notifications.map((n: any, idx: number) => (
+                notifications.map((n: any) => (
                   <div
                     key={n.id}
                     className={cn(
-                      "flex flex-col gap-1 px-4 py-3 transition-colors hover:bg-slate-50 cursor-pointer border-b border-slate-50",
-                      !n.is_read && "bg-slate-50/50"
+                      "flex flex-col gap-1 px-4 py-3 transition-colors hover:bg-blue-50/50 cursor-pointer border-b border-blue-50",
+                      !n.is_read && "bg-blue-50/30"
                     )}
                     onClick={() => !n.is_read && markReadMutation.mutate(n.id)}
                   >
@@ -126,8 +124,8 @@ export function Header({ title, subtitle }: HeaderProps) {
                 ))
               )}
             </div>
-            <div className="p-3 text-center border-t border-slate-100">
-              <button className="text-[9px] font-bold uppercase tracking-widest text-slate-400 hover:text-slate-900 transition-colors">
+            <div className="p-3 text-center border-t border-blue-50">
+              <button className="text-[9px] font-bold uppercase tracking-widest text-blue-600/60 hover:text-blue-600 transition-colors">
                 View System Logs
               </button>
             </div>
@@ -135,12 +133,12 @@ export function Header({ title, subtitle }: HeaderProps) {
         </Popover>
 
         {/* User Profile */}
-        <div className="flex items-center gap-3 pl-4 border-l border-slate-200">
+        <div className="flex items-center gap-3 pl-4 border-l border-blue-100">
           <div className="flex flex-col items-end">
             <span className="text-[11px] font-bold text-slate-900 leading-none">{user?.username || "Guest"}</span>
-            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-1">{user?.role || "Operator"}</span>
+            <span className="text-[9px] font-bold text-blue-600/60 uppercase tracking-widest mt-1">{user?.role || "Operator"}</span>
           </div>
-          <div className="h-9 w-9 rounded-md bg-slate-900 flex items-center justify-center text-white text-xs font-bold shadow-sm">
+          <div className="h-9 w-9 rounded-md bg-blue-600 flex items-center justify-center text-white text-xs font-bold shadow-sm shadow-blue-200">
             {user?.username?.substring(0, 2).toUpperCase() || "GU"}
           </div>
         </div>

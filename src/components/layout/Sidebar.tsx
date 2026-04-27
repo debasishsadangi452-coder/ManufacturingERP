@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import {
   LayoutDashboard,
   Factory,
@@ -8,16 +8,12 @@ import {
   ShoppingCart,
   ClipboardCheck,
   Wrench,
-  Truck,
+  TrendingUp,
   Users,
   Brain,
-  TrendingUp,
   DollarSign,
   ChevronLeft,
   ChevronRight,
-  Settings,
-  HelpCircle,
-  Bell,
   LogOut,
   ShieldCheck,
 } from "lucide-react";
@@ -31,7 +27,6 @@ interface NavItem {
   icon: React.ElementType;
   path: string;
   badge?: string;
-  badgeVariant?: "default" | "warning" | "success" | "destructive";
   roles?: string[];
 }
 
@@ -49,7 +44,7 @@ const navGroups: NavGroup[] = [
   {
     label: "Operations",
     items: [
-      { title: "Production", icon: Factory, path: "/production", badge: "Live", badgeVariant: "warning", roles: ["admin", "production"] },
+      { title: "Production", icon: Factory, path: "/production", badge: "Live", roles: ["admin", "production"] },
       { title: "Inventory", icon: Package, path: "/inventory", roles: ["admin", "store", "production"] },
       { title: "Procurement", icon: ShoppingCart, path: "/procurement", roles: ["admin", "store"] },
       { title: "Quality Control", icon: ClipboardCheck, path: "/quality", roles: ["admin", "quality"] },
@@ -57,7 +52,6 @@ const navGroups: NavGroup[] = [
       { title: "Projection", icon: TrendingUp, path: "/projection", roles: ["admin", "production", "quality"] },
     ]
   },
-
   {
     label: "Management",
     items: [
@@ -67,13 +61,6 @@ const navGroups: NavGroup[] = [
       { title: "Audit Logs", icon: ShieldCheck, path: "/audit-logs", roles: ["admin"] },
     ]
   }
-];
-
-const mainNavItems: NavItem[] = navGroups.flatMap(g => g.items);
-
-const bottomNavItems: NavItem[] = [
-  { title: "Settings", icon: Settings, path: "/settings", roles: ["admin"] },
-  { title: "Help & Support", icon: HelpCircle, path: "/help" },
 ];
 
 export function Sidebar() {
@@ -87,37 +74,23 @@ export function Sidebar() {
     navigate("/login");
   };
 
-  const filteredMainNavItems = mainNavItems.filter(item =>
-    !item.roles || (user && item.roles.includes(user.role))
-  );
-
-  const filteredBottomNavItems = bottomNavItems.filter(item =>
-    !item.roles || (user && item.roles.includes(user.role))
-  );
-
-  const userInitials = user
-    ? (user.first_name && user.last_name
-        ? `${user.first_name[0]}${user.last_name[0]}`
-        : user.username.substring(0, 2).toUpperCase())
-    : "??";
-
   return (
     <motion.aside
       initial={false}
       animate={{ width: collapsed ? 80 : 280 }}
       transition={{ duration: 0.3, ease: "easeOut" }}
-      className="fixed left-0 top-0 z-40 flex h-screen flex-col border-r border-slate-200 bg-white"
+      className="fixed left-0 top-0 z-40 flex h-screen flex-col border-r border-blue-100 bg-white"
     >
       {/* Logo */}
-      <div className="flex h-20 items-center justify-between px-6 border-b border-slate-100">
+      <div className="flex h-20 items-center justify-between px-6 border-b border-blue-50">
         {!collapsed && (
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-md bg-slate-900 text-white shadow-sm">
+            <div className="flex h-10 w-10 items-center justify-center rounded-md bg-blue-600 text-white shadow-sm shadow-blue-200">
               <Factory className="h-5 w-5" />
             </div>
             <div className="flex flex-col">
               <span className="text-sm font-bold tracking-tight text-slate-900 uppercase">FreshFizz</span>
-              <span className="text-[9px] font-bold uppercase tracking-widest text-slate-400">Industrial ERP</span>
+              <span className="text-[9px] font-bold uppercase tracking-widest text-blue-600/60">Industrial ERP</span>
             </div>
           </div>
         )}
@@ -127,7 +100,7 @@ export function Sidebar() {
           size="icon"
           onClick={() => setCollapsed(!collapsed)}
           className={cn(
-            "h-8 w-8 text-slate-400 hover:bg-slate-100 transition-colors",
+            "h-8 w-8 text-slate-400 hover:bg-blue-50 hover:text-blue-600 transition-colors",
             collapsed && "mx-auto"
           )}
         >
@@ -161,14 +134,14 @@ export function Sidebar() {
                         className={cn(
                           "flex items-center gap-3 rounded-md px-3 py-2 text-[13px] font-bold transition-all duration-200",
                           isActive
-                            ? "bg-slate-900 text-white shadow-md shadow-slate-900/10"
-                            : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+                            ? "bg-blue-600 text-white shadow-md shadow-blue-200"
+                            : "text-slate-500 hover:bg-blue-50/50 hover:text-blue-600"
                         )}
                       >
                         <item.icon
                           className={cn(
                             "h-4 w-4 shrink-0",
-                            isActive ? "text-white" : "text-slate-400 group-hover:text-slate-900"
+                            isActive ? "text-white" : "text-slate-400 group-hover:text-blue-600"
                           )}
                         />
                         {!collapsed && (
@@ -176,7 +149,7 @@ export function Sidebar() {
                         )}
                         {!collapsed && item.badge && (
                           <Badge 
-                            className="ml-auto h-4 px-1 text-[9px] font-bold uppercase border-none bg-blue-600 text-white"
+                            className="ml-auto h-4 px-1 text-[9px] font-bold uppercase border-none bg-blue-100 text-blue-600"
                           >
                             {item.badge}
                           </Badge>
@@ -192,13 +165,13 @@ export function Sidebar() {
       </nav>
 
       {/* Logout */}
-      <div className="p-4 border-t border-slate-100">
+      <div className="p-4 border-t border-blue-50">
         <button
           onClick={handleLogout}
           className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-[13px] font-bold text-slate-500 hover:bg-rose-50 hover:text-rose-600 transition-all duration-200"
         >
           <LogOut className="h-4 w-4 shrink-0" />
-          {!collapsed && <span className="tracking-tight">Logout System</span>}
+          {!collapsed && <span className="tracking-tight text-slate-900">Logout System</span>}
         </button>
       </div>
     </motion.aside>
