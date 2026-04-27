@@ -499,7 +499,8 @@ export function AIProvider({ children }: { children: ReactNode }) {
     try {
       const { getAIInsights } = await import("@/lib/api");
       const response = await getAIInsights();
-      const newInsights = response.data.insights.map((insight: any, idx: number) => ({
+      const insightsData = Array.isArray(response.data) ? response.data : (response.data?.insights || []);
+      const newInsights = insightsData.map((insight: any, idx: number) => ({
         id: `insight-${idx}-${Date.now()}`,
         ...insight
       }));

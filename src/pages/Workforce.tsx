@@ -1,10 +1,31 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Users, Clock, Calendar, GraduationCap, Shield, BarChart2, UserCircle, AlertTriangle, TrendingUp } from "lucide-react";
+import { 
+  Users, 
+  Clock, 
+  Calendar, 
+  GraduationCap, 
+  Shield, 
+  BarChart2, 
+  UserCircle, 
+  AlertTriangle, 
+  TrendingUp,
+  Fingerprint,
+  Activity,
+  Award,
+  Zap,
+  Briefcase,
+  ChevronRight,
+  ShieldCheck,
+  Search,
+  Filter,
+} from "lucide-react";
 import { MainLayout } from "@/components/layout/MainLayout";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
@@ -47,152 +68,206 @@ export default function Workforce() {
 
   const hrTabs = [
     { id: "overview", label: "Overview", icon: BarChart2 },
-    { id: "employees", label: "Employees", icon: Users },
-    { id: "shifts", label: "Shifts", icon: Clock },
-    { id: "attendance", label: "Attendance", icon: Calendar },
-    { id: "leave", label: "Leave", icon: Calendar, badge: dash?.pending_leave_requests || 0 },
-    { id: "training", label: "Training & Safety", icon: GraduationCap, badge: dash?.open_incidents || 0, badgeColor: "bg-red-500" },
-    { id: "payroll", label: "Payroll & Reports", icon: TrendingUp },
+    { id: "employees", label: "Registry", icon: Users },
+    { id: "shifts", label: "Operational Shifts", icon: Clock },
+    { id: "attendance", label: "Biometrics", icon: Fingerprint },
+    { id: "leave", label: "Absence", icon: Calendar, badge: dash?.pending_leave_requests || 0 },
+    { id: "training", label: "Safety & Compliance", icon: ShieldCheck, badge: dash?.open_incidents || 0, badgeColor: "bg-rose-500" },
+    { id: "payroll", label: "Finance & Payroll", icon: TrendingUp },
   ] as const;
 
   const employeeTabs = [
-    { id: "self", label: "My Portal", icon: UserCircle },
+    { id: "self", label: "My Profile", icon: UserCircle },
   ] as const;
 
   const tabs = isHRorAdmin ? hrTabs : employeeTabs;
 
-  const statsCards = [
-    { label: "Total Employees", value: dash?.total_employees ?? "—", icon: Users, color: "text-blue-400", bg: "bg-blue-500/10" },
-    { label: "Active Today", value: dash?.active_today ?? "—", icon: Users, color: "text-emerald-400", bg: "bg-emerald-500/10" },
-    { label: "On Leave", value: dash?.on_leave ?? "—", icon: Calendar, color: "text-amber-400", bg: "bg-amber-500/10" },
-    { label: "In Training", value: dash?.in_training ?? "—", icon: GraduationCap, color: "text-purple-400", bg: "bg-purple-500/10" },
-    { label: "Pending Leaves", value: dash?.pending_leave_requests ?? "—", icon: Clock, color: "text-orange-400", bg: "bg-orange-500/10" },
-    { label: "Open Incidents", value: dash?.open_incidents ?? "—", icon: AlertTriangle, color: "text-red-400", bg: "bg-red-500/10" },
-    { label: "Attendance Rate", value: dash ? `${dash.attendance_rate}%` : "—", icon: TrendingUp, color: "text-teal-400", bg: "bg-teal-500/10" },
-    { label: "Overtime (Month)", value: dash ? `${dash.overtime_hours_this_month}h` : "—", icon: Clock, color: "text-violet-400", bg: "bg-violet-500/10" },
-  ];
-
   return (
     <MainLayout
-      title="Workforce Management"
-      subtitle={isHRorAdmin ? "HR portal – employees, shifts, attendance, leave & compliance" : "My Employee Portal"}
+      title="Human Intelligence"
+      subtitle={isHRorAdmin ? "Enterprise workforce coordination and operational deployment" : "Personal employment records and self-service portal"}
     >
-      <div className="space-y-6">
-        {/* Stats Overview – HR/Admin only */}
+      <div className="space-y-8 pb-20">
+        
+        {/* Operational Metrics */}
         {isHRorAdmin && (
-          <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-8">
-            {statsCards.map((s, i) => (
-              <motion.div key={s.label} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
-                <Card variant="glass" className="p-3">
-                  <div className={cn("inline-flex p-2 rounded-lg mb-2", s.bg)}>
-                    <s.icon className={cn("h-4 w-4", s.color)} />
-                  </div>
-                  <p className="text-xs text-muted-foreground leading-tight">{s.label}</p>
-                  <p className={cn("text-xl font-bold mt-0.5", s.color)}>{s.value}</p>
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              { label: "Active Deployment", value: `${dash?.active_today ?? "—"}/${dash?.total_employees ?? "—"}`, icon: Users, trend: "Optimal", trendColor: "text-emerald-500" },
+              { label: "Attendance Yield", value: dash ? `${dash.attendance_rate}%` : "—", icon: Activity, trend: "+0.4%", trendUp: true },
+              { label: "Operational Incidents", value: dash?.open_incidents ?? 0, icon: AlertTriangle, trend: "Low Risk", trendColor: "text-blue-500" },
+              { label: "Training Velocity", value: dash?.in_training ?? 0, icon: GraduationCap, trend: "Accelerating", trendUp: true },
+            ].map((stat, index) => (
+              <motion.div 
+                key={stat.label} 
+                initial={{ opacity: 0, y: 20 }} 
+                animate={{ opacity: 1, y: 0 }} 
+                transition={{ delay: index * 0.1 }}
+              >
+                <Card variant="glass" className="relative group overflow-hidden hover:border-blue-500/50 transition-all duration-300">
+                  <CardContent className="p-6">
+                    <div className="flex items-center justify-between">
+                      <div className="space-y-1">
+                        <p className="text-xs font-medium text-muted-foreground text-slate-400">{stat.label}</p>
+                        <h3 className="kpi-value text-slate-900 dark:text-white">{stat.value}</h3>
+                        <p className={cn("text-[10px] font-bold uppercase", stat.trendColor || (stat.trendUp ? "text-emerald-500" : "text-rose-500"))}>
+                          {stat.trend} <span className="text-slate-400">indicator</span>
+                        </p>
+                      </div>
+                      <div className="h-12 w-12 rounded-2xl bg-blue-600/10 text-blue-600 flex items-center justify-center group-hover:rotate-12 transition-transform duration-500">
+                        <stat.icon className="h-6 w-6" />
+                      </div>
+                    </div>
+                  </CardContent>
                 </Card>
               </motion.div>
             ))}
           </div>
         )}
 
-        {/* Tabs */}
-        <div className="flex items-center gap-1.5 border-b border-border pb-2 flex-wrap">
-          {tabs.map(tab => (
-            <Button
-              key={tab.id}
-              size="sm"
-              variant={activeTab === tab.id ? "default" : "ghost"}
-              onClick={() => setActiveTab(tab.id as TabId)}
-              className="relative gap-2"
-            >
-              <tab.icon className="h-4 w-4" />
-              {tab.label}
-              {"badge" in tab && tab.badge > 0 && (
-                <span className={cn("ml-1 min-w-[18px] h-[18px] text-[10px] font-bold rounded-full flex items-center justify-center px-1", "badge" in tab && tab.badgeColor ? tab.badgeColor : "bg-amber-500", "text-white")}>
-                  {tab.badge}
-                </span>
-              )}
-            </Button>
-          ))}
+        {/* Operational Controls */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 bg-white dark:bg-slate-900/50 p-6 rounded-2xl border border-blue-50 dark:border-blue-900/20 backdrop-blur-sm shadow-sm">
+           <div className="flex flex-wrap items-center gap-2 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl">
+              {tabs.map(tab => (
+                <Button 
+                  key={tab.id} 
+                  variant={activeTab === tab.id ? "default" : "ghost"} 
+                  size="sm" 
+                  onClick={() => setActiveTab(tab.id as TabId)}
+                  className={cn(
+                    "rounded-lg px-4 h-9 text-[11px] font-semibold uppercase tracking-wider transition-all",
+                    activeTab === tab.id ? "bg-white dark:bg-slate-800 text-blue-600 shadow-sm" : "text-slate-500 hover:text-blue-500"
+                  )}
+                >
+                  <tab.icon className="h-3.5 w-3.5 mr-2" />
+                  {tab.label}
+                  {"badge" in tab && tab.badge > 0 && (
+                    <span className={cn("ml-2 px-1.5 py-0.5 rounded-full text-[8px] font-semibold animate-pulse text-white", "badge" in tab && tab.badgeColor ? tab.badgeColor : "bg-blue-600")}>
+                      {tab.badge}
+                    </span>
+                  )}
+                </Button>
+              ))}
+           </div>
+
+           {isHRorAdmin && (
+             <div className="flex items-center gap-3">
+               <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                  <Input placeholder="Registry Search..." className="pl-9 h-9 w-48 text-[10px] font-bold bg-slate-100 dark:bg-slate-950 border-none rounded-lg" />
+               </div>
+               <Button variant="outline" className="h-9 px-4 rounded-lg border-blue-100 dark:border-blue-900/50 text-blue-600 dark:text-blue-400 font-semibold text-[10px] uppercase tracking-widest">
+                  <Filter className="mr-2 h-3.5 w-3.5" /> Filter
+               </Button>
+            </div>
+           )}
         </div>
 
         {/* Tab Content */}
         <AnimatePresence mode="wait">
-          <motion.div key={activeTab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.15 }}>
+          <motion.div 
+            key={activeTab} 
+            initial={{ opacity: 0, y: 10 }} 
+            animate={{ opacity: 1, y: 0 }} 
+            exit={{ opacity: 0, y: -10 }} 
+            transition={{ duration: 0.2 }}
+            className="space-y-8"
+          >
             {activeTab === "overview" && isHRorAdmin && (
-              <div className="space-y-6">
-                {/* Shift Summary */}
-                {dash?.shift_summary && dash.shift_summary.length > 0 && (
-                  <div>
-                    <h3 className="text-lg font-semibold mb-4">Shift Availability</h3>
-                    <div className="grid gap-4 md:grid-cols-3">
-                      {dash.shift_summary.map((sh: any) => {
-                        const pct = Math.min((sh.active_employees / Math.max(sh.capacity, 1)) * 100, 100);
-                        const isShort = sh.active_employees < sh.capacity;
-                        return (
-                          <Card key={sh.name} variant="glass" className="p-5">
-                            <div className="flex items-center justify-between mb-3">
-                              <h4 className="font-semibold">{sh.name}</h4>
-                              <Badge className={isShort ? "bg-amber-500/20 text-amber-400" : "bg-emerald-500/20 text-emerald-400"}>
-                                {isShort ? "Short" : "Full"}
-                              </Badge>
-                            </div>
-                            <p className="text-3xl font-bold mb-2">{sh.active_employees} <span className="text-sm font-normal text-muted-foreground">/ {sh.capacity}</span></p>
-                            <div className="w-full bg-muted rounded-full h-2">
-                              <div className={cn("h-2 rounded-full", isShort ? "bg-amber-500" : "bg-emerald-500")} style={{ width: `${pct}%` }} />
-                            </div>
-                          </Card>
-                        );
-                      })}
+              <div className="grid gap-8">
+                {/* Departmental Intelligence */}
+                <Card variant="glass" className="overflow-hidden border-none shadow-none">
+                  <CardHeader className="p-8 pb-0">
+                    <div className="flex items-center gap-3">
+                      <div className="h-10 w-10 rounded-xl bg-blue-600/10 flex items-center justify-center text-blue-600">
+                        <Briefcase className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <CardTitle className="text-xl font-semibold uppercase tracking-tight text-slate-900 dark:text-white">Departmental Distribution</CardTitle>
+                        <CardDescription className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Strategic headcount and deployment across core operational units</CardDescription>
+                      </div>
                     </div>
-                  </div>
-                )}
-
-                {/* Department Breakdown */}
-                {dash?.department_breakdown && dash.department_breakdown.length > 0 && (
-                  <Card variant="glass" className="p-5">
-                    <h3 className="font-semibold mb-4">Headcount by Department</h3>
-                    <div className="space-y-3">
-                      {dash.department_breakdown.slice(0, 8).map((dept: any) => {
+                  </CardHeader>
+                  <CardContent className="p-8 grid gap-8 md:grid-cols-2">
+                    <div className="space-y-6">
+                      {dash?.department_breakdown?.slice(0, 5).map((dept: any, idx: number) => {
                         const total = dash.total_employees || 1;
                         const pct = (dept.count / total) * 100;
                         return (
-                          <div key={dept.department__name} className="flex items-center gap-3">
-                            <span className="text-sm w-40 shrink-0 truncate text-muted-foreground">{dept.department__name || "Unassigned"}</span>
-                            <div className="flex-1 bg-muted rounded-full h-2.5">
-                              <div className="bg-primary h-2.5 rounded-full transition-all" style={{ width: `${pct}%` }} />
+                          <div key={dept.department__name || idx} className="space-y-2">
+                            <div className="flex justify-between items-center">
+                              <span className="text-[10px] font-semibold uppercase text-slate-900 dark:text-white tracking-widest">{dept.department__name || "General Ops"}</span>
+                              <div className="flex items-center gap-4">
+                                <span className="text-[10px] font-bold text-blue-600">{dept.count} Units</span>
+                                <span className="text-[10px] font-bold text-emerald-500">{dept.active} Active</span>
+                              </div>
                             </div>
-                            <span className="text-sm font-semibold w-10 text-right">{dept.count}</span>
-                            <span className="text-xs text-emerald-400 w-16 text-right">{dept.active} active</span>
+                            <div className="relative h-2 bg-slate-100 dark:bg-slate-950 rounded-full overflow-hidden">
+                              <motion.div 
+                                initial={{ width: 0 }} 
+                                animate={{ width: `${pct}%` }} 
+                                transition={{ duration: 1, delay: idx * 0.1 }}
+                                className="absolute top-0 left-0 h-full bg-blue-600 rounded-full" 
+                              />
+                            </div>
                           </div>
                         );
                       })}
                     </div>
-                  </Card>
-                )}
+                    <div className="bg-slate-50 dark:bg-slate-950/50 rounded-2xl p-6 border border-blue-50 dark:border-blue-900/10 flex flex-col justify-center">
+                       <div className="space-y-1 mb-6">
+                          <p className="text-[10px] font-semibold uppercase text-slate-400 tracking-widest">Global Resource Load</p>
+                          <p className="text-2xl font-semibold tracking-tighter text-slate-900 dark:text-white">82.4%</p>
+                       </div>
+                       <div className="grid grid-cols-2 gap-4">
+                          <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-blue-50 dark:border-blue-900/20">
+                             <p className="text-[9px] font-semibold uppercase text-blue-600 mb-1">Overtime Index</p>
+                             <p className="text-lg font-semibold text-slate-900 dark:text-white">{dash?.overtime_hours_this_month}h</p>
+                          </div>
+                          <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-blue-50 dark:border-blue-900/20">
+                             <p className="text-[9px] font-semibold uppercase text-rose-500 mb-1">Incident Rate</p>
+                             <p className="text-lg font-semibold text-slate-900 dark:text-white">{dash?.open_incidents}</p>
+                          </div>
+                       </div>
+                    </div>
+                  </CardContent>
+                </Card>
 
-                {/* Quick Links */}
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  {[
-                    { label: "Manage Employees", tab: "employees" as TabId, icon: Users, color: "from-blue-500/20 to-blue-600/10 border-blue-500/20" },
-                    { label: "Shift Planning", tab: "shifts" as TabId, icon: Clock, color: "from-purple-500/20 to-purple-600/10 border-purple-500/20" },
-                    { label: "Leave Requests", tab: "leave" as TabId, icon: Calendar, color: "from-amber-500/20 to-amber-600/10 border-amber-500/20", badge: dash?.pending_leave_requests },
-                    { label: "Training & Safety", tab: "training" as TabId, icon: Shield, color: "from-red-500/20 to-red-600/10 border-red-500/20", badge: dash?.open_incidents },
-                  ].map(item => (
-                    <motion.button
-                      key={item.label}
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
-                      onClick={() => setActiveTab(item.tab)}
-                      className={cn("text-left p-4 rounded-xl border bg-gradient-to-br", item.color, "hover:shadow-lg transition-all duration-200")}
-                    >
-                      <item.icon className="h-6 w-6 mb-2 text-foreground/70" />
-                      <p className="font-semibold text-sm">{item.label}</p>
-                      {item.badge != null && item.badge > 0 && (
-                        <p className="text-xs text-amber-400 mt-1">{item.badge} pending</p>
-                      )}
-                    </motion.button>
-                  ))}
+                {/* Shift Telemetry */}
+                <div className="grid gap-8 lg:grid-cols-3">
+                  {dash?.shift_summary?.map((sh: any, idx: number) => {
+                    const pct = Math.min((sh.active_employees / Math.max(sh.capacity, 1)) * 100, 100);
+                    const isShort = sh.active_employees < sh.capacity;
+                    return (
+                      <motion.div 
+                        key={sh.name}
+                        initial={{ opacity: 0, scale: 0.95 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={{ delay: idx * 0.1 }}
+                      >
+                        <Card variant="glass" className="p-6 relative overflow-hidden group hover:border-blue-500/30">
+                          <div className="flex justify-between items-start mb-6">
+                             <div className="space-y-1">
+                                <h4 className="text-base font-semibold uppercase tracking-tight text-slate-900 dark:text-white">{sh.name}</h4>
+                                <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Deployment Status</p>
+                             </div>
+                             <Badge variant={isShort ? "warning" : "success"} className="h-5 px-2 text-[9px] font-semibold uppercase">
+                                {isShort ? "Incomplete" : "Full Force"}
+                             </Badge>
+                          </div>
+                          <div className="flex items-end gap-3 mb-4">
+                             <span className="text-3xl font-semibold text-slate-900 dark:text-white">{sh.active_employees}</span>
+                             <span className="text-sm font-bold text-slate-400 mb-1 uppercase tracking-widest">/ {sh.capacity} Units</span>
+                          </div>
+                          <Progress value={pct} className={cn("h-2", isShort ? "[&>div]:bg-amber-500" : "[&>div]:bg-emerald-500")} />
+                          <div className="mt-6 pt-6 border-t border-blue-50 dark:border-blue-900/10 flex justify-between">
+                             <Button variant="ghost" size="sm" className="h-8 rounded-lg text-xs text-muted-foreground text-blue-600 hover:bg-blue-50">Logbook</Button>
+                             <Button variant="ghost" size="sm" className="h-8 rounded-lg text-xs text-muted-foreground text-slate-400 hover:text-blue-600">Optimize</Button>
+                          </div>
+                        </Card>
+                      </motion.div>
+                    );
+                  })}
                 </div>
               </div>
             )}

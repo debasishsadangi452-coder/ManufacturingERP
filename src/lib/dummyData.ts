@@ -115,8 +115,42 @@ export const DUMMY_SALES_ORDERS = [
 ];
 
 export const DUMMY_VENDORS = [
-  { id: 1, name: "AluTech Packaging", contact_name: "John Doe" },
-  { id: 2, name: "Global Sweeteners Inc", contact_name: "Jane Smith" },
+  {
+    id: 1,
+    name: "AluTech Packaging",
+    contact_name: "John Doe",
+    email: "john.doe@alutech.in",
+    phone: "+91 98450 11234",
+    category: "packaging",
+    payment_terms: "net30",
+    address: "14 Industrial Estate, Peenya, Bangalore 560058",
+    rating: 4.7,
+    orders_count: 34,
+  },
+  {
+    id: 2,
+    name: "Global Sweeteners Inc",
+    contact_name: "Jane Smith",
+    email: "jane.smith@globalsweeteners.com",
+    phone: "+91 80000 56789",
+    category: "raw_materials",
+    payment_terms: "net15",
+    address: "Plot 22, MIDC, Pune 411018",
+    rating: 4.3,
+    orders_count: 18,
+  },
+  {
+    id: 3,
+    name: "Aroma Chemicals Ltd",
+    contact_name: "Ravi Shankar",
+    email: "ravi@aromachemicals.in",
+    phone: "+91 44 2715 0099",
+    category: "chemicals",
+    payment_terms: "net60",
+    address: "No. 5 Ambattur Industrial Area, Chennai 600058",
+    rating: 4.1,
+    orders_count: 9,
+  },
 ];
 
 export const DUMMY_PURCHASE_ORDERS = [
@@ -179,4 +213,35 @@ export const DUMMY_INVENTORY_REQUESTS = [
     production_order: 202402 
   },
 ];
+
+export const DUMMY_SHIPMENTS = [
+  { id: "SHP-001", orderNumber: "ORD-5002", customer: "QuickStop Gas Stations", destination: "742 Evergreen Terrace, Springfield", items: [{ name: "FreshFizz Diet Sparkle", quantity: 500 }], status: "in-transit", driver: "Sarah Connor", vehicle: "Heavy Truck TR-102", departureTime: new Date(Date.now() - 3600000).toISOString(), estimatedArrival: new Date(Date.now() + 7200000).toISOString(), progress: 45, priority: "high" },
+  { id: "SHP-002", orderNumber: "ORD-5001", customer: "SuperMart Global", destination: "100 Tech Plaza, New York", items: [{ name: "FreshFizz Classic Cola", quantity: 1000 }], status: "preparing", driver: "T-800", vehicle: "Cargo Van CV-404", departureTime: null, estimatedArrival: null, progress: 0, priority: "urgent" },
+];
+
+export const DUMMY_VEHICLES = [
+  { id: "TR-102", name: "Freightliner M2", status: "in-use", fuelLevel: 68, currentLoad: 8500, capacity: 10000, driver: "Sarah Connor", currentLocation: "Interstate 95" },
+  { id: "CV-404", name: "Ford Transit", status: "available", fuelLevel: 100, currentLoad: 0, capacity: 2000, driver: null, currentLocation: "Sector B-4 Yard" },
+];
+
+export const DUMMY_ROUTES = [
+  { id: "RT-Alpha", name: "Northeast Distribution Loop", stops: 12, distance: "450km", efficiency: 94, assignedVehicle: "TR-102" },
+  { id: "RT-Beta", name: "Local Metro Express", stops: 24, distance: "85km", efficiency: 88, assignedVehicle: "CV-404" },
+];
+
+export const DUMMY_VENDOR_PRICES = [
+  { id: 1, vendor: 1, item: 3, price: 0.12, lead_time: 5 },
+  { id: 2, vendor: 2, item: 4, price: 1.50, lead_time: 3 },
+];
+
+export const DUMMY_PROJECTION = {
+  demand: [
+    { date: "2024-05-01", expected: 5000 },
+    { date: "2024-05-02", expected: 5200 },
+    { date: "2024-05-03", expected: 4800 },
+  ],
+  inventory_risk: [
+    { item: "Aluminum Cans", risk: "low", days_remaining: 14 },
+  ]
+};
 

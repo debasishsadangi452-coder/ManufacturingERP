@@ -1,9 +1,11 @@
 import {
   Factory,
   Package,
-  TrendingUp,
+  ShoppingCart,
   AlertTriangle,
-  CheckCircle,
+  CheckCircle2,
+  Truck,
+  Activity,
   Clock,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -16,6 +18,7 @@ import { OEEGauge } from "@/components/dashboard/OEEGauge";
 import { QuickActions } from "@/components/dashboard/QuickActions";
 import { WorkflowFeed } from "@/components/dashboard/WorkflowFeed";
 import { getItems, getProductionOrders, getStock } from "@/lib/api";
+import { format } from "date-fns";
 
 const Index = () => {
   const { data: items = [] } = useQuery({
@@ -34,12 +37,32 @@ const Index = () => {
   });
 
   const activeOrders = orders.filter((o: any) => o.status !== 'completed').length;
-  const lowStockAlerts = stock.filter((s: any) => s.quantity < 10).length;
+  const lowStockAlerts = stock.filter((s: any) => s.quantity < 100).length;
+  const today = format(new Date(), "EEEE, dd MMMM yyyy");
 
   return (
-    <MainLayout title="Dashboard" subtitle="Real-time overview of your Fizz manufacturing operations">
-      <div className="space-y-6">
-        {/* Quick Actions & Workflow Feed */}
+    <MainLayout
+      title="Operations Dashboard"
+      subtitle={today}
+    >
+      <div className="space-y-6 pb-8">
+
+        {/* System Status Bar */}
+        <div className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-card border border-border rounded-md text-xs text-muted-foreground">
+          <div className="flex items-center gap-1.5 font-medium text-emerald-700">
+            <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            All systems operational
+          </div>
+          <span className="text-border">·</span>
+          <span>Last sync: just now</span>
+          <span className="text-border">·</span>
+          <span>Plant: <strong className="text-foreground">FreshFizz Bangalore</strong></span>
+          <span className="text-border">·</span>
+          <Clock className="h-3 w-3" />
+          <span>{format(new Date(), "HH:mm")}</span>
+        </div>
+
+        {/* Quick Actions */}
         <div className="grid gap-6 lg:grid-cols-4">
           <div className="lg:col-span-3">
             <QuickActions />
@@ -49,79 +72,98 @@ const Index = () => {
           </div>
         </div>
 
-        {/* Key Metrics */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/* KPI Row */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <MetricCard
-            title="Total Items"
-            value={items.length.toString()}
+            title="Total SKUs"
+            value={items.length}
             change={5}
-            changeLabel="new items"
+            changeLabel="vs last month"
             icon={Package}
             variant="primary"
-            delay={0}
           />
           <MetricCard
-            title="Active Batches"
-            value={activeOrders.toString()}
-            change={orders.length - activeOrders}
-            changeLabel="completed"
-            icon={Clock}
-            variant="info"
-            delay={0.1}
-          />
-          <MetricCard
-            title="Quality Rate"
-            value="98.7%"
-            change={0.3}
+            title="Active Work Orders"
+            value={activeOrders}
+            change={-12}
             changeLabel="vs last week"
-            icon={CheckCircle}
-            variant="success"
-            delay={0.2}
+            icon={Factory}
+            variant="info"
           />
           <MetricCard
-            title="Inventory Alerts"
-            value={lowStockAlerts.toString()}
+            title="Low Stock Alerts"
+            value={lowStockAlerts}
             icon={AlertTriangle}
-            variant="warning"
-            delay={0.3}
+            variant={lowStockAlerts > 0 ? "warning" : "success"}
           />
         </div>
 
-        {/* Charts Row */}
+        {/* Secondary KPI Row */}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <MetricCard title="On-Time Delivery" value="92.1" unit="%" icon={Truck} variant="success" />
+          <MetricCard title="Quality Pass Rate" value="99.4" unit="%" icon={CheckCircle2} variant="success" />
+          <MetricCard title="Plant Utilization" value="84.2" unit="%" icon={Activity} variant="info" />
+          <MetricCard title="Procurement Orders" value="12" icon={ShoppingCart} variant="primary" />
+        </div>
+
+        {/* Main Content Grid */}
         <div className="grid gap-6 lg:grid-cols-3">
-          <div className="lg:col-span-2">
+          {/* Left — Charts */}
+          <div className="lg:col-span-2 space-y-6">
             <ProductionChart />
+            <RecentBatches batches={orders.slice(0, 5).map((o: any) => ({
+              id: `WO-${o.id}`,
+              product: items.find((i: any) => i.id === o.item)?.name || `Item ${o.item}`,
+              quantity: parseFloat(o.quantity || 0),
+              progress: o.status === 'completed' ? 100 : o.status === 'in_progress' ? 45 : 0,
+              status: o.status === 'completed' ? 'completed' : o.status === 'in_progress' ? 'running' : 'pending',
+              line: `Line ${o.line || 1}`
+            }))} />
           </div>
-          <div>
+
+          {/* Right — Gauges + Status */}
+          <div className="space-y-6">
             <OEEGauge />
+
+            {/* Snapshot table */}
+            <div className="bg-white dark:bg-card border border-border rounded-md shadow-sm">
+              <div className="px-5 py-3 border-b border-border">
+                <p className="text-sm font-semibold text-foreground">Performance Snapshot</p>
+              </div>
+              <div className="divide-y divide-border">
+                {[
+                  { label: "Carbonation Efficiency", value: "98.1%", status: "ok" },
+                  { label: "Filling Line Speed", value: "23,400 bph", status: "ok" },
+                  { label: "Reject Rate", value: "0.6%", status: "ok" },
+                  { label: "Avg. Changeover Time", value: "42 min", status: "warn" },
+                  { label: "Energy Consumption", value: "1.24 kWh/u", status: "ok" },
+                ].map((row) => (
+                  <div key={row.label} className="flex items-center justify-between px-5 py-2.5">
+                    <span className="text-xs text-muted-foreground">{row.label}</span>
+                    <span className={`text-xs font-semibold tabular-nums ${row.status === "warn" ? "text-amber-600" : "text-foreground"}`}>
+                      {row.value}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <InventoryStatus items={stock.slice(0, 5).map((s: any) => {
+              const item = items.find((i: any) => i.id === s.item);
+              return {
+                name: item?.name || `Item ${s.item}`,
+                current: parseFloat(s.quantity || 0),
+                minimum: 100,
+                unit: item?.unit || 'units',
+                status: s.quantity < 100 ? 'critical' : s.quantity < 200 ? 'low' : 'ok'
+              };
+            })} />
           </div>
         </div>
 
-        {/* Bottom Row */}
-        <div className="grid gap-6 lg:grid-cols-2">
-          <RecentBatches batches={orders.slice(0, 5).map((o: any) => ({
-            id: `PO-${o.id}`,
-            product: items.find((i: any) => i.id === o.item)?.name || `Item ${o.item}`,
-            quantity: parseFloat(o.quantity || 0),
-            progress: o.status === 'completed' ? 100 : o.status === 'in_progress' ? 45 : 0,
-            status: o.status === 'completed' ? 'completed' : o.status === 'in_progress' ? 'running' : 'pending',
-            line: "Line 1"
-          }))} />
-          <InventoryStatus items={stock.slice(0, 6).map((s: any) => {
-            const item = items.find((i: any) => i.id === s.item);
-            return {
-              name: item?.name || `Item ${s.item}`,
-              current: parseFloat(s.quantity || 0),
-              minimum: 100, // Mock minimum as it's not in the stock model
-              unit: item?.unit || 'units',
-              status: s.quantity < 10 ? 'critical' : s.quantity < 50 ? 'low' : 'ok'
-            };
-          })} />
-        </div>
       </div>
     </MainLayout>
   );
 };
 
 export default Index;
-

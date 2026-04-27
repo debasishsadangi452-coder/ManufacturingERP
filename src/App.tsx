@@ -17,8 +17,6 @@ import Maintenance from "./pages/Maintenance";
 import Logistics from "./pages/Logistics";
 import Workforce from "./pages/Workforce";
 import AIAutomation from "./pages/AIAutomation";
-import Finance from "./pages/Finance";
-import Sales from "./pages/Sales";
 import Placeholder from "./pages/Placeholder";
 import NotFound from "./pages/NotFound";
 import Login from "./pages/Login";
@@ -86,9 +84,9 @@ const AuthWrapper = () => {
   if (isLoading) {
     return (
       <div className="flex h-screen w-screen items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-4">
-          <div className="h-12 w-12 animate-spin rounded-full border-4 border-primary border-t-transparent"></div>
-          <p className="text-muted-foreground animate-pulse">Initializing FreshFizz ERP...</p>
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent"></div>
+          <p className="text-sm text-muted-foreground">Loading FreshFizz ERP...</p>
         </div>
       </div>
     );
@@ -109,8 +107,6 @@ const AuthWrapper = () => {
         <Route path="/logistics" element={<ProtectedRoute roles={["admin", "sales", "store"]}><Logistics /></ProtectedRoute>} />
         <Route path="/workforce" element={<ProtectedRoute><Workforce /></ProtectedRoute>} />
         <Route path="/ai" element={<ProtectedRoute roles={["admin", "production"]}><AIAutomation /></ProtectedRoute>} />
-        <Route path="/finance" element={<ProtectedRoute roles={["admin", "finance"]}><Finance /></ProtectedRoute>} />
-        <Route path="/sales" element={<ProtectedRoute roles={["admin", "sales"]}><Sales /></ProtectedRoute>} />
         <Route path="/settings" element={<ProtectedRoute roles={["admin"]}><Settings /></ProtectedRoute>} />
         <Route path="/help" element={<ProtectedRoute><Placeholder title="Help & Support" subtitle="Get help and documentation" /></ProtectedRoute>} />
         <Route path="*" element={<NotFound />} />

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   Settings as SettingsIcon,
   Save,
@@ -18,365 +18,311 @@ import {
   CheckCircle,
   RefreshCw,
   Lock,
+  ChevronRight,
+  Fingerprint,
+  Cpu,
+  Activity,
+  ShieldCheck,
+  Smartphone,
+  HardDrive,
+  Cloud,
+  History,
+  Zap,
 } from "lucide-react";
 import { MainLayout } from "@/components/layout/MainLayout";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
 
 type Section = "general" | "notifications" | "security" | "system" | "company";
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <label className="text-sm font-medium text-foreground">{label}</label>
-      {children}
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-    </div>
-  );
-}
-
-function SectionCard({ title, icon: Icon, children }: { title: string; icon: React.ElementType; children: React.ReactNode }) {
-  return (
-    <Card className="p-6 border-border/40 bg-card/60 backdrop-blur-sm">
-      <div className="flex items-center gap-2 mb-6 pb-4 border-b border-border/50">
-        <div className="p-2 rounded-lg bg-primary/10 text-primary">
-          <Icon className="h-4 w-4" />
-        </div>
-        <h3 className="text-base font-semibold text-foreground">{title}</h3>
-      </div>
-      <div className="space-y-5">{children}</div>
-    </Card>
-  );
-}
-
-const inputCls = "w-full rounded-lg border border-border bg-background/80 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all";
-const selectCls = `${inputCls} appearance-none cursor-pointer`;
-
 export default function Settings() {
   const { user } = useAuth();
   const [activeSection, setActiveSection] = useState<Section>("general");
 
-  // General
-  const [companyName, setCompanyName] = useState("FreshFizz Beverages Ltd.");
-  const [companyEmail, setCompanyEmail] = useState("admin@freshfizz.com");
-  const [companyPhone, setCompanyPhone] = useState("+1-555-0100");
-  const [companyAddress, setCompanyAddress] = useState("123 Industrial Ave, Beverton, CA 94000");
-  const [timezone, setTimezone] = useState("Asia/Kolkata");
-  const [dateFormat, setDateFormat] = useState("DD/MM/YYYY");
-  const [currency, setCurrency] = useState("USD");
-  const [language, setLanguage] = useState("en-US");
-
-  // Notifications
-  const [emailAlerts, setEmailAlerts] = useState(true);
-  const [lowStockAlerts, setLowStockAlerts] = useState(true);
-  const [productionAlerts, setProductionAlerts] = useState(true);
-  const [maintenanceAlerts, setMaintenanceAlerts] = useState(true);
-  const [qualityAlerts, setQualityAlerts] = useState(true);
-  const [leaveAlerts, setLeaveAlerts] = useState(true);
-  const [financeAlerts, setFinanceAlerts] = useState(true);
-
-  // Security
-  const [sessionTimeout, setSessionTimeout] = useState("60");
-  const [enforcePasswordChange, setEnforcePasswordChange] = useState(false);
-  const [twoFactor, setTwoFactor] = useState(false);
-
-  // System
-  const [autoBackup, setAutoBackup] = useState(true);
-  const [backupFrequency, setBackupFrequency] = useState("daily");
-  const [logRetentionDays, setLogRetentionDays] = useState("90");
-  const [maintenanceMode, setMaintenanceMode] = useState(false);
+  const sections: { id: Section; label: string; icon: any }[] = [
+    { id: "general", label: "Regional Matrix", icon: Globe },
+    { id: "company", label: "Enterprise Identity", icon: Building2 },
+    { id: "notifications", label: "Notifications", icon: Bell },
+    { id: "security", label: "Access Protocols", icon: ShieldCheck },
+    { id: "system", label: "Infrastructure", icon: Database },
+  ];
 
   const handleSave = (section: string) => {
-    toast.success(`${section} settings saved`, {
-      description: "Changes have been applied successfully.",
+    toast.success(`${section} Logic Synchronized`, {
+      description: "Neural core updated with new configuration parameters.",
     });
   };
 
-  const sections: { id: Section; label: string; icon: React.ElementType }[] = [
-    { id: "general", label: "General", icon: Globe },
-    { id: "company", label: "Company Info", icon: Building2 },
-    { id: "notifications", label: "Notifications", icon: Bell },
-    { id: "security", label: "Security", icon: Shield },
-    { id: "system", label: "System", icon: Database },
-  ];
-
-  const Toggle = ({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) => (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      className={cn(
-        "relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-primary/50",
-        checked ? "bg-primary" : "bg-muted"
-      )}
-    >
-      <span
-        className={cn(
-          "inline-block h-4 w-4 transform rounded-full bg-white shadow-md transition-transform duration-200",
-          checked ? "translate-x-6" : "translate-x-1"
-        )}
-      />
-    </button>
+  const Field = ({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) => (
+    <div className="space-y-2">
+      <label className="text-xs font-medium text-muted-foreground text-slate-400">{label}</label>
+      {children}
+      {hint && <p className="text-[10px] font-bold text-slate-500 uppercase tracking-tight">{hint}</p>}
+    </div>
   );
 
+  const inputCls = "h-12 w-full rounded-xl border border-blue-50 dark:border-blue-900/10 bg-white dark:bg-slate-950 px-4 text-xs font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600/20 transition-all";
+
   return (
-    <MainLayout title="Settings" subtitle="System configuration and preferences">
-      <div className="flex gap-6 pb-10">
-        {/* Sidebar */}
-        <div className="w-56 shrink-0">
-          <Card className="p-2 border-border/40 sticky top-6">
-            <nav className="space-y-0.5">
+    <MainLayout title="Settings" subtitle="System configuration and user preferences">
+      <div className="flex flex-col lg:flex-row gap-8 pb-20">
+        
+        {/* Navigation Sidebar */}
+        <div className="lg:w-64 shrink-0">
+           <div className="space-y-1 bg-white dark:bg-slate-900/50 p-2 rounded-2xl border border-blue-50 dark:border-blue-900/20 backdrop-blur-sm sticky top-6">
               {sections.map(s => (
                 <button
                   key={s.id}
                   onClick={() => setActiveSection(s.id)}
                   className={cn(
-                    "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150 text-left",
-                    activeSection === s.id
-                      ? "bg-primary/10 text-primary"
-                      : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+                    "w-full flex items-center justify-between px-4 py-3 rounded-xl transition-all duration-200 group",
+                    activeSection === s.id 
+                      ? "bg-blue-600 text-white shadow-lg shadow-blue-600/30" 
+                      : "text-slate-500 hover:bg-blue-50 dark:hover:bg-blue-900/10 hover:text-blue-600"
                   )}
                 >
-                  <s.icon className="h-4 w-4 shrink-0" />
-                  {s.label}
+                  <div className="flex items-center gap-3">
+                     <s.icon className={cn("h-4 w-4", activeSection === s.id ? "text-white" : "text-slate-400 group-hover:text-blue-600")} />
+                     <span className="text-[11px] font-semibold uppercase tracking-wider">{s.label}</span>
+                  </div>
+                  <ChevronRight className={cn("h-3.5 w-3.5 transition-transform", activeSection === s.id ? "rotate-90" : "opacity-0 group-hover:opacity-100")} />
                 </button>
               ))}
-            </nav>
-          </Card>
+           </div>
         </div>
 
-        {/* Content */}
-        <div className="flex-1 space-y-5">
-          {activeSection === "general" && (
-            <motion.div key="general" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
-              <SectionCard title="Regional Settings" icon={Globe}>
-                <div className="grid sm:grid-cols-2 gap-5">
-                  <Field label="Timezone">
-                    <div className="relative">
-                      <select className={selectCls} value={timezone} onChange={e => setTimezone(e.target.value)}>
-                        <option value="Asia/Kolkata">Asia/Kolkata (IST)</option>
-                        <option value="America/New_York">America/New_York (EST)</option>
-                        <option value="America/Los_Angeles">America/Los_Angeles (PST)</option>
-                        <option value="Europe/London">Europe/London (GMT)</option>
-                        <option value="Asia/Dubai">Asia/Dubai (GST)</option>
-                      </select>
-                      <ChevronDown className="pointer-events-none absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                    </div>
-                  </Field>
-                  <Field label="Date Format">
-                    <div className="relative">
-                      <select className={selectCls} value={dateFormat} onChange={e => setDateFormat(e.target.value)}>
-                        <option value="DD/MM/YYYY">DD/MM/YYYY</option>
-                        <option value="MM/DD/YYYY">MM/DD/YYYY</option>
-                        <option value="YYYY-MM-DD">YYYY-MM-DD</option>
-                      </select>
-                      <ChevronDown className="pointer-events-none absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                    </div>
-                  </Field>
-                  <Field label="Currency">
-                    <div className="relative">
-                      <select className={selectCls} value={currency} onChange={e => setCurrency(e.target.value)}>
-                        <option value="USD">USD — US Dollar</option>
-                        <option value="INR">INR — Indian Rupee</option>
-                        <option value="EUR">EUR — Euro</option>
-                        <option value="GBP">GBP — British Pound</option>
-                      </select>
-                      <ChevronDown className="pointer-events-none absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                    </div>
-                  </Field>
-                  <Field label="Language">
-                    <div className="relative">
-                      <select className={selectCls} value={language} onChange={e => setLanguage(e.target.value)}>
-                        <option value="en-US">English (US)</option>
-                        <option value="en-GB">English (UK)</option>
-                        <option value="hi">Hindi</option>
-                      </select>
-                      <ChevronDown className="pointer-events-none absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                    </div>
-                  </Field>
-                </div>
-                <div className="flex justify-end pt-2">
-                  <Button size="sm" onClick={() => handleSave("General")}><Save className="mr-2 h-4 w-4" />Save Changes</Button>
-                </div>
-              </SectionCard>
-
-              <SectionCard title="Signed-In As" icon={User}>
-                <div className="flex items-center gap-4 p-4 rounded-xl bg-primary/5 border border-primary/10">
-                  <div className="h-12 w-12 rounded-full bg-primary/20 flex items-center justify-center font-bold text-primary text-lg">
-                    {user?.username?.substring(0, 2).toUpperCase() || "??"}
-                  </div>
-                  <div>
-                    <p className="font-semibold text-foreground">{user?.username || "—"}</p>
-                    <p className="text-xs text-muted-foreground capitalize">{user?.role || "user"} · {user?.email || ""}</p>
-                  </div>
-                  <Badge variant="success" className="ml-auto">Active</Badge>
-                </div>
-              </SectionCard>
-            </motion.div>
-          )}
-
-          {activeSection === "company" && (
-            <motion.div key="company" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-              <SectionCard title="Company Information" icon={Building2}>
-                <div className="grid sm:grid-cols-2 gap-5">
-                  <Field label="Company Name">
-                    <input className={inputCls} value={companyName} onChange={e => setCompanyName(e.target.value)} placeholder="e.g. FreshFizz Beverages Ltd." />
-                  </Field>
-                  <Field label="Contact Email">
-                    <div className="relative">
-                      <Mail className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                      <input className={`${inputCls} pl-9`} value={companyEmail} onChange={e => setCompanyEmail(e.target.value)} placeholder="admin@company.com" />
-                    </div>
-                  </Field>
-                  <Field label="Phone Number">
-                    <div className="relative">
-                      <Phone className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                      <input className={`${inputCls} pl-9`} value={companyPhone} onChange={e => setCompanyPhone(e.target.value)} placeholder="+1-555-0100" />
-                    </div>
-                  </Field>
-                  <Field label="Address">
-                    <div className="relative">
-                      <MapPin className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                      <input className={`${inputCls} pl-9`} value={companyAddress} onChange={e => setCompanyAddress(e.target.value)} placeholder="123 Main St, City, Country" />
-                    </div>
-                  </Field>
-                </div>
-                <div className="flex justify-end pt-2">
-                  <Button size="sm" onClick={() => handleSave("Company")}><Save className="mr-2 h-4 w-4" />Save Changes</Button>
-                </div>
-              </SectionCard>
-            </motion.div>
-          )}
-
-          {activeSection === "notifications" && (
-            <motion.div key="notif" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-              <SectionCard title="Alert Preferences" icon={Bell}>
-                <div className="space-y-4">
-                  {[
-                    { label: "Email Alerts", hint: "Send email notifications for critical events", value: emailAlerts, set: setEmailAlerts },
-                    { label: "Low Stock Alerts", hint: "Notify when inventory falls below threshold", value: lowStockAlerts, set: setLowStockAlerts },
-                    { label: "Production Alerts", hint: "Notify on production order status changes", value: productionAlerts, set: setProductionAlerts },
-                    { label: "Maintenance Alerts", hint: "Notify on upcoming or overdue maintenance", value: maintenanceAlerts, set: setMaintenanceAlerts },
-                    { label: "Quality Control Alerts", hint: "Notify on QC failures or rejections", value: qualityAlerts, set: setQualityAlerts },
-                    { label: "Leave Request Alerts", hint: "Notify HR on new or pending leave requests", value: leaveAlerts, set: setLeaveAlerts },
-                    { label: "Finance Alerts", hint: "Notify on budget overruns and expense approvals", value: financeAlerts, set: setFinanceAlerts },
-                  ].map(item => (
-                    <div key={item.label} className="flex items-center justify-between p-3 rounded-lg bg-muted/20 border border-border/40">
-                      <div>
-                        <p className="text-sm font-medium text-foreground">{item.label}</p>
-                        <p className="text-xs text-muted-foreground">{item.hint}</p>
+        {/* Content Matrix */}
+        <div className="flex-1 space-y-8">
+           <AnimatePresence mode="wait">
+              {activeSection === "general" && (
+                <motion.div key="general" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="space-y-8">
+                   <Card variant="glass" className="overflow-hidden">
+                      <div className="p-8 border-b border-blue-50 dark:border-blue-900/10 flex items-center gap-4">
+                         <div className="h-10 w-10 rounded-xl bg-blue-600/10 flex items-center justify-center text-blue-600">
+                            <Globe className="h-5 w-5" />
+                         </div>
+                         <h3 className="text-xl font-semibold uppercase tracking-tight text-slate-900 dark:text-white">Regional Configuration</h3>
                       </div>
-                      <Toggle checked={item.value} onChange={item.set} />
-                    </div>
-                  ))}
-                </div>
-                <div className="flex justify-end pt-2">
-                  <Button size="sm" onClick={() => handleSave("Notification")}><Save className="mr-2 h-4 w-4" />Save Preferences</Button>
-                </div>
-              </SectionCard>
-            </motion.div>
-          )}
+                      <div className="p-8 grid gap-8 md:grid-cols-2">
+                         <Field label="Operational Timezone">
+                            <select className={inputCls}>
+                               <option>Asia/Kolkata (IST)</option>
+                               <option>America/New_York (EST)</option>
+                               <option>Europe/London (GMT)</option>
+                            </select>
+                         </Field>
+                         <Field label="Neural Language">
+                            <select className={inputCls}>
+                               <option>English (Synthetic)</option>
+                               <option>Hindi (Localized)</option>
+                               <option>Spanish (Global)</option>
+                            </select>
+                         </Field>
+                         <Field label="Fiscal Units">
+                            <select className={inputCls}>
+                               <option>USD — Credit Credits</option>
+                               <option>INR — Local Node</option>
+                               <option>EUR — Sector 7</option>
+                            </select>
+                         </Field>
+                         <Field label="Temporal Format">
+                            <select className={inputCls}>
+                               <option>DD / MM / YYYY</option>
+                               <option>YYYY - MM - DD</option>
+                            </select>
+                         </Field>
+                      </div>
+                      <div className="p-8 pt-0 flex justify-end">
+                         <Button className="h-11 px-8 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold uppercase text-[10px] tracking-widest shadow-lg shadow-blue-600/30" onClick={() => handleSave("Regional")}>
+                            Update Matrix
+                         </Button>
+                      </div>
+                   </Card>
 
-          {activeSection === "security" && (
-            <motion.div key="security" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
-              <SectionCard title="Authentication & Access" icon={Lock}>
-                <Field label="Session Timeout (minutes)" hint="Users will be logged out after this period of inactivity">
-                  <input type="number" className={inputCls} value={sessionTimeout} onChange={e => setSessionTimeout(e.target.value)} min={5} max={480} />
-                </Field>
-                <div className="flex items-center justify-between p-3 rounded-lg bg-muted/20 border border-border/40">
-                  <div>
-                    <p className="text-sm font-medium text-foreground">Enforce Periodic Password Change</p>
-                    <p className="text-xs text-muted-foreground">Require users to change passwords every 90 days</p>
-                  </div>
-                  <Toggle checked={enforcePasswordChange} onChange={setEnforcePasswordChange} />
-                </div>
-                <div className="flex items-center justify-between p-3 rounded-lg bg-muted/20 border border-border/40">
-                  <div>
-                    <p className="text-sm font-medium text-foreground">Two-Factor Authentication</p>
-                    <p className="text-xs text-muted-foreground">Require OTP for all admin logins</p>
-                  </div>
-                  <Toggle checked={twoFactor} onChange={setTwoFactor} />
-                </div>
-                <div className="flex justify-end pt-2">
-                  <Button size="sm" onClick={() => handleSave("Security")}><Save className="mr-2 h-4 w-4" />Save Security Settings</Button>
-                </div>
-              </SectionCard>
+                   <Card variant="glass" className="p-8 relative overflow-hidden group">
+                      <div className="absolute top-0 right-0 p-8 opacity-5 group-hover:rotate-12 transition-transform duration-500">
+                         <Fingerprint className="h-24 w-24 text-blue-600" />
+                      </div>
+                      <div className="flex items-center gap-6">
+                         <div className="h-16 w-16 rounded-full bg-blue-600/10 flex items-center justify-center text-blue-600 font-semibold text-xl border-2 border-blue-600 shadow-xl shadow-blue-600/10">
+                            {user?.username?.substring(0, 2).toUpperCase() || "??"}
+                         </div>
+                         <div className="space-y-1">
+                            <p className="text-xl font-semibold uppercase tracking-tight text-slate-900 dark:text-white">{user?.username}</p>
+                            <div className="flex items-center gap-3">
+                               <Badge variant="glass" className="h-5 px-2 text-[9px] font-semibold uppercase text-blue-600">{user?.role}</Badge>
+                               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{user?.email}</span>
+                            </div>
+                         </div>
+                      </div>
+                   </Card>
+                </motion.div>
+              )}
 
-              <SectionCard title="JWT Token Info" icon={Shield}>
-                <div className="p-4 rounded-lg bg-muted/20 border border-border/40 font-mono text-xs text-muted-foreground space-y-1">
-                  <p>Algorithm: <span className="text-foreground font-semibold">HS256</span></p>
-                  <p>Access Token Lifetime: <span className="text-foreground font-semibold">60 min</span></p>
-                  <p>Refresh Token Lifetime: <span className="text-foreground font-semibold">7 days</span></p>
-                </div>
-              </SectionCard>
-            </motion.div>
-          )}
+              {activeSection === "notifications" && (
+                <motion.div key="notifications" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+                   <Card variant="glass" className="p-8">
+                      <h3 className="text-lg font-semibold uppercase tracking-tight text-slate-900 dark:text-white mb-8 flex items-center gap-3">
+                         <Zap className="h-5 w-5 text-blue-600" /> Notifications Preferences
+                      </h3>
+                      <div className="grid gap-4">
+                         {[
+                           { label: "Critical Anomalies", hint: "Instant neural link for high-priority system alerts", icon: AlertTriangle },
+                           { label: "Inventory Velocity", hint: "Notifications when resource levels fall below safety thresholds", icon: Package },
+                           { label: "Production Cycles", hint: "Operational status updates for batch manufacturing", icon: Activity },
+                           { label: "Asset Integrity", hint: "Predictive maintenance and equipment health warnings", icon: Wrench },
+                           { label: "Fiscal Drawdown", hint: "Budget alerts and expense authorization requests", icon: DollarSign },
+                         ].map(item => (
+                           <div key={item.label} className="flex items-center justify-between p-5 rounded-2xl bg-white dark:bg-slate-950/50 border border-blue-50 dark:border-blue-900/10 hover:border-blue-500/30 transition-all group">
+                              <div className="flex items-center gap-4">
+                                 <div className="h-10 w-10 rounded-xl bg-slate-100 dark:bg-slate-900 flex items-center justify-center text-slate-400 group-hover:text-blue-600 transition-colors">
+                                    <item.icon className="h-5 w-5" />
+                                 </div>
+                                 <div className="space-y-0.5">
+                                    <p className="text-xs font-semibold uppercase tracking-tight text-slate-900 dark:text-white">{item.label}</p>
+                                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wide">{item.hint}</p>
+                                 </div>
+                              </div>
+                              <Switch defaultChecked className="data-[state=checked]:bg-blue-600" />
+                           </div>
+                         ))}
+                      </div>
+                      <div className="mt-8 pt-8 border-t border-blue-50 dark:border-blue-900/10 flex justify-end">
+                         <Button className="h-11 px-8 rounded-xl bg-blue-600 text-white font-semibold uppercase text-[10px] tracking-widest" onClick={() => handleSave("Neural")}>Synchronize Feeds</Button>
+                      </div>
+                   </Card>
+                </motion.div>
+              )}
 
-          {activeSection === "system" && (
-            <motion.div key="system" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
-              <SectionCard title="Database & Backups" icon={Database}>
-                <div className="flex items-center justify-between p-3 rounded-lg bg-muted/20 border border-border/40">
-                  <div>
-                    <p className="text-sm font-medium text-foreground">Automatic Backups</p>
-                    <p className="text-xs text-muted-foreground">Automatically back up the database on schedule</p>
-                  </div>
-                  <Toggle checked={autoBackup} onChange={setAutoBackup} />
-                </div>
-                {autoBackup && (
-                  <Field label="Backup Frequency">
-                    <div className="relative">
-                      <select className={selectCls} value={backupFrequency} onChange={e => setBackupFrequency(e.target.value)}>
-                        <option value="hourly">Hourly</option>
-                        <option value="daily">Daily</option>
-                        <option value="weekly">Weekly</option>
-                      </select>
-                      <ChevronDown className="pointer-events-none absolute right-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                    </div>
-                  </Field>
-                )}
-                <Field label="Log Retention (days)" hint="Audit logs older than this will be archived">
-                  <input type="number" className={inputCls} value={logRetentionDays} onChange={e => setLogRetentionDays(e.target.value)} min={7} max={730} />
-                </Field>
-                <div className="flex justify-end pt-2 gap-2">
-                  <Button variant="outline" size="sm" onClick={() => toast.info("Backup initiated...")}><RefreshCw className="mr-2 h-4 w-4" />Run Backup Now</Button>
-                  <Button size="sm" onClick={() => handleSave("System")}><Save className="mr-2 h-4 w-4" />Save Settings</Button>
-                </div>
-              </SectionCard>
+              {activeSection === "security" && (
+                <motion.div key="security" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+                   <div className="grid gap-6 md:grid-cols-2">
+                      <Card variant="glass" className="p-8 space-y-6">
+                         <div className="h-12 w-12 rounded-2xl bg-blue-600/10 flex items-center justify-center text-blue-600 mb-2">
+                            <ShieldCheck className="h-6 w-6" />
+                         </div>
+                         <div className="space-y-2">
+                            <h4 className="text-lg font-semibold uppercase tracking-tight text-slate-900 dark:text-white">Neural Protection</h4>
+                            <p className="text-[10px] font-bold text-slate-400 uppercase leading-relaxed tracking-wide">Multi-factor authentication and session governance to prevent unauthorized terminal access.</p>
+                         </div>
+                         <div className="space-y-4 pt-4">
+                            <div className="flex items-center justify-between p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-blue-50 dark:border-blue-900/10">
+                               <span className="text-[10px] font-semibold uppercase text-slate-900 dark:text-white tracking-widest">Two-Factor Sync</span>
+                               <Switch className="data-[state=checked]:bg-emerald-500" />
+                            </div>
+                            <div className="flex items-center justify-between p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-blue-50 dark:border-blue-900/10">
+                               <span className="text-[10px] font-semibold uppercase text-slate-900 dark:text-white tracking-widest">Biometric bypass</span>
+                               <Switch className="data-[state=checked]:bg-blue-600" />
+                            </div>
+                         </div>
+                      </Card>
 
-              <SectionCard title="Maintenance Mode" icon={SettingsIcon}>
-                <div className="flex items-center justify-between p-3 rounded-lg bg-destructive/5 border border-destructive/20">
-                  <div>
-                    <p className="text-sm font-medium text-foreground">Enable Maintenance Mode</p>
-                    <p className="text-xs text-muted-foreground">⚠️ This will lock out all non-admin users from the system</p>
-                  </div>
-                  <Toggle checked={maintenanceMode} onChange={(v) => {
-                    setMaintenanceMode(v);
-                    if (v) toast.warning("Maintenance mode is now ON — non-admin users are locked out");
-                    else toast.success("Maintenance mode disabled");
-                  }} />
-                </div>
+                      <Card variant="glass" className="p-8 space-y-6">
+                         <div className="h-12 w-12 rounded-2xl bg-amber-500/10 flex items-center justify-center text-amber-500 mb-2">
+                            <Clock className="h-6 w-6" />
+                         </div>
+                         <div className="space-y-2">
+                            <h4 className="text-lg font-semibold uppercase tracking-tight text-slate-900 dark:text-white">Session Matrix</h4>
+                            <p className="text-[10px] font-bold text-slate-400 uppercase leading-relaxed tracking-wide">Configure temporal access windows and automated terminal lock intervals.</p>
+                         </div>
+                         <Field label="Auto-Lock Threshold (Min)">
+                            <input type="number" className={inputCls} defaultValue="60" />
+                         </Field>
+                         <Button variant="outline" className="w-full h-11 rounded-xl font-semibold uppercase text-[10px] tracking-widest border-blue-100 dark:border-blue-900/50 text-blue-600">Flush Active Sessions</Button>
+                      </Card>
+                   </div>
+                </motion.div>
+              )}
 
-                <div className="grid grid-cols-3 gap-3 pt-2">
-                  {[
-                    { label: "API Server", status: "Online", color: "text-success" },
-                    { label: "Database", status: "Connected", color: "text-success" },
-                    { label: "File Storage", status: "Available", color: "text-success" },
-                  ].map(item => (
-                    <div key={item.label} className="p-3 rounded-lg bg-muted/20 border border-border/40 text-center">
-                      <CheckCircle className={cn("h-5 w-5 mx-auto mb-1", item.color)} />
-                      <p className="text-xs font-medium text-foreground">{item.label}</p>
-                      <p className={cn("text-[10px]", item.color)}>{item.status}</p>
-                    </div>
-                  ))}
-                </div>
-              </SectionCard>
-            </motion.div>
-          )}
+              {activeSection === "system" && (
+                <motion.div key="system" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+                   <div className="grid gap-6 lg:grid-cols-3">
+                      {[
+                        { label: "Core Server", value: "Online", icon: Cpu, color: "text-emerald-500" },
+                        { label: "Data Ledger", value: "Optimized", icon: HardDrive, color: "text-blue-500" },
+                        { label: "Neural Net", value: "Syncing", icon: Cloud, color: "text-indigo-500" },
+                      ].map(stat => (
+                        <Card key={stat.label} variant="glass" className="p-6 text-center group">
+                           <stat.icon className={cn("h-8 w-8 mx-auto mb-4 group-hover:scale-110 transition-transform", stat.color)} />
+                           <p className="text-[10px] font-semibold uppercase text-slate-400 tracking-widest mb-1">{stat.label}</p>
+                           <p className={cn("text-base font-semibold uppercase tracking-tight", stat.color)}>{stat.value}</p>
+                        </Card>
+                      ))}
+                   </div>
+
+                   <Card variant="glass" className="p-8">
+                      <div className="flex flex-col md:flex-row items-center justify-between gap-8 mb-8">
+                         <div className="space-y-2">
+                            <h4 className="text-xl font-semibold uppercase tracking-tight text-slate-900 dark:text-white">Infrastructure Maintenance</h4>
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wide">Manage automated ledger backups and historical data retention cycles.</p>
+                         </div>
+                         <div className="flex gap-3">
+                            <Button variant="outline" className="h-12 px-6 rounded-xl font-semibold uppercase text-[10px] tracking-widest border-blue-100 dark:border-blue-900/50 text-blue-600" onClick={() => toast.info("Initializing system backup...")}>
+                               <History className="mr-2 h-4 w-4" /> Trigger Backup
+                            </Button>
+                            <Button className="h-12 px-8 rounded-xl bg-blue-600 text-white font-semibold uppercase text-[10px] tracking-widest shadow-lg shadow-blue-600/30">Force Sync</Button>
+                         </div>
+                      </div>
+                      <div className="grid md:grid-cols-2 gap-6">
+                         <Field label="Backup Frequency">
+                            <select className={inputCls}>
+                               <option>Every 6 Cycles (Standard)</option>
+                               <option>Every Cycle (Real-time)</option>
+                               <option>Weekly (Historical)</option>
+                            </select>
+                         </Field>
+                         <Field label="Retention Horizon (Days)">
+                            <input type="number" className={inputCls} defaultValue="90" />
+                         </Field>
+                      </div>
+                   </Card>
+                </motion.div>
+              )}
+
+              {activeSection === "company" && (
+                <motion.div key="company" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-8">
+                   <Card variant="glass" className="p-8">
+                      <div className="flex items-center gap-4 mb-8">
+                         <div className="h-12 w-12 rounded-2xl bg-blue-600/10 flex items-center justify-center text-blue-600">
+                            <Building2 className="h-6 w-6" />
+                         </div>
+                         <h3 className="text-xl font-semibold uppercase tracking-tight text-slate-900 dark:text-white">Enterprise Identity</h3>
+                      </div>
+                      <div className="grid gap-6 md:grid-cols-2">
+                         <Field label="Organization Denomination">
+                            <input className={inputCls} defaultValue="FreshFizz Beverages Ltd." />
+                         </Field>
+                         <Field label="Communication Node (Email)">
+                            <div className="relative">
+                               <Mail className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                               <input className={cn(inputCls, "pl-12")} defaultValue="admin@freshfizz.com" />
+                            </div>
+                         </Field>
+                         <Field label="System (Phone)">
+                            <div className="relative">
+                               <Phone className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                               <input className={cn(inputCls, "pl-12")} defaultValue="+1-555-0100" />
+                            </div>
+                         </Field>
+                         <Field label="Geographic Coordinate (Address)">
+                            <div className="relative">
+                               <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                               <input className={cn(inputCls, "pl-12")} defaultValue="123 Industrial Ave, Sector 7" />
+                            </div>
+                         </Field>
+                      </div>
+                      <div className="mt-8 pt-8 border-t border-blue-50 dark:border-blue-900/10 flex justify-end">
+                         <Button className="h-12 px-10 rounded-xl bg-blue-600 text-white font-semibold uppercase text-[10px] tracking-widest shadow-lg shadow-blue-600/30" onClick={() => handleSave("Enterprise")}>Update Identity</Button>
+                      </div>
+                   </Card>
+                </motion.div>
+              )}
+           </AnimatePresence>
         </div>
       </div>
     </MainLayout>

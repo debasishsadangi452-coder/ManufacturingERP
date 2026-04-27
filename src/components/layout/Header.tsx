@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { Bell, Search, Moon, Sun } from "lucide-react";
+import { Bell, Search, Moon, Sun, ChevronDown, CheckCircle2, AlertCircle, Info } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getNotifications, markNotificationRead } from "@/lib/api";
@@ -15,6 +14,12 @@ interface HeaderProps {
   subtitle?: string;
 }
 
+const notifIcon = (type: string) => {
+  if (type === "error") return <AlertCircle className="h-3.5 w-3.5 text-red-500 shrink-0 mt-0.5" />;
+  if (type === "success") return <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0 mt-0.5" />;
+  return <Info className="h-3.5 w-3.5 text-blue-500 shrink-0 mt-0.5" />;
+};
+
 export function Header({ title, subtitle }: HeaderProps) {
   const [isDark, setIsDark] = useState(false);
   const queryClient = useQueryClient();
@@ -24,7 +29,7 @@ export function Header({ title, subtitle }: HeaderProps) {
   const { data: notifications = [] } = useQuery({
     queryKey: ['notifications', user_role],
     queryFn: async () => (await getNotifications(user_role)).data,
-    refetchInterval: 10000
+    refetchInterval: 15000
   });
 
   const markReadMutation = useMutation({
@@ -40,35 +45,37 @@ export function Header({ title, subtitle }: HeaderProps) {
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-blue-100 dark:border-blue-900/50 bg-white/80 dark:bg-slate-950/80 px-8 backdrop-blur-md transition-colors duration-300">
-      {/* Title */}
-      <div className="flex flex-col">
-        <h1 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight uppercase transition-colors">{title}</h1>
-        {subtitle && (
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-blue-600/60 dark:text-blue-400/60 transition-colors">{subtitle}</p>
-        )}
+    <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-white/95 dark:bg-card/95 backdrop-blur px-6 gap-4">
+      {/* Page Title */}
+      <div className="flex items-center gap-3 min-w-0">
+        <div className="min-w-0">
+          <h1 className="text-base font-semibold text-foreground leading-none truncate">{title}</h1>
+          {subtitle && (
+            <p className="text-xs text-muted-foreground leading-none mt-1 truncate">{subtitle}</p>
+          )}
+        </div>
       </div>
 
-      {/* Actions */}
-      <div className="flex items-center gap-6">
+      {/* Right Actions */}
+      <div className="flex items-center gap-1 shrink-0">
         {/* Search */}
-        <div className="hidden md:block">
-          <div className="relative group">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-slate-500 group-focus-within:text-blue-600 transition-colors" />
+        <div className="hidden md:block mr-2">
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               type="search"
-              placeholder="System Search..."
-              className="h-10 w-64 pl-10 bg-blue-50/30 dark:bg-blue-900/20 border-blue-100 dark:border-blue-900/50 focus:border-blue-300 dark:focus:border-blue-700 rounded-md transition-all duration-200 placeholder:text-slate-400 dark:placeholder:text-slate-600 text-xs font-semibold text-slate-900 dark:text-white"
+              placeholder="Search..."
+              className="h-8 w-52 pl-8 text-sm bg-muted border-0 focus-visible:ring-1 focus-visible:ring-primary rounded"
             />
           </div>
         </div>
 
-        {/* Theme Toggle */}
+        {/* Theme */}
         <Button
           variant="ghost"
           size="icon"
           onClick={toggleTheme}
-          className="h-10 w-10 rounded-md text-slate-500 dark:text-slate-400 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-all duration-200"
+          className="h-8 w-8 text-muted-foreground hover:text-foreground"
         >
           {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </Button>
@@ -79,68 +86,71 @@ export function Header({ title, subtitle }: HeaderProps) {
             <Button
               variant="ghost"
               size="icon"
-              className="relative h-10 w-10 rounded-md text-slate-500 dark:text-slate-400 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-all duration-200"
+              className="relative h-8 w-8 text-muted-foreground hover:text-foreground"
             >
               <Bell className="h-4 w-4" />
               {unreadCount > 0 && (
-                <span className="absolute right-3 top-3 h-2 w-2 rounded-full bg-rose-500 border-2 border-white dark:border-slate-950" />
+                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-card" />
               )}
             </Button>
           </PopoverTrigger>
-          <PopoverContent className="w-80 p-0 industrial-card border-blue-100 dark:border-blue-900/50 shadow-xl mt-2 overflow-hidden" align="end">
-            <div className="flex items-center justify-between border-b border-blue-50 dark:border-blue-900/20 p-4 bg-white dark:bg-slate-900">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-slate-900 dark:text-white">Notifications</span>
+          <PopoverContent
+            className="w-80 p-0 rounded-md shadow-lg border border-border"
+            align="end"
+            sideOffset={8}
+          >
+            <div className="flex items-center justify-between px-4 py-3 border-b border-border">
+              <span className="text-sm font-semibold text-foreground">Notifications</span>
               {unreadCount > 0 && (
-                <Badge className="bg-blue-600 text-white border-none text-[9px] font-bold h-5 px-1.5 rounded-sm">
-                  {unreadCount} NEW
-                </Badge>
+                <span className="text-xs font-medium text-muted-foreground">{unreadCount} unread</span>
               )}
             </div>
-            <div className="max-h-[350px] overflow-y-auto bg-white dark:bg-slate-900">
+            <div className="max-h-80 overflow-y-auto">
               {notifications.length === 0 ? (
-                <div className="p-10 text-center text-[10px] font-bold uppercase tracking-widest text-slate-300 dark:text-slate-600">
-                  No alerts detected
+                <div className="py-10 text-center">
+                  <Bell className="h-8 w-8 mx-auto text-muted-foreground/30 mb-2" />
+                  <p className="text-sm text-muted-foreground">No notifications</p>
                 </div>
               ) : (
                 notifications.map((n: any) => (
                   <div
                     key={n.id}
                     className={cn(
-                      "flex flex-col gap-1 px-4 py-3 transition-colors hover:bg-blue-50/50 dark:hover:bg-blue-900/20 cursor-pointer border-b border-blue-50 dark:border-blue-900/10",
-                      !n.is_read && "bg-blue-50/30 dark:bg-blue-900/10"
+                      "flex gap-3 px-4 py-3 border-b border-border last:border-0 cursor-pointer hover:bg-muted/50 transition-colors",
+                      !n.is_read && "bg-primary/5"
                     )}
                     onClick={() => !n.is_read && markReadMutation.mutate(n.id)}
                   >
-                    <div className="flex justify-between items-start gap-4">
-                      <p className="text-xs font-semibold leading-snug text-slate-700 dark:text-slate-300">
-                        {n.message}
+                    {notifIcon(n.type)}
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm text-foreground leading-snug">{n.message}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {format(new Date(n.created_at), "dd MMM, HH:mm")}
                       </p>
-                      {!n.is_read && <div className="h-1.5 w-1.5 rounded-full bg-blue-600 mt-1 shrink-0" />}
                     </div>
-                    <p className="text-[9px] font-bold uppercase tracking-wider text-slate-300 dark:text-slate-600">
-                      {format(new Date(n.created_at), "MMM d, h:mm a")}
-                    </p>
+                    {!n.is_read && <div className="h-2 w-2 rounded-full bg-primary shrink-0 mt-1.5" />}
                   </div>
                 ))
               )}
             </div>
-            <div className="p-3 text-center border-t border-blue-50 dark:border-blue-900/20 bg-white dark:bg-slate-900">
-              <button className="text-[9px] font-bold uppercase tracking-widest text-blue-600/60 dark:text-blue-400/60 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
-                View System Logs
+            <div className="px-4 py-2.5 border-t border-border">
+              <button className="text-xs font-medium text-primary hover:underline w-full text-center">
+                View all notifications
               </button>
             </div>
           </PopoverContent>
         </Popover>
 
-        {/* User Profile */}
-        <div className="flex items-center gap-3 pl-4 border-l border-blue-100 dark:border-blue-900/50">
-          <div className="flex flex-col items-end">
-            <span className="text-[11px] font-bold text-slate-900 dark:text-white leading-none transition-colors">{user?.username || "Guest"}</span>
-            <span className="text-[9px] font-bold text-blue-600/60 dark:text-blue-400/60 uppercase tracking-widest mt-1 transition-colors">{user?.role || "Operator"}</span>
+        {/* User */}
+        <div className="flex items-center gap-2 ml-1 pl-2 border-l border-border">
+          <div className="h-7 w-7 rounded bg-primary/10 flex items-center justify-center text-primary text-xs font-semibold">
+            {user?.username?.substring(0, 2).toUpperCase() || "U"}
           </div>
-          <div className="h-9 w-9 rounded-md bg-blue-600 flex items-center justify-center text-white text-xs font-bold shadow-sm shadow-blue-200 dark:shadow-none">
-            {user?.username?.substring(0, 2).toUpperCase() || "GU"}
+          <div className="hidden sm:block">
+            <p className="text-xs font-semibold text-foreground leading-none">{user?.username || "User"}</p>
+            <p className="text-[10px] capitalize text-muted-foreground leading-none mt-0.5">{user?.role || "—"}</p>
           </div>
+          <ChevronDown className="h-3 w-3 text-muted-foreground" />
         </div>
       </div>
     </header>

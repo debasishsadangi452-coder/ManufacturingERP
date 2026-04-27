@@ -53,7 +53,7 @@ export default function Projection() {
                     <div className="h-8 w-8 rounded-lg bg-blue-600 flex items-center justify-center text-white">
                        <Target className="h-5 w-5" />
                     </div>
-                    <h2 className="text-2xl font-black tracking-tight text-white uppercase">Operational Forensics</h2>
+                    <h2 className="text-2xl font-semibold tracking-tight text-white uppercase">Historical Analysis</h2>
                  </div>
                  <p className="max-w-xl text-slate-400 text-sm font-bold leading-relaxed">
                     Analyzing historical batch telemetry and asset performance to generate high-fidelity manufacturing projections for the next 30 days.
@@ -61,17 +61,17 @@ export default function Projection() {
               </div>
               <div className="flex items-center gap-4">
                  <div className="px-4 py-3 rounded-2xl bg-blue-600/10 border border-blue-500/20 text-center">
-                    <p className="text-[10px] font-black uppercase text-blue-400 tracking-widest mb-1">Confidence Score</p>
-                    <p className="text-xl font-black text-white">98.4%</p>
+                    <p className="text-[10px] font-semibold uppercase text-blue-400 tracking-widest mb-1">Confidence Score</p>
+                    <p className="text-xl font-semibold text-white">98.4%</p>
                  </div>
-                 <Button variant="premium" className="h-14 px-8 rounded-2xl font-black text-[11px] uppercase tracking-[0.2em]">
+                 <Button variant="premium" className="h-14 px-8 rounded-2xl font-semibold text-[11px] uppercase tracking-[0.2em]">
                     Recalibrate AI
                  </Button>
               </div>
            </div>
         </motion.div>
 
-        {/* Tactical Metrics */}
+        {/* Operational Metrics */}
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {[
             { label: "Projected Throughput", value: data?.summary?.manufacturing_total ?? 0, icon: Factory, trend: "+14.2%", trendUp: true },
@@ -89,8 +89,8 @@ export default function Projection() {
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between">
                     <div className="space-y-1">
-                      <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">{stat.label}</p>
-                      <h3 className="text-3xl font-black tracking-tighter text-slate-900 dark:text-white">{stat.value}</h3>
+                      <p className="text-xs font-medium text-muted-foreground text-slate-400">{stat.label}</p>
+                      <h3 className="kpi-value text-slate-900 dark:text-white">{stat.value}</h3>
                       {stat.trend && (
                         <p className={cn("text-[10px] font-bold uppercase", 
                           stat.trendColor || (stat.trendUp ? (stat.inverse ? "text-rose-500" : "text-emerald-500") : (stat.inverse ? "text-emerald-500" : "text-rose-500"))
@@ -113,7 +113,7 @@ export default function Projection() {
           <div className="flex min-h-[400px] items-center justify-center">
              <div className="flex flex-col items-center gap-4">
                 <Loader2 className="h-12 w-12 animate-spin text-blue-600" />
-                <p className="text-xs font-black uppercase tracking-[0.3em] text-slate-400 animate-pulse">Analyzing Data Feed...</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.3em] text-slate-400 animate-pulse">Analyzing Data Feed...</p>
              </div>
           </div>
         ) : (
@@ -124,15 +124,15 @@ export default function Projection() {
               <CardHeader className="p-8 pb-0">
                 <div className="flex items-center justify-between">
                   <div className="space-y-1">
-                    <CardTitle className="text-xl font-black uppercase tracking-tight flex items-center gap-3 text-slate-900 dark:text-white">
+                    <CardTitle className="text-xl font-semibold uppercase tracking-tight flex items-center gap-3 text-slate-900 dark:text-white">
                        <TrendingUp className="h-6 w-6 text-blue-600" />
                        Manufacturing Output Forecast
                     </CardTitle>
                     <CardDescription className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Predictive SKU volume analysis for next operational cycle</CardDescription>
                   </div>
                   <div className="flex items-center gap-2">
-                     <Button variant="ghost" size="sm" className="h-9 px-4 rounded-xl text-[10px] font-black uppercase tracking-widest text-slate-500 hover:text-blue-600">30 Days</Button>
-                     <Button variant="ghost" size="sm" className="h-9 px-4 rounded-xl text-[10px] font-black uppercase tracking-widest text-slate-500 hover:text-blue-600">90 Days</Button>
+                     <Button variant="ghost" size="sm" className="h-9 px-4 rounded-xl text-xs font-medium text-muted-foreground text-slate-500 hover:text-blue-600">30 Days</Button>
+                     <Button variant="ghost" size="sm" className="h-9 px-4 rounded-xl text-xs font-medium text-muted-foreground text-slate-500 hover:text-blue-600">90 Days</Button>
                   </div>
                 </div>
               </CardHeader>
@@ -185,7 +185,7 @@ export default function Projection() {
                <Card variant="glass" className="overflow-hidden border-none shadow-none">
                   <CardHeader className="p-8 pb-0">
                     <div className="space-y-1">
-                      <CardTitle className="text-xl font-black uppercase tracking-tight flex items-center gap-3 text-slate-900 dark:text-white">
+                      <CardTitle className="text-xl font-semibold uppercase tracking-tight flex items-center gap-3 text-slate-900 dark:text-white">
                          <ShieldCheck className="h-6 w-6 text-blue-600" />
                          Asset Failure Risk Map
                       </CardTitle>
@@ -212,7 +212,7 @@ export default function Projection() {
                <Card variant="glass" className="overflow-hidden border-none shadow-none">
                   <CardHeader className="p-8 pb-0">
                     <div className="space-y-1">
-                      <CardTitle className="text-xl font-black uppercase tracking-tight flex items-center gap-3 text-slate-900 dark:text-white">
+                      <CardTitle className="text-xl font-semibold uppercase tracking-tight flex items-center gap-3 text-slate-900 dark:text-white">
                          <Sparkles className="h-6 w-6 text-blue-600" />
                          Quality Reliability Path
                       </CardTitle>

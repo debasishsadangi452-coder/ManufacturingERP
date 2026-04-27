@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
 import {
   LayoutDashboard,
   Factory,
@@ -11,15 +10,15 @@ import {
   TrendingUp,
   Users,
   Brain,
-  DollarSign,
   ChevronLeft,
   ChevronRight,
   LogOut,
   ShieldCheck,
+  Truck,
+  ChevronDown,
+  Droplets,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/contexts/AuthContext";
 
 interface NavItem {
@@ -49,15 +48,25 @@ const navGroups: NavGroup[] = [
       { title: "Procurement", icon: ShoppingCart, path: "/procurement", roles: ["admin", "store"] },
       { title: "Quality Control", icon: ClipboardCheck, path: "/quality", roles: ["admin", "quality"] },
       { title: "Maintenance", icon: Wrench, path: "/maintenance", roles: ["admin", "production", "quality"] },
-      { title: "Projection", icon: TrendingUp, path: "/projection", roles: ["admin", "production", "quality"] },
+      { title: "Demand Projection", icon: TrendingUp, path: "/projection", roles: ["admin", "production", "quality"] },
     ]
   },
   {
-    label: "Management",
+    label: "Commerce",
+    items: [
+      { title: "Logistics", icon: Truck, path: "/logistics" },
+    ]
+  },
+  {
+    label: "Intelligence",
+    items: [
+      { title: "AI Automation", icon: Brain, path: "/ai", roles: ["admin", "production"] },
+    ]
+  },
+  {
+    label: "Administration",
     items: [
       { title: "Workforce", icon: Users, path: "/workforce" },
-      { title: "Finance", icon: DollarSign, path: "/finance", roles: ["admin", "finance"] },
-      { title: "AI & Automation", icon: Brain, path: "/ai", roles: ["admin", "production"] },
       { title: "Audit Logs", icon: ShieldCheck, path: "/audit-logs", roles: ["admin"] },
     ]
   }
@@ -75,41 +84,55 @@ export function Sidebar() {
   };
 
   return (
-    <motion.aside
-      initial={false}
-      animate={{ width: collapsed ? 80 : 280 }}
-      transition={{ duration: 0.3, ease: "easeOut" }}
-      className="fixed left-0 top-0 z-40 flex h-screen flex-col border-r border-blue-100 dark:border-blue-900/50 bg-white dark:bg-slate-950 transition-colors duration-300"
+    <aside
+      className={cn(
+        "fixed left-0 top-0 z-40 flex h-screen flex-col bg-[hsl(var(--sidebar-background))] border-r border-[hsl(var(--sidebar-border))] transition-all duration-200",
+        collapsed ? "w-[60px]" : "w-[240px]"
+      )}
     >
-      {/* Logo */}
-      <div className="flex h-20 items-center justify-between px-6 border-b border-blue-50 dark:border-blue-900/20">
+      {/* Brand */}
+      <div className={cn(
+        "flex h-14 items-center border-b border-[hsl(var(--sidebar-border))]",
+        collapsed ? "justify-center px-3" : "justify-between px-4"
+      )}>
         {!collapsed && (
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-md bg-blue-600 text-white shadow-sm shadow-blue-200 dark:shadow-none">
-              <Factory className="h-5 w-5" />
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-primary">
+              <Droplets className="h-4 w-4 text-white" />
             </div>
-            <div className="flex flex-col">
-              <span className="text-sm font-bold tracking-tight text-slate-900 dark:text-white uppercase transition-colors">FreshFizz</span>
-              <span className="text-[9px] font-bold uppercase tracking-widest text-blue-600/60 dark:text-blue-400/60 transition-colors">Industrial ERP</span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-white leading-none truncate">FreshFizz</p>
+              <p className="text-[10px] text-[hsl(var(--sidebar-foreground))] opacity-60 leading-none mt-0.5 truncate">Beverage ERP</p>
             </div>
           </div>
         )}
-
-        <Button
-          variant="ghost"
-          size="icon"
+        {collapsed && (
+          <div className="flex h-7 w-7 items-center justify-center rounded bg-primary">
+            <Droplets className="h-4 w-4 text-white" />
+          </div>
+        )}
+        <button
           onClick={() => setCollapsed(!collapsed)}
           className={cn(
-            "h-8 w-8 text-slate-400 dark:text-slate-500 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-colors",
-            collapsed && "mx-auto"
+            "flex h-6 w-6 shrink-0 items-center justify-center rounded text-[hsl(var(--sidebar-foreground))] opacity-50 hover:opacity-100 hover:bg-[hsl(var(--sidebar-accent))] transition-all",
+            collapsed && "hidden"
           )}
         >
-          {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-        </Button>
+          <ChevronLeft className="h-3.5 w-3.5" />
+        </button>
       </div>
 
+      {collapsed && (
+        <button
+          onClick={() => setCollapsed(false)}
+          className="flex h-8 items-center justify-center text-[hsl(var(--sidebar-foreground))] opacity-50 hover:opacity-100 hover:bg-[hsl(var(--sidebar-accent))] transition-all border-b border-[hsl(var(--sidebar-border))]"
+        >
+          <ChevronRight className="h-3.5 w-3.5" />
+        </button>
+      )}
+
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto p-4 space-y-6">
+      <nav className="flex-1 overflow-y-auto py-3 scrollbar-hide">
         {navGroups.map((group, groupIdx) => {
           const visibleItems = group.items.filter(item =>
             !item.roles || (user && item.roles.includes(user.role))
@@ -117,42 +140,42 @@ export function Sidebar() {
           if (visibleItems.length === 0) return null;
 
           return (
-            <div key={groupIdx} className="space-y-1">
+            <div key={groupIdx} className="mb-1">
               {group.label && !collapsed && (
-                <span className="px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-slate-300 dark:text-slate-600 block transition-colors">
+                <p className="px-4 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[hsl(var(--sidebar-foreground))] opacity-40">
                   {group.label}
-                </span>
+                </p>
               )}
-              
-              <ul className="space-y-0.5">
+              {group.label && collapsed && (
+                <div className="mx-3 my-1.5 border-t border-[hsl(var(--sidebar-border))]" />
+              )}
+              <ul className="space-y-0.5 px-2">
                 {visibleItems.map((item) => {
                   const isActive = location.pathname === item.path;
                   return (
                     <li key={item.path}>
                       <NavLink
                         to={item.path}
+                        title={collapsed ? item.title : undefined}
                         className={cn(
-                          "flex items-center gap-3 rounded-md px-3 py-2 text-[13px] font-bold transition-all duration-200",
+                          "flex items-center gap-2.5 rounded px-2 py-2 text-sm font-medium transition-colors group",
                           isActive
-                            ? "bg-blue-600 text-white shadow-md shadow-blue-200 dark:shadow-none"
-                            : "text-slate-500 dark:text-slate-400 hover:bg-blue-50/50 dark:hover:bg-blue-900/20 hover:text-blue-600 dark:hover:text-blue-400"
+                            ? "bg-primary text-white"
+                            : "text-[hsl(var(--sidebar-foreground))] hover:bg-[hsl(var(--sidebar-accent))] hover:text-[hsl(var(--sidebar-accent-foreground))]",
+                          collapsed && "justify-center px-2"
                         )}
                       >
-                        <item.icon
-                          className={cn(
-                            "h-4 w-4 shrink-0",
-                            isActive ? "text-white" : "text-slate-400 dark:text-slate-500 group-hover:text-blue-600 dark:group-hover:text-blue-400"
-                          )}
-                        />
+                        <item.icon className={cn(
+                          "h-4 w-4 shrink-0",
+                          isActive ? "text-white" : "opacity-70 group-hover:opacity-100"
+                        )} />
                         {!collapsed && (
-                          <span className="truncate flex-1 tracking-tight">{item.title}</span>
+                          <span className="truncate flex-1">{item.title}</span>
                         )}
                         {!collapsed && item.badge && (
-                          <Badge 
-                            className="ml-auto h-4 px-1 text-[9px] font-bold uppercase border-none bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400 transition-colors"
-                          >
+                          <span className="ml-auto text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400">
                             {item.badge}
-                          </Badge>
+                          </span>
                         )}
                       </NavLink>
                     </li>
@@ -164,16 +187,31 @@ export function Sidebar() {
         })}
       </nav>
 
-      {/* Logout */}
-      <div className="p-4 border-t border-blue-50 dark:border-blue-900/20">
+      {/* User Profile & Logout */}
+      <div className="border-t border-[hsl(var(--sidebar-border))] p-2 space-y-1">
+        {!collapsed && user && (
+          <div className="flex items-center gap-2.5 px-2 py-2 rounded hover:bg-[hsl(var(--sidebar-accent))] transition-colors">
+            <div className="h-7 w-7 shrink-0 rounded bg-primary/20 flex items-center justify-center text-primary text-xs font-semibold">
+              {user.username.substring(0, 2).toUpperCase()}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold text-white truncate leading-none">{user.username}</p>
+              <p className="text-[10px] capitalize text-[hsl(var(--sidebar-foreground))] opacity-50 leading-none mt-0.5 truncate">{user.role}</p>
+            </div>
+          </div>
+        )}
         <button
           onClick={handleLogout}
-          className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-[13px] font-bold text-slate-500 dark:text-slate-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:text-rose-600 dark:hover:text-rose-400 transition-all duration-200"
+          title={collapsed ? "Sign Out" : undefined}
+          className={cn(
+            "flex w-full items-center gap-2.5 rounded px-2 py-2 text-sm text-[hsl(var(--sidebar-foreground))] opacity-60 hover:opacity-100 hover:bg-red-500/10 hover:text-red-400 transition-all",
+            collapsed && "justify-center"
+          )}
         >
           <LogOut className="h-4 w-4 shrink-0" />
-          {!collapsed && <span className="tracking-tight text-slate-900 dark:text-white transition-colors">Logout System</span>}
+          {!collapsed && <span className="text-sm">Sign Out</span>}
         </button>
       </div>
-    </motion.aside>
+    </aside>
   );
 }

@@ -1,4 +1,3 @@
-import { motion } from "framer-motion";
 import {
   BarChart,
   Bar,
@@ -7,105 +6,82 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
+  Line,
+  ComposedChart,
 } from "recharts";
 
 const chartData = [
-  { time: "06:00", yield: 4500, target: 4000, efficiency: 92 },
-  { time: "08:00", yield: 5200, target: 4800, efficiency: 95 },
-  { time: "10:00", yield: 4800, target: 5000, efficiency: 88 },
-  { time: "12:00", yield: 6100, target: 5500, efficiency: 98 },
-  { time: "14:00", yield: 5900, target: 5800, efficiency: 94 },
-  { time: "16:00", yield: 4200, target: 4500, efficiency: 85 },
-  { time: "18:00", yield: 5500, target: 5200, efficiency: 92 },
+  { time: "06:00", actual: 4500, target: 4000 },
+  { time: "08:00", actual: 5200, target: 4800 },
+  { time: "10:00", actual: 4800, target: 5000 },
+  { time: "12:00", actual: 6100, target: 5500 },
+  { time: "14:00", actual: 5900, target: 5800 },
+  { time: "16:00", actual: 4200, target: 4500 },
+  { time: "18:00", actual: 5500, target: 5200 },
 ];
 
 export function ProductionChart() {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }}
-      transition={{ duration: 0.4, delay: 0.2 }}
-    >
-      <div className="industrial-card p-6 border-blue-100">
-        <div className="flex flex-col gap-6">
-          <div className="flex items-center justify-between">
-            <div className="flex flex-col gap-1">
-              <span className="data-label text-blue-600/60">Yield Analysis</span>
-              <h2 className="text-lg font-bold text-slate-900">Operational Output</h2>
-            </div>
-            <div className="flex items-center gap-6">
-              <div className="flex items-center gap-2">
-                <div className="w-2.5 h-2.5 bg-blue-600 rounded-sm" />
-                <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Actual</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="w-2.5 h-2.5 bg-blue-100 rounded-sm" />
-                <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Target</span>
-              </div>
-            </div>
+    <div className="bg-white dark:bg-card border border-border rounded-md shadow-sm">
+      <div className="flex items-center justify-between px-5 py-3 border-b border-border">
+        <div>
+          <p className="text-sm font-semibold text-foreground">Production Output</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Actual vs. target yield — today</p>
+        </div>
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-1.5">
+            <div className="h-2.5 w-2.5 rounded-sm bg-primary" />
+            <span className="text-xs text-muted-foreground">Actual</span>
           </div>
-
-          <div className="h-[300px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                <XAxis 
-                  dataKey="time" 
-                  axisLine={false} 
-                  tickLine={false} 
-                  tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 700 }}
-                  dy={10}
-                />
-                <YAxis 
-                  axisLine={false} 
-                  tickLine={false} 
-                  tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 700 }}
-                />
-                <Tooltip
-                  cursor={{ fill: 'rgba(37, 99, 235, 0.02)' }}
-                  content={({ active, payload }) => {
-                    if (active && payload && payload.length) {
-                      return (
-                        <div className="bg-white border border-blue-100 p-4 shadow-xl rounded-lg min-w-[160px]">
-                          <p className="text-[10px] font-bold uppercase tracking-widest text-blue-600 mb-3 border-b border-blue-50 pb-2">Time: {payload[0].payload.time}</p>
-                          <div className="space-y-2">
-                            {payload.map((entry: any, index: number) => (
-                              <div key={index} className="flex items-center justify-between gap-6">
-                                <span className="text-[11px] font-bold uppercase text-slate-400">{entry.name}</span>
-                                <span className="text-xs font-bold text-slate-900 font-mono">{entry.value.toLocaleString()}</span>
-                              </div>
-                            ))}
-                            <div className="pt-2 mt-2 border-t border-blue-50 flex items-center justify-between">
-                              <span className="text-[11px] font-bold uppercase text-slate-400">Efficiency</span>
-                              <span className="text-xs font-bold text-emerald-600 font-mono">{payload[0].payload.efficiency}%</span>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    }
-                    return null;
-                  }}
-                />
-                <Bar 
-                  dataKey="yield" 
-                  name="Actual" 
-                  fill="#2563eb" 
-                  radius={[2, 2, 0, 0]} 
-                  barSize={32}
-                />
-                <Bar 
-                  dataKey="target" 
-                  name="Target" 
-                  fill="#dbeafe" 
-                  radius={[2, 2, 0, 0]} 
-                  barSize={32}
-                />
-              </BarChart>
-            </ResponsiveContainer>
+          <div className="flex items-center gap-1.5">
+            <div className="h-2.5 w-2.5 rounded-sm bg-primary/20" />
+            <span className="text-xs text-muted-foreground">Target</span>
           </div>
         </div>
       </div>
-    </motion.div>
+      <div className="p-5">
+        <div className="h-56 w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <ComposedChart data={chartData} margin={{ top: 4, right: 4, left: -24, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(214,20%,93%)" />
+              <XAxis
+                dataKey="time"
+                axisLine={false}
+                tickLine={false}
+                tick={{ fill: 'hsl(215,16%,55%)', fontSize: 11 }}
+                dy={8}
+              />
+              <YAxis
+                axisLine={false}
+                tickLine={false}
+                tick={{ fill: 'hsl(215,16%,55%)', fontSize: 11 }}
+                tickFormatter={(v) => `${(v/1000).toFixed(1)}k`}
+              />
+              <Tooltip
+                cursor={{ fill: 'hsl(172,100%,21%,0.04)' }}
+                content={({ active, payload }) => {
+                  if (active && payload && payload.length) {
+                    return (
+                      <div className="bg-white border border-border rounded-md shadow-md p-3 text-xs">
+                        <p className="font-semibold text-foreground mb-2">{payload[0].payload.time}</p>
+                        {payload.map((entry: any, i: number) => (
+                          <div key={i} className="flex items-center justify-between gap-6">
+                            <span className="text-muted-foreground capitalize">{entry.name}</span>
+                            <span className="font-semibold text-foreground tabular-nums">{entry.value.toLocaleString()} u</span>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  }
+                  return null;
+                }}
+              />
+              <Bar dataKey="actual" name="Actual" fill="hsl(172,100%,21%)" radius={[2, 2, 0, 0]} barSize={24} />
+              <Bar dataKey="target" name="Target" fill="hsl(172,100%,21%,0.15)" radius={[2, 2, 0, 0]} barSize={24} />
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+    </div>
   );
 }

@@ -155,7 +155,7 @@ export default function Maintenance() {
   );
 
   return (
-    <MainLayout title="Asset Intelligence" subtitle="Predictive maintenance & tactical equipment lifecycle management">
+    <MainLayout title="Maintenance" subtitle="Equipment health, service schedules, and work orders">
       <div className="space-y-8 pb-20">
         
         {/* Asset Stats */}
@@ -176,8 +176,8 @@ export default function Maintenance() {
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between">
                     <div className="space-y-1">
-                      <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">{stat.label}</p>
-                      <h3 className="text-3xl font-black tracking-tighter text-slate-900 dark:text-white">{stat.value}</h3>
+                      <p className="text-xs font-medium text-muted-foreground text-slate-400">{stat.label}</p>
+                      <h3 className="kpi-value text-slate-900 dark:text-white">{stat.value}</h3>
                       <p className={cn("text-[10px] font-bold uppercase", stat.trendColor)}>
                         {stat.trend} <span className="text-slate-400">indicator</span>
                       </p>
@@ -192,7 +192,7 @@ export default function Maintenance() {
           ))}
         </div>
 
-        {/* Tactical Controls */}
+        {/* Operational Controls */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 bg-white dark:bg-slate-900/50 p-6 rounded-2xl border border-blue-50 dark:border-blue-900/20 backdrop-blur-sm shadow-sm">
            <div className="flex flex-wrap items-center gap-4">
               <div className="relative w-full sm:w-64">
@@ -217,14 +217,14 @@ export default function Maintenance() {
                     size="sm" 
                     onClick={() => setActiveTab(tab.id)}
                     className={cn(
-                      "rounded-lg px-4 h-9 text-[11px] font-black uppercase tracking-wider transition-all",
+                      "rounded-lg px-4 h-9 text-[11px] font-semibold uppercase tracking-wider transition-all",
                       activeTab === tab.id ? "bg-white dark:bg-slate-800 text-blue-600 shadow-sm" : "text-slate-500"
                     )}
                   >
                     <tab.icon className="h-3.5 w-3.5 mr-2" />
                     {tab.label}
                     {tab.id === "requests" && stats.criticalRequests > 0 && (
-                      <span className="ml-2 bg-rose-500 text-white text-[8px] px-1.5 py-0.5 rounded-full font-black animate-pulse">
+                      <span className="ml-2 bg-rose-500 text-white text-[8px] px-1.5 py-0.5 rounded-full font-semibold animate-pulse">
                         {maintenanceTasks.filter(t => t.status === 'requested').length}
                       </span>
                     )}
@@ -236,13 +236,13 @@ export default function Maintenance() {
            <div className="flex items-center gap-3">
              <Button 
               variant="outline" 
-              className="h-11 px-6 rounded-xl border-blue-100 dark:border-blue-900/50 text-blue-600 dark:text-blue-400 font-black text-[10px] uppercase tracking-[0.2em] hover:bg-blue-50 dark:hover:bg-blue-900/20"
+              className="h-11 px-6 rounded-xl border-blue-100 dark:border-blue-900/50 text-blue-600 dark:text-blue-400 font-semibold text-[10px] uppercase tracking-[0.2em] hover:bg-blue-50 dark:hover:bg-blue-900/20"
               onClick={() => toast.info("Exporting Asset Telemetry...")}
              >
                 <Download className="mr-2 h-4 w-4" /> Export
              </Button>
              <Button 
-              className="h-11 px-8 rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-200 dark:shadow-none font-black text-[10px] uppercase tracking-[0.2em]"
+              className="h-11 px-8 rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-sm font-semibold text-[10px] uppercase tracking-[0.2em]"
               onClick={() => setIsDialogOpen(true)}
              >
                 <Plus className="mr-2 h-4 w-4" /> Requisition
@@ -270,18 +270,18 @@ export default function Maintenance() {
                             <Settings className="h-6 w-6" />
                           </div>
                           <div className="space-y-0.5">
-                            <CardTitle className="text-base font-black tracking-tight text-slate-900 dark:text-white uppercase">{eq.name}</CardTitle>
+                            <CardTitle className="text-base font-semibold tracking-tight text-slate-900 dark:text-white uppercase">{eq.name}</CardTitle>
                             <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">{eq.line_name}</p>
                           </div>
                         </div>
-                        <div className={cn("px-2 py-1 rounded-lg text-[9px] font-black uppercase border", config.color.replace('bg-', 'text-').replace('500', '600'), config.color.replace('bg-', 'bg-').replace('500', '500/10'), config.color.replace('bg-', 'border-').replace('500', '500/20'))}>
+                        <div className={cn("px-2 py-1 rounded-lg text-[9px] font-semibold uppercase border", config.color.replace('bg-', 'text-').replace('500', '600'), config.color.replace('bg-', 'bg-').replace('500', '500/10'), config.color.replace('bg-', 'border-').replace('500', '500/20'))}>
                           {config.label}
                         </div>
                       </div>
                     </CardHeader>
                     <CardContent className="p-6 space-y-6">
                        <div className="space-y-2">
-                          <div className="flex justify-between items-center text-[10px] font-black uppercase tracking-widest">
+                          <div className="flex justify-between items-center text-xs font-medium text-muted-foreground">
                              <span className="text-slate-400">Mechanical Health</span>
                              <span className={cn(
                                eq.health >= 80 ? "text-emerald-500" : eq.health >= 60 ? "text-amber-500" : "text-rose-500"
@@ -292,20 +292,20 @@ export default function Maintenance() {
 
                        <div className="grid grid-cols-2 gap-4">
                           <div className="space-y-1">
-                             <p className="text-[9px] font-black uppercase text-slate-400 tracking-widest">Global Uptime</p>
-                             <p className="text-lg font-black text-slate-900 dark:text-white">{eq.uptime}%</p>
+                             <p className="text-[9px] font-semibold uppercase text-slate-400 tracking-widest">Global Uptime</p>
+                             <p className="text-lg font-semibold text-slate-900 dark:text-white">{eq.uptime}%</p>
                           </div>
                           <div className="space-y-1">
-                             <p className="text-[9px] font-black uppercase text-slate-400 tracking-widest">Next Service</p>
-                             <p className="text-sm font-black text-blue-600 uppercase">{eq.nextMaintenance ? format(new Date(eq.nextMaintenance), "MMM d") : "Pending"}</p>
+                             <p className="text-[9px] font-semibold uppercase text-slate-400 tracking-widest">Next Service</p>
+                             <p className="text-sm font-semibold text-blue-600 uppercase">{eq.nextMaintenance ? format(new Date(eq.nextMaintenance), "MMM d") : "Pending"}</p>
                           </div>
                        </div>
                     </CardContent>
                     <CardFooter className="p-4 bg-slate-50/50 dark:bg-slate-900/50 border-t border-blue-50 dark:border-blue-900/10 gap-2">
-                       <Button variant="ghost" className="flex-1 h-9 rounded-xl font-black text-[10px] uppercase tracking-widest text-slate-500 hover:text-blue-600">
+                       <Button variant="ghost" className="flex-1 h-9 rounded-xl font-semibold text-[10px] uppercase tracking-widest text-slate-500 hover:text-blue-600">
                           Telemetry
                        </Button>
-                       <Button variant="ghost" className="flex-1 h-9 rounded-xl font-black text-[10px] uppercase tracking-widest text-slate-500 hover:text-blue-600">
+                       <Button variant="ghost" className="flex-1 h-9 rounded-xl font-semibold text-[10px] uppercase tracking-widest text-slate-500 hover:text-blue-600">
                           History
                        </Button>
                     </CardFooter>
@@ -328,12 +328,12 @@ export default function Maintenance() {
                       <table className="w-full text-left border-collapse">
                         <thead>
                           <tr className="bg-slate-50/50 dark:bg-slate-900/50 border-b border-blue-50 dark:border-blue-900/10">
-                            <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Sequence Target</th>
-                            <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Intervention Type</th>
-                            <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 text-center">Priority</th>
-                            <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Tactical State</th>
-                            <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Execution Window</th>
-                            <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 text-right">Actions</th>
+                            <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400">Sequence Target</th>
+                            <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400">Intervention Type</th>
+                            <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400 text-center">Priority</th>
+                            <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400">Operational State</th>
+                            <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400">Execution Window</th>
+                            <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400 text-right">Actions</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-blue-50 dark:divide-blue-900/10">
@@ -345,21 +345,21 @@ export default function Maintenance() {
                                 <motion.tr key={task.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="hover:bg-blue-50/20 dark:hover:bg-blue-900/10 transition-colors group">
                                    <td className="px-6 py-5">
                                       <div className="flex flex-col">
-                                        <span className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-tight">{task.equipment_name}</span>
+                                        <span className="text-sm font-semibold text-slate-900 dark:text-white uppercase tracking-tight">{task.equipment_name}</span>
                                         <span className="text-[9px] font-bold text-blue-600/60 uppercase tracking-widest">REF: MAINT-{task.id}</span>
                                       </div>
                                    </td>
                                    <td className="px-6 py-5">
-                                      <Badge variant="glass" className="h-5 px-2 text-[9px] font-black uppercase">{task.task_type}</Badge>
+                                      <Badge variant="glass" className="h-5 px-2 text-[9px] font-semibold uppercase">{task.task_type}</Badge>
                                    </td>
                                    <td className="px-6 py-5 text-center">
-                                      <Badge variant={task.priority === 'high' ? 'destructive' : 'glass'} className="h-4 px-1.5 text-[8px] font-black">
+                                      <Badge variant={task.priority === 'high' ? 'destructive' : 'glass'} className="h-4 px-1.5 text-[8px] font-semibold">
                                         {task.priority}
                                       </Badge>
                                    </td>
                                    <td className="px-6 py-5">
                                       <div className={cn(
-                                        "inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border",
+                                        "inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider border",
                                         config.color.replace('bg-', 'text-').replace('500', '600'), config.color.replace('bg-', 'bg-').replace('500', '500/10'), config.color.replace('bg-', 'border-').replace('500', '500/20')
                                       )}>
                                         <config.icon className="mr-1.5 h-3 w-3" />
@@ -368,7 +368,7 @@ export default function Maintenance() {
                                    </td>
                                    <td className="px-6 py-5">
                                       <div className="flex flex-col">
-                                        <span className="text-xs font-black text-slate-700 dark:text-slate-300 uppercase tracking-tight">
+                                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-tight">
                                           {task.scheduled_date ? format(new Date(task.scheduled_date), "MMM d, HH:mm") : "ASAP"}
                                         </span>
                                         <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Duration: {task.estimated_duration}</span>
@@ -379,7 +379,7 @@ export default function Maintenance() {
                                          {task.status === 'requested' && (
                                            <Button 
                                             size="sm" 
-                                            className="h-8 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-black text-[9px] uppercase tracking-widest"
+                                            className="h-8 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[9px] uppercase tracking-widest"
                                             onClick={() => {
                                               setApprovingTask(task);
                                               setApprovalData({
@@ -397,7 +397,7 @@ export default function Maintenance() {
                                          {task.status === 'scheduled' && (
                                            <Button 
                                             size="sm" 
-                                            className="h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[9px] uppercase tracking-widest"
+                                            className="h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[9px] uppercase tracking-widest"
                                             onClick={() => startTaskMutation.mutate(task.id)}
                                            >
                                              Initiate
@@ -406,7 +406,7 @@ export default function Maintenance() {
                                          {task.status === 'in-progress' && (
                                            <Button 
                                             size="sm" 
-                                            className="h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-black text-[9px] uppercase tracking-widest"
+                                            className="h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[9px] uppercase tracking-widest"
                                             onClick={() => completeTaskMutation.mutate(task.id)}
                                            >
                                              Finish
@@ -434,12 +434,12 @@ export default function Maintenance() {
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-[425px] bg-slate-900/95 backdrop-blur-xl border-blue-900/20 text-white">
           <DialogHeader>
-            <DialogTitle className="text-xl font-black uppercase tracking-tight">Intervention Requisition</DialogTitle>
+            <DialogTitle className="text-xl font-semibold uppercase tracking-tight">Intervention Requisition</DialogTitle>
             <DialogDescription className="text-[10px] font-bold text-blue-400 uppercase tracking-widest">Initialize technical maintenance sequence</DialogDescription>
           </DialogHeader>
           <div className="grid gap-6 py-6">
              <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Target Asset</Label>
+                <Label className="text-xs font-medium text-muted-foreground text-slate-400">Target Asset</Label>
                 <Select onValueChange={(v) => setNewTask({...newTask, equipment: v})}>
                   <SelectTrigger className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold">
                     <SelectValue placeholder="Select Critical Equipment" />
@@ -453,7 +453,7 @@ export default function Maintenance() {
              </div>
              <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Intervention Type</Label>
+                  <Label className="text-xs font-medium text-muted-foreground text-slate-400">Intervention Type</Label>
                   <Select value={newTask.task_type} onValueChange={(v) => setNewTask({...newTask, task_type: v})}>
                     <SelectTrigger className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold">
                       <SelectValue />
@@ -466,7 +466,7 @@ export default function Maintenance() {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Tactical Priority</Label>
+                  <Label className="text-xs font-medium text-muted-foreground text-slate-400">Operational Priority</Label>
                   <Select value={newTask.priority} onValueChange={(v) => setNewTask({...newTask, priority: v})}>
                     <SelectTrigger className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold">
                       <SelectValue />
@@ -481,9 +481,9 @@ export default function Maintenance() {
              </div>
           </div>
           <DialogFooter className="gap-2">
-            <Button variant="ghost" onClick={() => setIsDialogOpen(false)} className="h-12 rounded-xl font-black uppercase text-xs text-slate-400">Abort</Button>
+            <Button variant="ghost" onClick={() => setIsDialogOpen(false)} className="h-12 rounded-xl font-semibold uppercase text-xs text-slate-400">Abort</Button>
             <Button 
-              className="h-12 flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black uppercase text-xs"
+              className="h-12 flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold uppercase text-xs"
               onClick={() => addTaskMutation.mutate(newTask)}
             >
               Dispatch Requisition
@@ -495,21 +495,21 @@ export default function Maintenance() {
       <Dialog open={!!approvingTask} onOpenChange={(open) => !open && setApprovingTask(null)}>
         <DialogContent className="sm:max-w-[500px] bg-slate-900/95 backdrop-blur-xl border-blue-900/20 text-white">
           <DialogHeader>
-            <DialogTitle className="text-xl font-black uppercase tracking-tight">Technical Authorization</DialogTitle>
+            <DialogTitle className="text-xl font-semibold uppercase tracking-tight">Technical Authorization</DialogTitle>
             <DialogDescription className="text-[10px] font-bold text-blue-400 uppercase tracking-widest">Assign deployment parameters for intervention</DialogDescription>
           </DialogHeader>
           <div className="grid gap-6 py-6">
              <div className="p-4 rounded-2xl bg-blue-600/10 border border-blue-500/20 flex items-center justify-between">
                 <div className="space-y-1">
-                   <p className="text-[9px] font-black uppercase text-blue-400 tracking-widest">Sequence Target</p>
-                   <p className="text-sm font-black uppercase tracking-tight">{approvingTask?.equipment_name}</p>
+                   <p className="text-[9px] font-semibold uppercase text-blue-400 tracking-widest">Sequence Target</p>
+                   <p className="text-sm font-semibold uppercase tracking-tight">{approvingTask?.equipment_name}</p>
                 </div>
-                <Badge variant="glass" className="font-black text-[9px] h-5">{approvingTask?.priority}</Badge>
+                <Badge variant="glass" className="font-semibold text-[9px] h-5">{approvingTask?.priority}</Badge>
              </div>
 
              <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Scheduled Start</Label>
+                  <Label className="text-xs font-medium text-muted-foreground text-slate-400">Scheduled Start</Label>
                   <Input 
                     type="datetime-local" 
                     className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold"
@@ -518,7 +518,7 @@ export default function Maintenance() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Est. Duration</Label>
+                  <Label className="text-xs font-medium text-muted-foreground text-slate-400">Est. Duration</Label>
                   <Input 
                     placeholder="e.g. 2h" 
                     className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold"
@@ -529,7 +529,7 @@ export default function Maintenance() {
              </div>
 
              <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Deployment Assignee</Label>
+                <Label className="text-xs font-medium text-muted-foreground text-slate-400">Deployment Assignee</Label>
                 <Input 
                   placeholder="Technician Reference" 
                   className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold"
@@ -539,9 +539,9 @@ export default function Maintenance() {
              </div>
           </div>
           <DialogFooter className="gap-2">
-            <Button variant="ghost" onClick={() => setApprovingTask(null)} className="h-12 rounded-xl font-black uppercase text-xs text-slate-400">Abort</Button>
+            <Button variant="ghost" onClick={() => setApprovingTask(null)} className="h-12 rounded-xl font-semibold uppercase text-xs text-slate-400">Abort</Button>
             <Button 
-              className="h-12 flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black uppercase text-xs"
+              className="h-12 flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold uppercase text-xs"
               onClick={() => approveTaskMutation.mutate({ id: approvingTask.id, ...approvalData })}
             >
               Authorize Deployment
