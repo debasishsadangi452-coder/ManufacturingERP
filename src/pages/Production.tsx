@@ -360,88 +360,118 @@ export default function Production() {
 
                   {/* Production Lines Rows */}
                   <div className="divide-y divide-blue-50 dark:divide-blue-900/10">
-                    {lines.map((line: any) => (
-                      <div key={line.id} className="flex min-h-[120px] group">
-                        {/* Line Sidebar (Sticky) */}
-                        <div className="sticky left-0 z-20 w-[240px] shrink-0 p-6 bg-white dark:bg-slate-950 border-r border-blue-50 dark:border-blue-900/20 flex flex-col justify-center gap-2 group-hover:bg-slate-50/50 dark:group-hover:bg-slate-900/30 transition-colors">
-                          <div className="flex items-center justify-between">
-                            <span className="text-sm font-bold text-slate-900 dark:text-white tracking-tight">{line.name}</span>
-                            <div className={cn(
-                              "h-1.5 w-1.5 rounded-full",
-                              line.is_active ? "bg-emerald-500 animate-pulse" : "bg-rose-500"
-                            )} />
-                          </div>
-                          <div className="space-y-1">
-                            <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">{line.location}</p>
-                            <div className="flex items-center gap-2">
-                               <Badge variant="outline" className="h-4 px-1.5 text-[8px] font-bold border-blue-100 dark:border-blue-900/30 text-blue-600">
+                    {lines.map((line: any) => {
+                      const lineOrders = orders
+                        .filter((o: any) => o.line === line.id && o.start_time && isSameDay(parseISO(o.start_time), selectedDate))
+                        .sort((a, b) => parseISO(a.start_time).getTime() - parseISO(b.start_time).getTime());
+
+                      // Calculate overlapping levels
+                      const levels: any[][] = [];
+                      const ordersWithLevels = lineOrders.map((order: any) => {
+                        let level = 0;
+                        const start = parseISO(order.start_time).getTime();
+                        const durationMs = (order.quantity / (line.capacity || 1000)) * 3600000;
+                        const end = start + durationMs;
+
+                        while (levels[level] && levels[level].some(other => {
+                          const otherStart = parseISO(other.start_time).getTime();
+                          const otherDurationMs = (other.quantity / (line.capacity || 1000)) * 3600000;
+                          const otherEnd = otherStart + otherDurationMs;
+                          return start < otherEnd && end > otherStart;
+                        })) {
+                          level++;
+                        }
+
+                        if (!levels[level]) levels[level] = [];
+                        levels[level].push(order);
+                        return { ...order, level };
+                      });
+
+                      const maxLevel = levels.length;
+
+                      return (
+                        <div key={line.id} className="flex group transition-colors" style={{ minHeight: `${Math.max(120, maxLevel * 80 + 40)}px` }}>
+                          {/* Line Sidebar (Sticky) */}
+                          <div className="sticky left-0 z-20 w-[240px] shrink-0 p-6 bg-white dark:bg-slate-950 border-r border-blue-50 dark:border-blue-900/20 flex flex-col justify-center gap-2 group-hover:bg-slate-50/50 dark:group-hover:bg-slate-900/30 transition-colors">
+                            <div className="flex items-center justify-between">
+                              <span className="text-sm font-bold text-slate-900 dark:text-white tracking-tight">{line.name}</span>
+                              <div className={cn(
+                                "h-1.5 w-1.5 rounded-full",
+                                line.is_active ? "bg-emerald-500 animate-pulse" : "bg-rose-500"
+                              )} />
+                            </div>
+                            <div className="space-y-1">
+                              <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">{line.location}</p>
+                              <div className="flex items-center gap-2">
+                                <Badge variant="outline" className="h-4 px-1.5 text-[8px] font-bold border-blue-100 dark:border-blue-900/30 text-blue-600">
                                   {line.capacity} U/HR
-                               </Badge>
-                               <span className="text-[8px] font-bold text-slate-300 uppercase">{line.is_active ? "Ready" : "Offline"}</span>
+                                </Badge>
+                                <span className="text-[8px] font-bold text-slate-300 uppercase">{line.is_active ? "Ready" : "Offline"}</span>
+                              </div>
                             </div>
                           </div>
-                        </div>
 
-                        {/* Timeline Track */}
-                        <div className="flex-1 relative p-4 flex items-center">
-                          {/* Grid Overlay */}
-                          <div className="absolute inset-0 grid grid-cols-[repeat(24,minmax(0,1fr))] pointer-events-none">
-                            {hours.map(h => <div key={h} className="border-r border-slate-50 dark:border-slate-900/30 last:border-0" />)}
-                          </div>
+                          {/* Timeline Track */}
+                          <div className="flex-1 relative p-4">
+                            {/* Grid Overlay */}
+                            <div className="absolute inset-0 grid grid-cols-[repeat(24,minmax(0,1fr))] pointer-events-none">
+                              {hours.map(h => <div key={h} className="border-r border-slate-50 dark:border-slate-900/30 last:border-0" />)}
+                            </div>
 
-                          {/* Order Blocks */}
-                          {orders.filter((o: any) => o.line === line.id && o.start_time && isSameDay(parseISO(o.start_time), selectedDate)).map((order: any) => {
-                            const start = parseISO(order.start_time);
-                            const startHour = start.getHours() + (start.getMinutes() / 60);
-                            // Ensure duration is at least 1 hour for visibility, capped at 24
-                            const duration = Math.min(24, Math.max(1, order.quantity / (line.capacity || 1000)));
-                            
-                            return (
-                              <motion.div
-                                key={order.id}
-                                initial={{ opacity: 0, x: 20 }}
-                                animate={{ opacity: 1, x: 0 }}
-                                className={cn(
-                                  "absolute h-16 rounded-xl border-2 flex flex-col justify-center px-4 shadow-sm group/batch transition-all hover:shadow-xl hover:-translate-y-1 z-10 cursor-pointer overflow-hidden",
-                                  getStatusStyle(order.status)
-                                )}
-                                style={{
-                                  left: `${(startHour / 24) * 100}%`,
-                                  width: `${(duration / 24) * 100}%`,
-                                  minWidth: '140px'
-                                }}
-                              >
-                                <div className="absolute top-0 left-0 w-1 h-full bg-current opacity-20" />
-                                <div className="flex items-center gap-2 mb-1.5">
-                                  <Package className="h-3.5 w-3.5 shrink-0 opacity-70" />
-                                  <span className="text-[10px] font-black uppercase tracking-tight truncate">{order.recipe_name}</span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                   <div className="flex items-center gap-1.5">
+                            {/* Order Blocks */}
+                            {ordersWithLevels.map((order: any) => {
+                              const start = parseISO(order.start_time);
+                              const startHour = start.getHours() + (start.getMinutes() / 60);
+                              const duration = Math.min(24, Math.max(1, order.quantity / (line.capacity || 1000)));
+                              
+                              return (
+                                <motion.div
+                                  key={order.id}
+                                  initial={{ opacity: 0, x: 20 }}
+                                  animate={{ opacity: 1, x: 0 }}
+                                  className={cn(
+                                    "absolute h-16 rounded-xl border-2 flex flex-col justify-center px-4 shadow-sm group/batch transition-all hover:shadow-xl hover:-translate-y-1 z-10 cursor-pointer overflow-hidden",
+                                    getStatusStyle(order.status)
+                                  )}
+                                  style={{
+                                    left: `${(startHour / 24) * 100}%`,
+                                    width: `${(duration / 24) * 100}%`,
+                                    top: `${20 + order.level * 80}px`,
+                                    minWidth: '140px'
+                                  }}
+                                >
+                                  <div className="absolute top-0 left-0 w-1 h-full bg-current opacity-20" />
+                                  <div className="flex items-center gap-2 mb-1.5">
+                                    <Package className="h-3.5 w-3.5 shrink-0 opacity-70" />
+                                    <span className="text-[10px] font-black uppercase tracking-tight truncate">{order.recipe_name}</span>
+                                  </div>
+                                  <div className="flex justify-between items-center">
+                                    <div className="flex items-center gap-1.5">
                                       <Clock className="h-2.5 w-2.5 opacity-50" />
                                       <span className="text-[9px] font-bold">{format(start, "HH:mm")}</span>
-                                   </div>
-                                   <Badge variant="glass" className="h-4 px-1 text-[8px] border-none font-bold bg-white/20">
+                                    </div>
+                                    <Badge variant="glass" className="h-4 px-1 text-[8px] border-none font-bold bg-white/20">
                                       {order.quantity} U
-                                   </Badge>
-                                </div>
-                                
-                                {order.status === 'running' && (
-                                  <div className="absolute bottom-0 left-0 w-full h-1 bg-white/10 overflow-hidden">
-                                    <motion.div 
-                                      className="h-full bg-white/40" 
-                                      initial={{ width: "0%" }}
-                                      animate={{ width: "100%" }} 
-                                      transition={{ duration: 3, repeat: Infinity }}
-                                    />
+                                    </Badge>
                                   </div>
-                                )}
-                              </motion.div>
-                            );
-                          })}
+                                  
+                                  {order.status === 'running' && (
+                                    <div className="absolute bottom-0 left-0 w-full h-1 bg-white/10 overflow-hidden">
+                                      <motion.div 
+                                        className="h-full bg-white/40" 
+                                        initial={{ width: "0%" }}
+                                        animate={{ width: "100%" }} 
+                                        transition={{ duration: 3, repeat: Infinity }}
+                                      />
+                                    </div>
+                                  )}
+                                </motion.div>
+                              );
+                            })}
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               </div>
@@ -624,15 +654,7 @@ export default function Production() {
                   </div>
 
                   <div className="grid grid-cols-2 gap-6">
-                    <div className="space-y-2">
-                      <Label className="text-xs font-medium text-muted-foreground text-slate-500">Target Quantity</Label>
-                      <Input
-                        type="number"
-                        className="h-12 bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 rounded-xl font-bold"
-                        value={newOrder.quantity}
-                        onChange={(e) => setNewOrder({ ...newOrder, quantity: parseInt(e.target.value) || 0 })}
-                      />
-                    </div>
+                  <div className="grid grid-cols-2 gap-6">
                     <div className="space-y-2">
                       <Label className="text-xs font-medium text-muted-foreground text-slate-500">Production Line</Label>
                       <Select value={newOrder.line} onValueChange={(v) => setNewOrder({ ...newOrder, line: v })}>
@@ -646,14 +668,44 @@ export default function Production() {
                         </SelectContent>
                       </Select>
                     </div>
+                    <div className="space-y-2">
+                      <Label className="text-xs font-medium text-muted-foreground text-slate-500">Storage Warehouse</Label>
+                      <Select value={newOrder.warehouse} onValueChange={(v) => setNewOrder({ ...newOrder, warehouse: v })}>
+                        <SelectTrigger className="h-12 bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 rounded-xl font-bold">
+                          <SelectValue placeholder="Select Warehouse" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {warehouses.map((w: any) => (
+                            <SelectItem key={w.id} value={w.id.toString()} className="text-xs font-bold uppercase">{w.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className="text-xs font-medium text-muted-foreground text-slate-500">Target Quantity</Label>
+                    <Input
+                      type="number"
+                      className="h-12 bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 rounded-xl font-bold"
+                      value={newOrder.quantity}
+                      onChange={(e) => setNewOrder({ ...newOrder, quantity: parseInt(e.target.value) || 0 })}
+                    />
                   </div>
 
                   <div className="pt-4 flex gap-4">
                     <Button variant="ghost" className="flex-1 h-12 rounded-xl font-semibold uppercase text-xs text-slate-500" onClick={() => setShowAddOrderModal(false)}>Cancel</Button>
                     <Button
                       className="flex-1 h-12 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold uppercase text-xs shadow-lg shadow-blue-200"
-                      disabled={!newOrder.recipe || createOrderMutation.isPending}
-                      onClick={() => createOrderMutation.mutate({ recipe: parseInt(newOrder.recipe), quantity: newOrder.quantity, line: newOrder.line ? parseInt(newOrder.line) : undefined })}
+                      disabled={!newOrder.recipe || !newOrder.warehouse || createOrderMutation.isPending}
+                      onClick={() => createOrderMutation.mutate({ 
+                        recipe: parseInt(newOrder.recipe), 
+                        quantity: newOrder.quantity, 
+                        line: newOrder.line ? parseInt(newOrder.line) : undefined,
+                        warehouse: parseInt(newOrder.warehouse),
+                        status: 'scheduled',
+                        start_time: new Date().toISOString() // Set a default start time
+                      })}
                     >
                       {createOrderMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create Order"}
                     </Button>

@@ -25,23 +25,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   const fetchProfile = async (token: string) => {
-    // Demo Mode Bypass
-    if (token === 'demo-token') {
-      setUser({
-        username: 'demo_admin',
-        role: 'admin',
-        email: 'demo@freshfizz.com',
-        first_name: 'Demo',
-        last_name: 'Administrator',
-        auto_approve_limit: 10000
-      });
-      setIsAuthenticated(true);
-      setIsLoading(false);
-      return;
-    }
-
     const baseUrl = import.meta.env.DEV 
-      ? 'http://127.0.0.1:8000' 
+      ? 'http://localhost:8000' 
       : 'https://manufacturingerp-production.up.railway.app';
       
     try {
