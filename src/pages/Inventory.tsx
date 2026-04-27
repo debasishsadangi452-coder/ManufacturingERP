@@ -19,6 +19,7 @@ import {
   History,
   TrendingDown,
   Warehouse as WarehouseIcon,
+  ShoppingCart,
 } from "lucide-react";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
