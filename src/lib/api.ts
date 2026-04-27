@@ -236,7 +236,7 @@ export const createRoute = (data: any) => api.post('/api/logistics/routes/', dat
 export const startRoute = (id: number) => api.post(`/api/logistics/routes/${id}/start/`);
 
 // Core / Workflow
-export const getInventoryRequests = () => api.get('/api/inventory/requests/');
+export const getInventoryRequests = () => withFallback(api.get('/api/inventory/requests/'), dummy.DUMMY_INVENTORY_REQUESTS);
 
 // Finance
 export const getBudgets = (params?: any) => withFallback(api.get('/api/finance/budgets/', { params }), dummy.DUMMY_FINANCE.budgets);

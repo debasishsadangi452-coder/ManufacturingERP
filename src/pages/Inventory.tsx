@@ -43,7 +43,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { getItems, getWarehouses, getStock, createItem, createWarehouse, getSalesOrders, getRecipes, markOrderReadyForProduction, getAvailableInventory } from "@/lib/api";
+import { getItems, getWarehouses, getStock, createItem, createWarehouse, getSalesOrders, getRecipes, markOrderReadyForProduction, getAvailableInventory, getInventoryRequests } from "@/lib/api";
 import api from "@/lib/api";
 
 interface Item {
@@ -119,8 +119,9 @@ export default function Inventory() {
 
   const { data: requests = [] } = useQuery({
     queryKey: ['inventory-requests'],
-    queryFn: async () => (await api.get('/api/inventory/requests/')).data
+    queryFn: async () => (await getInventoryRequests()).data
   });
+
 
   const { data: recipes = [] } = useQuery({
     queryKey: ['recipes'],

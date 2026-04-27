@@ -156,3 +156,27 @@ export const DUMMY_FINANCE = {
     profit: 410000
   }
 };
+
+export const DUMMY_INVENTORY_REQUESTS = [
+  { 
+    id: 1, 
+    item: 1, 
+    item_name: "Premium Cola Syrup", 
+    quantity: 1000, 
+    warehouse: 2, 
+    warehouse_name: "Raw Material Annex", 
+    status: "pending", 
+    production_order: 202401 
+  },
+  { 
+    id: 2, 
+    item: 3, 
+    item_name: "Aluminum Cans (330ml)", 
+    quantity: 50000, 
+    warehouse: 2, 
+    warehouse_name: "Raw Material Annex", 
+    status: "pending", 
+    production_order: 202402 
+  },
+];
+
