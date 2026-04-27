@@ -13,7 +13,7 @@ const api = axios.create({
 });
 
 // Demo Mode Flag - If backend is down or explicitly set
-const IS_DEMO_MODE = true; 
+const IS_DEMO_MODE = import.meta.env.PROD; 
 
 // Helper to handle fallbacks
 const withFallback = async (requestFn: () => Promise<any>, fallbackData: any) => {
