@@ -58,28 +58,58 @@ export const DUMMY_PRODUCTION_ORDERS = [
     quantity: 5000, 
     status: "running", 
     line: 1, 
-    start_time: new Date().toISOString(),
+    start_time: new Date(new Date().setHours(new Date().getHours() - 2)).toISOString(),
     warehouse: 3
   },
   { 
     id: 202402, 
     recipe: 2, 
     recipe_name: "FreshFizz Diet Sparkle",
-    quantity: 3000, 
-    status: "scheduled", 
+    quantity: 3500, 
+    status: "running", 
     line: 2, 
-    start_time: new Date(Date.now() + 86400000).toISOString(),
+    start_time: new Date(new Date().setHours(new Date().getHours() - 1)).toISOString(),
     warehouse: 3
   },
   { 
     id: 202403, 
     recipe: 1, 
     recipe_name: "FreshFizz Classic Cola",
-    quantity: 10000, 
+    quantity: 8000, 
     status: "completed", 
     line: 1, 
-    start_time: new Date(Date.now() - 86400000).toISOString(),
-    end_time: new Date(Date.now() - 72000000).toISOString(),
+    start_time: new Date(new Date().setHours(0, 0, 0, 0)).toISOString(),
+    end_time: new Date(new Date().setHours(4, 0, 0, 0)).toISOString(),
+    warehouse: 3
+  },
+  { 
+    id: 202404, 
+    recipe: 2, 
+    recipe_name: "Lemon Lime Blast",
+    quantity: 6000, 
+    status: "scheduled", 
+    line: 1, 
+    start_time: new Date(new Date().setHours(new Date().getHours() + 4)).toISOString(),
+    warehouse: 3
+  },
+  { 
+    id: 202405, 
+    recipe: 1, 
+    recipe_name: "FreshFizz Classic Cola",
+    quantity: 12000, 
+    status: "scheduled", 
+    line: 2, 
+    start_time: new Date(new Date().setHours(new Date().getHours() + 6)).toISOString(),
+    warehouse: 3
+  },
+  { 
+    id: 202406, 
+    recipe: 1, 
+    recipe_name: "Experimental Brew X",
+    quantity: 2500, 
+    status: "delayed", 
+    line: 3, 
+    start_time: new Date(new Date().setHours(new Date().getHours() - 3)).toISOString(),
     warehouse: 3
   },
 ];

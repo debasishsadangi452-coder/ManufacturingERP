@@ -16,12 +16,13 @@ const api = axios.create({
 const IS_DEMO_MODE = true; 
 
 // Helper to handle fallbacks
-const withFallback = async (request: Promise<any>, fallbackData: any) => {
+const withFallback = async (requestFn: () => Promise<any>, fallbackData: any) => {
     if (IS_DEMO_MODE) {
+        // In explicit demo mode, don't even try the network to avoid console errors
         return { data: fallbackData, status: 200 };
     }
     try {
-        const response = await request;
+        const response = await requestFn();
         if (Array.isArray(response.data) && response.data.length === 0) {
             return { data: fallbackData, status: 200 };
         }
@@ -84,22 +85,22 @@ export const login = (data: any) => api.post('/api/token/', data);
 export const register = (data: any) => api.post('/api/auth/register/', data);
 
 // Inventory
-export const getItems = () => withFallback(api.get('/api/inventory/items/'), dummy.DUMMY_ITEMS);
+export const getItems = () => withFallback(() => api.get('/api/inventory/items/'), dummy.DUMMY_ITEMS);
 export const createItem = (data: any) => api.post('/api/inventory/items/', data);
-export const getWarehouses = () => withFallback(api.get('/api/inventory/warehouses/'), dummy.DUMMY_WAREHOUSES);
+export const getWarehouses = () => withFallback(() => api.get('/api/inventory/warehouses/'), dummy.DUMMY_WAREHOUSES);
 export const createWarehouse = (data: any) => api.post('/api/inventory/warehouses/', data);
-export const getStock = () => withFallback(api.get('/api/inventory/stock/'), dummy.DUMMY_STOCK);
+export const getStock = () => withFallback(() => api.get('/api/inventory/stock/'), dummy.DUMMY_STOCK);
 export const adjustStock = (data: { item: number; warehouse: number; quantity: number }) =>
     api.post('/api/inventory/stock/adjust/', data);
 
 // Production
-export const getRecipes = () => withFallback(api.get('/api/production/recipes/'), dummy.DUMMY_RECIPES);
+export const getRecipes = () => withFallback(() => api.get('/api/production/recipes/'), dummy.DUMMY_RECIPES);
 export const createRecipe = (data: { product: number }) => api.post('/api/production/recipes/', data);
 export const updateRecipe = (id: number, data: any) => api.patch(`/api/production/recipes/${id}/`, data);
 export const deleteRecipe = (id: number) => api.delete(`/api/production/recipes/${id}/`);
 export const addRecipeIngredient = (data: { recipe: number; item: number; quantity: number }) =>
     api.post('/api/production/recipe-ingredients/', data);
-export const getProductionOrders = () => withFallback(api.get('/api/production/production-orders/'), dummy.DUMMY_PRODUCTION_ORDERS);
+export const getProductionOrders = () => withFallback(() => api.get('/api/production/production-orders/'), dummy.DUMMY_PRODUCTION_ORDERS);
 export const createProductionOrder = (data: any) => api.post('/api/production/production-orders/', data);
 export const startProductionOrder = (id: number) =>
     api.post(`/api/production/production-orders/${id}/start_work/`);
@@ -107,20 +108,20 @@ export const completeProductionOrder = (id: number) =>
     api.post(`/api/production/production-orders/${id}/complete/`);
 export const updateProductionOrder = (id: number, data: any) =>
     api.patch(`/api/production/production-orders/${id}/`, data);
-export const getProductionLines = () => withFallback(api.get('/api/production/lines/'), dummy.DUMMY_LINES);
-export const getProjectionDashboard = () => withFallback(api.get('/api/production/projection/'), dummy.DUMMY_PROJECTION);
+export const getProductionLines = () => withFallback(() => api.get('/api/production/lines/'), dummy.DUMMY_LINES);
+export const getProjectionDashboard = () => withFallback(() => api.get('/api/production/projection/'), dummy.DUMMY_PROJECTION);
 
 // Procurement
-export const getVendors = () => withFallback(api.get('/api/procurement/vendors/'), dummy.DUMMY_VENDORS);
+export const getVendors = () => withFallback(() => api.get('/api/procurement/vendors/'), dummy.DUMMY_VENDORS);
 export const createVendor = (data: any) => api.post('/api/procurement/vendors/', data);
-export const getPurchaseOrders = () => withFallback(api.get('/api/procurement/purchase-orders/'), dummy.DUMMY_PURCHASE_ORDERS);
+export const getPurchaseOrders = () => withFallback(() => api.get('/api/procurement/purchase-orders/'), dummy.DUMMY_PURCHASE_ORDERS);
 export const createPurchaseOrder = (data: any) => api.post('/api/procurement/purchase-orders/', data);
-export const getPurchaseOrderItems = () => withFallback(api.get('/api/procurement/purchase-order-items/'), []);
+export const getPurchaseOrderItems = () => withFallback(() => api.get('/api/procurement/purchase-order-items/'), []);
 export const createPurchaseOrderItem = (data: any) => api.post('/api/procurement/purchase-order-items/', data);
-export const getGoodsReceipts = () => withFallback(api.get('/api/procurement/goods-receipts/'), []);
+export const getGoodsReceipts = () => withFallback(() => api.get('/api/procurement/goods-receipts/'), []);
 export const createGoodsReceipt = (data: any) => api.post('/api/procurement/goods-receipts/', data);
 export const getVendorPrices = (params?: { vendor?: number; item?: number }) =>
-    withFallback(api.get('/api/procurement/vendor-prices/', { params }), dummy.DUMMY_VENDOR_PRICES);
+    withFallback(() => api.get('/api/procurement/vendor-prices/', { params }), dummy.DUMMY_VENDOR_PRICES);
 export const createVendorPrice = (data: any) => api.post('/api/procurement/vendor-prices/', data);
 export const updateVendorPrice = (id: number, data: any) => api.patch(`/api/procurement/vendor-prices/${id}/`, data);
 export const deleteVendorPrice = (id: number) => api.delete(`/api/procurement/vendor-prices/${id}/`);
@@ -132,17 +133,17 @@ export const approveQualityCheck = (id: number) => api.post(`/api/quality/qualit
 export const rejectQualityCheck = (id: number) => api.post(`/api/quality/quality-checks/${id}/reject/`);
 
 // Sales & Shipments
-export const getCustomers = () => withFallback(api.get('/api/sales/customers/'), dummy.DUMMY_CUSTOMERS);
+export const getCustomers = () => withFallback(() => api.get('/api/sales/customers/'), dummy.DUMMY_CUSTOMERS);
 export const createCustomer = (data: any) => api.post('/api/sales/customers/', data);
-export const getSalesOrders = () => withFallback(api.get('/api/sales/sales-orders/'), dummy.DUMMY_SALES_ORDERS);
+export const getSalesOrders = () => withFallback(() => api.get('/api/sales/sales-orders/'), dummy.DUMMY_SALES_ORDERS);
 export const createSalesOrder = (data: any) => api.post('/api/sales/sales-orders/', data);
-export const getSalesOrderItems = () => withFallback(api.get('/api/sales/sales-order-items/'), []);
+export const getSalesOrderItems = () => withFallback(() => api.get('/api/sales/sales-order-items/'), []);
 export const createSalesOrderItem = (data: any) => api.post('/api/sales/sales-order-items/', data);
-export const getShipments = () => withFallback(api.get('/api/sales/shipments/'), dummy.DUMMY_SHIPMENTS);
+export const getShipments = () => withFallback(() => api.get('/api/sales/shipments/'), dummy.DUMMY_SHIPMENTS);
 export const createShipment = (data: any) => api.post('/api/sales/shipments/', data);
 export const updateShipment = (id: number, data: any) => api.patch(`/api/sales/shipments/${id}/`, data);
 export const updateShipmentStatus = (id: number, status: string) => api.patch(`/api/sales/shipments/${id}/`, { status });
-export const getAvailableInventory = () => withFallback(api.get('/api/sales/sales-orders/available_inventory/'), []);
+export const getAvailableInventory = () => withFallback(() => api.get('/api/sales/sales-orders/available_inventory/'), []);
 export const updateSalesOrderStatus = (id: number, status: string) => api.patch(`/api/sales/sales-orders/${id}/`, { status });
 export const markOrderReadyForProduction = (id: number) => api.post(`/api/sales/sales-orders/${id}/mark_ready_for_production/`);
 export const fulfillOrder = (id: number) => api.post(`/api/sales/sales-orders/${id}/fulfill_order/`);
@@ -150,9 +151,9 @@ export const partialFulfillOrder = (id: number, items: { order_item_id: number; 
     api.post(`/api/sales/sales-orders/${id}/partial_fulfill/`, { items });
 
 // Maintenance
-export const getEquipment = () => withFallback(api.get('/api/maintenance/equipment/'), dummy.DUMMY_EQUIPMENT);
+export const getEquipment = () => withFallback(() => api.get('/api/maintenance/equipment/'), dummy.DUMMY_EQUIPMENT);
 export const createEquipment = (data: any) => api.post('/api/maintenance/equipment/', data);
-export const getMaintenanceTasks = () => withFallback(api.get('/api/maintenance/tasks/'), dummy.DUMMY_MAINTENANCE);
+export const getMaintenanceTasks = () => withFallback(() => api.get('/api/maintenance/tasks/'), dummy.DUMMY_MAINTENANCE);
 export const createMaintenanceTask = (data: any) => api.post('/api/maintenance/tasks/', data);
 export const updateMaintenanceTask = (id: number, data: any) => api.patch(`/api/maintenance/tasks/${id}/`, data);
 export const startMaintenanceTask = (id: number) => api.post(`/api/maintenance/tasks/${id}/start/`);
@@ -161,8 +162,8 @@ export const approveMaintenanceTask = (id: number, data?: any) => api.post(`/api
 export const rejectMaintenanceTask = (id: number, reason: string) => api.post(`/api/maintenance/tasks/${id}/reject/`, { rejection_reason: reason });
 
 // Workforce
-export const getEmployees = (params?: any) => withFallback(api.get('/api/workforce/employees/', { params }), dummy.DUMMY_EMPLOYEES);
-export const getEmployee = (id: number) => withFallback(api.get(`/api/workforce/employees/${id}/`), dummy.DUMMY_EMPLOYEES[0]);
+export const getEmployees = (params?: any) => withFallback(() => api.get('/api/workforce/employees/', { params }), dummy.DUMMY_EMPLOYEES);
+export const getEmployee = (id: number) => withFallback(() => api.get(`/api/workforce/employees/${id}/`), dummy.DUMMY_EMPLOYEES[0]);
 export const createEmployee = (data: any) => api.post('/api/workforce/employees/', data);
 export const updateEmployee = (id: number, data: any) => api.patch(`/api/workforce/employees/${id}/`, data);
 export const deleteEmployee = (id: number) => api.delete(`/api/workforce/employees/${id}/`);
@@ -172,14 +173,14 @@ export const clockIn = (id: number) => api.post(`/api/workforce/employees/${id}/
 export const clockOut = (id: number) => api.post(`/api/workforce/employees/${id}/clock_out/`);
 export const getEmployeesByDept = () => api.get('/api/workforce/employees/by_department/');
 export const getWorkforceAvailability = () => api.get('/api/workforce/employees/availability/');
-export const getDepartments = () => withFallback(api.get('/api/workforce/departments/'), []);
+export const getDepartments = () => withFallback(() => api.get('/api/workforce/departments/'), []);
 export const createDepartment = (data: any) => api.post('/api/workforce/departments/', data);
 export const updateDepartment = (id: number, data: any) => api.patch(`/api/workforce/departments/${id}/`, data);
 export const deleteDepartment = (id: number) => api.delete(`/api/workforce/departments/${id}/`);
 export const getJobRoles = (params?: any) => api.get('/api/workforce/job-roles/', { params });
 export const createJobRole = (data: any) => api.post('/api/workforce/job-roles/', data);
 export const updateJobRole = (id: number, data: any) => api.patch(`/api/workforce/job-roles/${id}/`, data);
-export const getShifts = () => withFallback(api.get('/api/workforce/shifts/'), []);
+export const getShifts = () => withFallback(() => api.get('/api/workforce/shifts/'), []);
 export const createShift = (data: any) => api.post('/api/workforce/shifts/', data);
 export const updateShift = (id: number, data: any) => api.patch(`/api/workforce/shifts/${id}/`, data);
 export const getShiftAssignments = (params?: any) => api.get('/api/workforce/shift-assignments/', { params });
@@ -218,7 +219,7 @@ export const exportPayroll = (month: number, year: number) => api.get('/api/work
 export const getWorkforceNotifications = (params?: any) => api.get('/api/workforce/notifications/', { params });
 export const markWorkforceNotifRead = (id: number) => api.post(`/api/workforce/notifications/${id}/mark_read/`);
 export const broadcastNotification = (data: any) => api.post('/api/workforce/notifications/broadcast/', data);
-export const getWorkforceDashboard = () => withFallback(api.get('/api/workforce/dashboard/'), {});
+export const getWorkforceDashboard = () => withFallback(() => api.get('/api/workforce/dashboard/'), {});
 export const getMyProfile = () => api.get('/api/workforce/me/profile/');
 export const getMyAttendance = (month?: number, year?: number) => api.get('/api/workforce/me/attendance/', { params: { month, year } });
 export const selfClockAction = (action: 'clock_in' | 'clock_out') => api.post('/api/workforce/me/attendance/', { action });
@@ -228,30 +229,30 @@ export const getMyShift = () => api.get('/api/workforce/me/shift/');
 export const getMyNotifications = () => api.get('/api/workforce/me/notifications/');
 
 // Logistics
-export const getVehicles = () => withFallback(api.get('/api/logistics/vehicles/'), dummy.DUMMY_VEHICLES);
+export const getVehicles = () => withFallback(() => api.get('/api/logistics/vehicles/'), dummy.DUMMY_VEHICLES);
 export const createVehicle = (data: any) => api.post('/api/logistics/vehicles/', data);
 export const dispatchVehicle = (id: number) => api.post(`/api/logistics/vehicles/${id}/dispatch/`);
-export const getRoutes = () => withFallback(api.get('/api/logistics/routes/'), dummy.DUMMY_ROUTES);
+export const getRoutes = () => withFallback(() => api.get('/api/logistics/routes/'), dummy.DUMMY_ROUTES);
 export const createRoute = (data: any) => api.post('/api/logistics/routes/', data);
 export const startRoute = (id: number) => api.post(`/api/logistics/routes/${id}/start/`);
 
 // Core / Workflow
-export const getInventoryRequests = () => withFallback(api.get('/api/inventory/requests/'), dummy.DUMMY_INVENTORY_REQUESTS);
+export const getInventoryRequests = () => withFallback(() => api.get('/api/inventory/requests/'), dummy.DUMMY_INVENTORY_REQUESTS);
 
 // Finance
-export const getBudgets = (params?: any) => withFallback(api.get('/api/finance/budgets/', { params }), dummy.DUMMY_FINANCE.budgets);
-export const getExpenseRequests = (params?: any) => withFallback(api.get('/api/finance/expenses/', { params }), dummy.DUMMY_FINANCE.expenses);
+export const getBudgets = (params?: any) => withFallback(() => api.get('/api/finance/budgets/', { params }), dummy.DUMMY_FINANCE.budgets);
+export const getExpenseRequests = (params?: any) => withFallback(() => api.get('/api/finance/expenses/', { params }), dummy.DUMMY_FINANCE.expenses);
 export const createExpenseRequest = (data: any) => api.post('/api/finance/expenses/', data);
 export const approveExpenseRequest = (id: number, data: any) => api.post(`/api/finance/expenses/${id}/approve/`, data);
 export const getFinancePayrollRecords = (params?: any) => api.get('/api/finance/payroll/', { params });
-export const getFinancialSummary = () => withFallback(api.get('/api/finance/summaries/'), dummy.DUMMY_FINANCE.summary);
-export const getFinanceDashboard = () => withFallback(api.get('/api/finance/summaries/dashboard/'), dummy.DUMMY_FINANCE.summary);
+export const getFinancialSummary = () => withFallback(() => api.get('/api/finance/summaries/'), dummy.DUMMY_FINANCE.summary);
+export const getFinanceDashboard = () => withFallback(() => api.get('/api/finance/summaries/dashboard/'), dummy.DUMMY_FINANCE.summary);
 
 // Core
-export const getNotifications = (role: string) => withFallback(api.get(`/api/core/notifications/?role=${role}`), []);
+export const getNotifications = (role: string) => withFallback(() => api.get(`/api/core/notifications/?role=${role}`), []);
 export const markNotificationRead = (id: number) => api.post(`/api/core/notifications/${id}/mark_as_read/`);
 
 // AI Assistant
 export const sendAIChat = (message: string, history: {role: string; content: string}[] = []) =>
     api.post('/api/ai/chat/', { message, history });
-export const getAIInsights = () => withFallback(api.get('/api/ai/insights/'), []);
+export const getAIInsights = () => withFallback(() => api.get('/api/ai/insights/'), []);

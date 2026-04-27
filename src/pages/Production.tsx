@@ -26,6 +26,8 @@ import {
   ClipboardList,
   FlaskConical,
   X,
+  Factory,
+  ShieldCheck,
 } from "lucide-react";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
@@ -194,6 +196,7 @@ export default function Production() {
   });
 
   const hours = Array.from({ length: 24 }, (_, i) => i);
+  const activeOrders = orders.filter((o: any) => o.status === 'running').length;
 
   const getStatusStyle = (status: string) => {
     switch (status) {
@@ -209,13 +212,13 @@ export default function Production() {
     <MainLayout title="Production" subtitle="Batch scheduling, work orders, and line performance">
       <div className="space-y-8 pb-20">
 
-        {/* Production Stats */}
+        {/* Operational Health Metrics */}
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { label: "Active Batches", value: orders.filter(o => o.status === 'running').length, icon: Activity, trend: "Normal", trendColor: "text-emerald-500" },
-            { label: "Line Utilization", value: "84%", icon: GanttChartSquare, trend: "+4%", trendUp: true },
-            { label: "Quality Pass Rate", value: "99.2%", icon: CheckCircle, trend: "Optimal", trendColor: "text-blue-500" },
-            { label: "Next Scheduled", value: "14:30", icon: Clock, sub: "Line B - Classic Cola" },
+            { label: "OEE Efficiency", value: "88.4%", icon: Activity, trend: "+2.4%", trendUp: true, color: "text-blue-500" },
+            { label: "Active Work Orders", value: activeOrders.toString(), icon: Factory, sub: "Running across 2 lines" },
+            { label: "Quality Compliance", value: "99.8%", icon: ShieldCheck, trend: "Optimal", trendColor: "text-emerald-500" },
+            { label: "Next Changeover", value: "14:30", icon: Clock, sub: "Line B - Formula v2.4" },
           ].map((stat, index) => (
             <motion.div
               key={stat.label}
@@ -223,20 +226,21 @@ export default function Production() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: index * 0.1 }}
             >
-              <Card variant="glass" className="relative group overflow-hidden hover:border-blue-500/50 transition-all duration-300">
+              <Card variant="glass" className="relative group overflow-hidden border-none bg-white dark:bg-slate-900/50 shadow-sm">
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between">
-                    <div className="space-y-1">
-                      <p className="text-xs font-medium text-muted-foreground text-slate-400">{stat.label}</p>
-                      <h3 className="kpi-value text-slate-900 dark:text-white">{stat.value}</h3>
-                      {stat.trend && (
+                    <div className="space-y-1.5">
+                      <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">{stat.label}</p>
+                      <h3 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white uppercase">{stat.value}</h3>
+                      {stat.trend ? (
                         <p className={cn("text-[10px] font-bold uppercase", stat.trendColor || (stat.trendUp ? "text-emerald-500" : "text-rose-500"))}>
-                          {stat.trend} <span className="text-slate-400">vs target</span>
+                          {stat.trend} <span className="text-slate-400 font-medium">vs shift avg</span>
                         </p>
+                      ) : (
+                        <p className="text-[10px] font-bold text-slate-400 uppercase">{stat.sub}</p>
                       )}
-                      {stat.sub && <p className="text-[10px] font-bold text-slate-400 uppercase truncate">{stat.sub}</p>}
                     </div>
-                    <div className="h-12 w-12 rounded-2xl bg-blue-600/10 text-blue-600 flex items-center justify-center group-hover:scale-110 transition-transform duration-500">
+                    <div className={cn("h-12 w-12 rounded-2xl flex items-center justify-center bg-slate-50 dark:bg-slate-950 transition-colors group-hover:bg-blue-600 group-hover:text-white", stat.color)}>
                       <stat.icon className="h-6 w-6" />
                     </div>
                   </div>
@@ -257,7 +261,13 @@ export default function Production() {
                 <span className="text-[10px] font-semibold uppercase text-blue-600 tracking-tighter">Production Date</span>
                 <span className="text-xs font-semibold text-slate-900 dark:text-white uppercase">{format(selectedDate, "MMM dd, yyyy")}</span>
               </div>
-              <Button variant="ghost" size="icon" onClick={() => setSelectedDate(prev => addDays(prev, 1))} className="h-9 w-9 rounded-lg text-slate-500">
+              <Button 
+                variant="ghost" 
+                size="icon" 
+                onClick={() => setSelectedDate(prev => addDays(prev, 1))} 
+                className="h-9 w-9 rounded-lg text-slate-500 disabled:opacity-20"
+                disabled={isSameDay(selectedDate, new Date()) || selectedDate > new Date()}
+              >
                 <ChevronRight className="h-4 w-4" />
               </Button>
             </div>
@@ -285,7 +295,13 @@ export default function Production() {
           <div className="flex items-center gap-3">
             <Button
               variant="outline"
-              className="h-9 px-4 rounded border border-border text-sm font-medium"
+              className="h-9 px-4 rounded border border-border text-sm font-medium hover:bg-amber-50 dark:hover:bg-amber-900/10 transition-colors"
+              onClick={() => {
+                toast.info("Shift Optimization Initiated", {
+                  description: "AI is analyzing batch sequences to minimize changeover latency and energy consumption.",
+                  icon: <Zap className="h-4 w-4 text-amber-500" />,
+                });
+              }}
             >
               <Zap className="mr-2 h-4 w-4 text-amber-500" /> AI Optimize
             </Button>
@@ -306,81 +322,117 @@ export default function Production() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
+              className="relative rounded-2xl border border-blue-50 dark:border-blue-900/10 bg-white dark:bg-slate-950 overflow-hidden shadow-sm"
             >
-              <Card variant="glass" className="overflow-hidden border-none shadow-none">
-                <CardContent className="p-0 overflow-x-auto">
-                  <div className="min-w-[1400px]">
-                    {/* Time Scale */}
-                    <div className="grid grid-cols-[200px_repeat(24,1fr)] bg-slate-50/50 dark:bg-slate-900/50 border-b border-blue-50 dark:border-blue-900/20">
-                      <div className="p-4 flex items-center gap-2 border-r border-blue-50 dark:border-blue-900/20">
-                        <Activity className="h-4 w-4 text-blue-600" />
-                        <span className="text-xs font-medium text-muted-foreground text-slate-500">Production Line</span>
+              <div className="overflow-x-auto overflow-y-hidden scrollbar-hide">
+                <div className="min-w-[1600px] relative">
+                  
+                  {/* Timeline Header */}
+                  <div className="sticky top-0 z-30 flex bg-slate-50/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-blue-50 dark:border-blue-900/20">
+                    <div className="w-[240px] shrink-0 p-4 border-r border-blue-50 dark:border-blue-900/20 flex items-center gap-2">
+                      <div className="h-6 w-6 rounded bg-blue-600/10 flex items-center justify-center">
+                        <Activity className="h-3.5 w-3.5 text-blue-600" />
                       </div>
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Asset Scheduler</span>
+                    </div>
+                    <div className="flex-1 grid grid-cols-[repeat(24,minmax(0,1fr))]">
                       {hours.map(h => (
-                        <div key={h} className="p-4 text-center border-r border-blue-50/30 dark:border-blue-900/10 last:border-r-0">
-                          <span className="text-[10px] font-semibold text-slate-400">{h.toString().padStart(2, '0')}:00</span>
+                        <div key={h} className="h-14 flex flex-col items-center justify-center border-r border-blue-50/30 dark:border-blue-900/5 last:border-r-0">
+                          <span className="text-[10px] font-bold text-slate-500">{h.toString().padStart(2, '0')}:00</span>
+                          <div className="mt-1 h-1 w-1 rounded-full bg-slate-200 dark:bg-slate-800" />
                         </div>
                       ))}
                     </div>
+                  </div>
 
-                    {/* Production Lines */}
+                  {/* Current Time Indicator */}
+                  {isSameDay(selectedDate, new Date()) && (
+                    <div 
+                      className="absolute top-0 bottom-0 w-px bg-rose-500 z-20 pointer-events-none"
+                      style={{ 
+                        left: `calc(240px + ${((new Date().getHours() + new Date().getMinutes() / 60) / 24) * 100}%)`,
+                        boxShadow: '0 0 8px rgba(244, 63, 94, 0.4)'
+                      }}
+                    >
+                      <div className="absolute -top-1 -left-1 h-2 w-2 rounded-full bg-rose-500" />
+                    </div>
+                  )}
+
+                  {/* Production Lines Rows */}
+                  <div className="divide-y divide-blue-50 dark:divide-blue-900/10">
                     {lines.map((line: any) => (
-                      <div key={line.id} className="grid grid-cols-[200px_repeat(24,1fr)] min-h-[100px] border-b border-blue-50 dark:border-blue-900/10 group">
-                        <div className="p-6 border-r border-blue-50 dark:border-blue-900/20 bg-white/30 dark:bg-slate-950/30 flex flex-col justify-center gap-2">
+                      <div key={line.id} className="flex min-h-[120px] group">
+                        {/* Line Sidebar (Sticky) */}
+                        <div className="sticky left-0 z-20 w-[240px] shrink-0 p-6 bg-white dark:bg-slate-950 border-r border-blue-50 dark:border-blue-900/20 flex flex-col justify-center gap-2 group-hover:bg-slate-50/50 dark:group-hover:bg-slate-900/30 transition-colors">
                           <div className="flex items-center justify-between">
-                            <span className="text-sm font-semibold text-slate-900 dark:text-white uppercase tracking-tight">{line.name}</span>
-                            <Badge variant={line.is_active ? "glass" : "destructive"} className="h-4 px-1 text-[8px] font-semibold">{line.is_active ? "LIVE" : "DOWN"}</Badge>
+                            <span className="text-sm font-bold text-slate-900 dark:text-white tracking-tight">{line.name}</span>
+                            <div className={cn(
+                              "h-1.5 w-1.5 rounded-full",
+                              line.is_active ? "bg-emerald-500 animate-pulse" : "bg-rose-500"
+                            )} />
                           </div>
                           <div className="space-y-1">
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{line.location}</p>
-                            <p className="text-[9px] font-semibold text-blue-600 dark:text-blue-400 uppercase">{line.capacity} U/HR</p>
+                            <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">{line.location}</p>
+                            <div className="flex items-center gap-2">
+                               <Badge variant="outline" className="h-4 px-1.5 text-[8px] font-bold border-blue-100 dark:border-blue-900/30 text-blue-600">
+                                  {line.capacity} U/HR
+                               </Badge>
+                               <span className="text-[8px] font-bold text-slate-300 uppercase">{line.is_active ? "Ready" : "Offline"}</span>
+                            </div>
                           </div>
                         </div>
 
-                        <div className="relative col-span-24 flex items-center p-2">
-                          {/* Subtle Grid Lines */}
-                          <div className="absolute inset-0 grid grid-cols-24 pointer-events-none">
-                            {hours.map(h => <div key={h} className="border-r border-slate-100 dark:border-slate-800/30 last:border-0" />)}
+                        {/* Timeline Track */}
+                        <div className="flex-1 relative p-4 flex items-center">
+                          {/* Grid Overlay */}
+                          <div className="absolute inset-0 grid grid-cols-[repeat(24,minmax(0,1fr))] pointer-events-none">
+                            {hours.map(h => <div key={h} className="border-r border-slate-50 dark:border-slate-900/30 last:border-0" />)}
                           </div>
 
-                          {/* Batch Blocks */}
+                          {/* Order Blocks */}
                           {orders.filter((o: any) => o.line === line.id && o.start_time && isSameDay(parseISO(o.start_time), selectedDate)).map((order: any) => {
                             const start = parseISO(order.start_time);
                             const startHour = start.getHours() + (start.getMinutes() / 60);
-                            const duration = order.quantity / (line.capacity || 100);
-
+                            // Ensure duration is at least 1 hour for visibility, capped at 24
+                            const duration = Math.min(24, Math.max(1, order.quantity / (line.capacity || 1000)));
+                            
                             return (
                               <motion.div
                                 key={order.id}
-                                initial={{ opacity: 0, scale: 0.9 }}
-                                animate={{ opacity: 1, scale: 1 }}
+                                initial={{ opacity: 0, x: 20 }}
+                                animate={{ opacity: 1, x: 0 }}
                                 className={cn(
-                                  "absolute h-14 rounded-xl border-2 flex flex-col justify-center px-4 shadow-sm group/batch transition-all hover:shadow-xl hover:-translate-y-1 z-10",
+                                  "absolute h-16 rounded-xl border-2 flex flex-col justify-center px-4 shadow-sm group/batch transition-all hover:shadow-xl hover:-translate-y-1 z-10 cursor-pointer overflow-hidden",
                                   getStatusStyle(order.status)
                                 )}
                                 style={{
                                   left: `${(startHour / 24) * 100}%`,
                                   width: `${(duration / 24) * 100}%`,
-                                  minWidth: '80px'
+                                  minWidth: '140px'
                                 }}
                               >
-                                <div className="flex items-center gap-2 mb-1 overflow-hidden">
-                                  <Package className="h-3 w-3 shrink-0" />
-                                  <span className="text-[10px] font-semibold uppercase tracking-tighter truncate">{order.recipe_name}</span>
+                                <div className="absolute top-0 left-0 w-1 h-full bg-current opacity-20" />
+                                <div className="flex items-center gap-2 mb-1.5">
+                                  <Package className="h-3.5 w-3.5 shrink-0 opacity-70" />
+                                  <span className="text-[10px] font-black uppercase tracking-tight truncate">{order.recipe_name}</span>
                                 </div>
-                                <div className="flex justify-between items-center text-[9px] font-semibold uppercase">
-                                  <span>{format(start, "HH:mm")}</span>
-                                  <span className="opacity-60">{order.quantity} U</span>
+                                <div className="flex justify-between items-center">
+                                   <div className="flex items-center gap-1.5">
+                                      <Clock className="h-2.5 w-2.5 opacity-50" />
+                                      <span className="text-[9px] font-bold">{format(start, "HH:mm")}</span>
+                                   </div>
+                                   <Badge variant="glass" className="h-4 px-1 text-[8px] border-none font-bold bg-white/20">
+                                      {order.quantity} U
+                                   </Badge>
                                 </div>
-
-                                {/* Progress bar for running batches */}
+                                
                                 {order.status === 'running' && (
-                                  <div className="absolute bottom-0 left-0 w-full h-1 bg-white/20 overflow-hidden rounded-b-lg">
-                                    <motion.div
-                                      className="h-full bg-white"
+                                  <div className="absolute bottom-0 left-0 w-full h-1 bg-white/10 overflow-hidden">
+                                    <motion.div 
+                                      className="h-full bg-white/40" 
                                       initial={{ width: "0%" }}
-                                      animate={{ width: "65%" }}
-                                      transition={{ duration: 2, repeat: Infinity, repeatType: "reverse" }}
+                                      animate={{ width: "100%" }} 
+                                      transition={{ duration: 3, repeat: Infinity }}
                                     />
                                   </div>
                                 )}
@@ -391,8 +443,8 @@ export default function Production() {
                       </div>
                     ))}
                   </div>
-                </CardContent>
-              </Card>
+                </div>
+              </div>
             </motion.div>
           )}
 
