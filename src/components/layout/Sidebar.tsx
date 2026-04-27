@@ -79,18 +79,18 @@ export function Sidebar() {
       initial={false}
       animate={{ width: collapsed ? 80 : 280 }}
       transition={{ duration: 0.3, ease: "easeOut" }}
-      className="fixed left-0 top-0 z-40 flex h-screen flex-col border-r border-blue-100 bg-white"
+      className="fixed left-0 top-0 z-40 flex h-screen flex-col border-r border-blue-100 dark:border-blue-900/50 bg-white dark:bg-slate-950 transition-colors duration-300"
     >
       {/* Logo */}
-      <div className="flex h-20 items-center justify-between px-6 border-b border-blue-50">
+      <div className="flex h-20 items-center justify-between px-6 border-b border-blue-50 dark:border-blue-900/20">
         {!collapsed && (
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-md bg-blue-600 text-white shadow-sm shadow-blue-200">
+            <div className="flex h-10 w-10 items-center justify-center rounded-md bg-blue-600 text-white shadow-sm shadow-blue-200 dark:shadow-none">
               <Factory className="h-5 w-5" />
             </div>
             <div className="flex flex-col">
-              <span className="text-sm font-bold tracking-tight text-slate-900 uppercase">FreshFizz</span>
-              <span className="text-[9px] font-bold uppercase tracking-widest text-blue-600/60">Industrial ERP</span>
+              <span className="text-sm font-bold tracking-tight text-slate-900 dark:text-white uppercase transition-colors">FreshFizz</span>
+              <span className="text-[9px] font-bold uppercase tracking-widest text-blue-600/60 dark:text-blue-400/60 transition-colors">Industrial ERP</span>
             </div>
           </div>
         )}
@@ -100,7 +100,7 @@ export function Sidebar() {
           size="icon"
           onClick={() => setCollapsed(!collapsed)}
           className={cn(
-            "h-8 w-8 text-slate-400 hover:bg-blue-50 hover:text-blue-600 transition-colors",
+            "h-8 w-8 text-slate-400 dark:text-slate-500 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 transition-colors",
             collapsed && "mx-auto"
           )}
         >
@@ -119,7 +119,7 @@ export function Sidebar() {
           return (
             <div key={groupIdx} className="space-y-1">
               {group.label && !collapsed && (
-                <span className="px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-slate-300 block">
+                <span className="px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-slate-300 dark:text-slate-600 block transition-colors">
                   {group.label}
                 </span>
               )}
@@ -134,14 +134,14 @@ export function Sidebar() {
                         className={cn(
                           "flex items-center gap-3 rounded-md px-3 py-2 text-[13px] font-bold transition-all duration-200",
                           isActive
-                            ? "bg-blue-600 text-white shadow-md shadow-blue-200"
-                            : "text-slate-500 hover:bg-blue-50/50 hover:text-blue-600"
+                            ? "bg-blue-600 text-white shadow-md shadow-blue-200 dark:shadow-none"
+                            : "text-slate-500 dark:text-slate-400 hover:bg-blue-50/50 dark:hover:bg-blue-900/20 hover:text-blue-600 dark:hover:text-blue-400"
                         )}
                       >
                         <item.icon
                           className={cn(
                             "h-4 w-4 shrink-0",
-                            isActive ? "text-white" : "text-slate-400 group-hover:text-blue-600"
+                            isActive ? "text-white" : "text-slate-400 dark:text-slate-500 group-hover:text-blue-600 dark:group-hover:text-blue-400"
                           )}
                         />
                         {!collapsed && (
@@ -149,7 +149,7 @@ export function Sidebar() {
                         )}
                         {!collapsed && item.badge && (
                           <Badge 
-                            className="ml-auto h-4 px-1 text-[9px] font-bold uppercase border-none bg-blue-100 text-blue-600"
+                            className="ml-auto h-4 px-1 text-[9px] font-bold uppercase border-none bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-blue-400 transition-colors"
                           >
                             {item.badge}
                           </Badge>
@@ -165,13 +165,13 @@ export function Sidebar() {
       </nav>
 
       {/* Logout */}
-      <div className="p-4 border-t border-blue-50">
+      <div className="p-4 border-t border-blue-50 dark:border-blue-900/20">
         <button
           onClick={handleLogout}
-          className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-[13px] font-bold text-slate-500 hover:bg-rose-50 hover:text-rose-600 transition-all duration-200"
+          className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-[13px] font-bold text-slate-500 dark:text-slate-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:text-rose-600 dark:hover:text-rose-400 transition-all duration-200"
         >
           <LogOut className="h-4 w-4 shrink-0" />
-          {!collapsed && <span className="tracking-tight text-slate-900">Logout System</span>}
+          {!collapsed && <span className="tracking-tight text-slate-900 dark:text-white transition-colors">Logout System</span>}
         </button>
       </div>
     </motion.aside>

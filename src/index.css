@@ -39,33 +39,34 @@
   }
 
   .dark {
-    --background: 222 47% 4%;
+    /* Deep Navy Industrial Dark Theme */
+    --background: 222 47% 2%;
     --foreground: 210 40% 98%;
 
-    --card: 222 47% 6%;
+    --card: 222 47% 4%;
     --card-foreground: 210 40% 98%;
 
-    --popover: 222 47% 6%;
+    --popover: 222 47% 4%;
     --popover-foreground: 210 40% 98%;
 
-    --primary: 217.2 91.2% 59.8%;
-    --primary-foreground: 222.2 47.4% 11.2%;
+    --primary: 217 91% 60%;
+    --primary-foreground: 222 47% 2%;
 
-    --secondary: 217.2 32.6% 17.5%;
+    --secondary: 222 47% 8%;
     --secondary-foreground: 210 40% 98%;
 
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
+    --muted: 222 47% 8%;
+    --muted-foreground: 215 20% 65%;
 
-    --accent: 217.2 32.6% 17.5%;
+    --accent: 222 47% 8%;
     --accent-foreground: 210 40% 98%;
 
-    --destructive: 0 62.8% 30.6%;
+    --destructive: 0 63% 31%;
     --destructive-foreground: 210 40% 98%;
 
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 224.3 76.3% 48%;
+    --border: 222 47% 12%;
+    --input: 222 47% 12%;
+    --ring: 217 91% 60%;
   }
 }
 
@@ -86,7 +87,7 @@
 
 @layer components {
   .industrial-card {
-    @apply bg-white border border-slate-200 rounded-lg shadow-sm transition-all duration-200 hover:border-blue-300 hover:shadow-md;
+    @apply bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-blue-900/50 rounded-lg shadow-sm transition-all duration-200 hover:border-blue-300 dark:hover:border-blue-700 hover:shadow-md;
   }
 
   .btn-industrial {
@@ -98,11 +99,11 @@
   }
 
   .btn-outline {
-    @apply btn-industrial border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:border-slate-300 active:scale-[0.98];
+    @apply btn-industrial border border-slate-200 dark:border-blue-900/50 bg-white dark:bg-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-blue-900/20 hover:border-slate-300 dark:hover:border-blue-700 active:scale-[0.98];
   }
 
   .data-label {
-    @apply text-[10px] font-bold uppercase tracking-widest text-slate-400;
+    @apply text-[10px] font-bold uppercase tracking-widest text-slate-400 dark:text-blue-500/60;
   }
 
   .data-value {
