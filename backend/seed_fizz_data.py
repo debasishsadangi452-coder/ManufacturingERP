@@ -107,6 +107,60 @@ def seed_fizz_data():
         }
     )
 
+    # 8. Equipment & Maintenance
+    from maintenance.models import Equipment, MaintenanceTask
+    
+    # Bottling Line A Equipment
+    filler_a, _ = Equipment.objects.get_or_create(
+        name="Rotary Filler #1 (Line A)", 
+        line=line_a, 
+        defaults={"status": "running", "health": 92, "uptime": 98.5}
+    )
+    capper_a, _ = Equipment.objects.get_or_create(
+        name="Automatic Capper #1 (Line A)", 
+        line=line_a, 
+        defaults={"status": "running", "health": 85, "uptime": 96.2}
+    )
+    
+    # Canning Line B Equipment
+    seamer_b, _ = Equipment.objects.get_or_create(
+        name="High-Speed Seamer #2 (Line B)", 
+        line=line_b, 
+        defaults={"status": "running", "health": 68, "uptime": 91.0} # Low health to trigger AI alerts
+    )
+    labeler_b, _ = Equipment.objects.get_or_create(
+        name="Sleeve Labeler #2 (Line B)", 
+        line=line_b, 
+        defaults={"status": "running", "health": 89, "uptime": 97.8}
+    )
+
+    # Maintenance Tasks
+    MaintenanceTask.objects.get_or_create(
+        equipment=seamer_b,
+        task_type="preventive",
+        priority="high",
+        defaults={
+            "status": "scheduled",
+            "assignee": "John Tech",
+            "scheduled_date": now + timedelta(days=1),
+            "estimated_duration": "4 hours",
+            "description": "Critical bearing replacement and lubrication."
+        }
+    )
+    
+    MaintenanceTask.objects.get_or_create(
+        equipment=capper_a,
+        task_type="corrective",
+        priority="medium",
+        defaults={
+            "status": "requested",
+            "assignee": "Sarah Eng",
+            "scheduled_date": now + timedelta(days=2),
+            "estimated_duration": "2 hours",
+            "description": "Sensory calibration issue reported by line operator."
+        }
+    )
+
     print("FreshFizz Seeding Complete!")
 
 if __name__ == "__main__":
