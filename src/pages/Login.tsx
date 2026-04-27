@@ -155,33 +155,6 @@ export default function Login() {
             </Button>
           </form>
 
-          <div className="mt-4">
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-border" />
-              </div>
-              <div className="relative flex justify-center">
-                <span className="bg-background px-3 text-xs text-muted-foreground">or</span>
-              </div>
-            </div>
-
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full mt-4 h-10 text-sm"
-              onClick={async () => {
-                setIsLoading(true);
-                await new Promise(resolve => setTimeout(resolve, 800));
-                await login('demo-token', 'demo-refresh');
-                toast.success("Demo mode active");
-                navigate("/");
-                setIsLoading(false);
-              }}
-              disabled={isLoading}
-            >
-              Continue as Demo User
-            </Button>
-          </div>
 
           <p className="text-center text-[11px] text-muted-foreground mt-8">
             By signing in, you agree to FreshFizz's{" "}
