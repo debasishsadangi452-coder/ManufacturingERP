@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   Search,
   Filter,
@@ -14,9 +14,20 @@ import {
   ClipboardCheck,
   Wrench,
   Calendar,
+  Zap,
+  Info,
+  MoreVertical,
+  Activity,
+  ArrowRight,
+  GanttChartSquare,
+  FlaskConical,
+  ShieldCheck,
+  ChevronLeft,
+  ChevronRight,
+  X,
 } from "lucide-react";
 import { MainLayout } from "@/components/layout/MainLayout";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -29,61 +40,44 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
-
-interface QualityTest {
-  id: string;
-  batchId: string;
-  product: string;
-  testType: string;
-  parameter: string;
-  result: string;
-  target: string;
-  status: "pass" | "fail" | "pending";
-  testedBy: string;
-  testedAt: string;
-}
-
-interface ComplianceCheck {
-  id: string;
-  standard: string;
-  category: string;
-  status: "compliant" | "non-compliant" | "pending-review";
-  lastAudit: string;
-  nextAudit: string;
-  score: number;
-}
-
-const qualityTests: QualityTest[] = [
-  { id: "1", batchId: "BTH-001", product: "Fizz Classic (500ml)", testType: "Physical", parameter: "Carbonation Level", result: "3.8 Vol", target: "3.5-4.0 Vol", status: "pass", testedBy: "Sarah M.", testedAt: "10:30 AM" },
-  { id: "2", batchId: "BTH-001", product: "Fizz Classic (500ml)", testType: "Chemical", parameter: "Brix Level", result: "11.2%", target: "11.0-11.5%", status: "pass", testedBy: "Sarah M.", testedAt: "10:35 AM" },
-  { id: "3", batchId: "BTH-002", product: "Lemonade Fizz (1L)", testType: "Microbiological", parameter: "Total Plate Count", result: "45 CFU/g", target: "<100 CFU/g", status: "pass", testedBy: "John D.", testedAt: "11:00 AM" },
-  { id: "4", batchId: "BTH-003", product: "Ginger Fizz (330ml)", testType: "Chemical", parameter: "pH Level", result: "3.2", target: "2.8-3.0", status: "fail", testedBy: "Mike R.", testedAt: "11:15 AM" },
-  { id: "5", batchId: "BTH-004", product: "Diet Fizz (500ml)", testType: "Physical", parameter: "Clarity", result: "Pending", target: "Clear", status: "pending", testedBy: "-", testedAt: "-" },
-];
-
-const complianceChecks: ComplianceCheck[] = [
-  { id: "1", standard: "HACCP", category: "Food Safety", status: "compliant", lastAudit: "2024-01-15", nextAudit: "2024-07-15", score: 98 },
-  { id: "2", standard: "GMP", category: "Manufacturing", status: "compliant", lastAudit: "2024-02-01", nextAudit: "2024-08-01", score: 95 },
-  { id: "3", standard: "FSMA", category: "Food Safety", status: "pending-review", lastAudit: "2023-12-10", nextAudit: "2024-06-10", score: 92 },
-  { id: "4", standard: "ISO 22000", category: "Quality Management", status: "compliant", lastAudit: "2024-01-20", nextAudit: "2025-01-20", score: 96 },
-  { id: "5", standard: "FDA 21 CFR", category: "Regulatory", status: "non-compliant", lastAudit: "2024-02-15", nextAudit: "2024-03-15", score: 78 },
-];
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { 
+  getQualityChecks, 
+  createQualityCheck, 
+  approveQualityCheck, 
+  rejectQualityCheck, 
+  getProductionOrders, 
+  getMaintenanceTasks, 
+  approveMaintenanceTask, 
+  rejectMaintenanceTask 
+} from "@/lib/api";
 
 const statusConfig = {
-  pass: { label: "Pass", variant: "success" as const, icon: CheckCircle },
-  fail: { label: "Fail", variant: "destructive" as const, icon: XCircle },
-  pending: { label: "Pending", variant: "secondary" as const, icon: Clock },
-  compliant: { label: "Compliant", variant: "success" as const },
-  "non-compliant": { label: "Non-Compliant", variant: "destructive" as const },
-  "pending-review": { label: "Pending Review", variant: "warning" as const },
+  pass: { label: "Pass", color: "bg-emerald-500/10 text-emerald-500 border-emerald-500/20", icon: CheckCircle },
+  fail: { label: "Fail", color: "bg-rose-500/10 text-rose-500 border-rose-500/20", icon: XCircle },
+  pending: { label: "Pending", color: "bg-amber-500/10 text-amber-500 border-amber-500/20", icon: Clock },
 };
-
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getQualityChecks, createQualityCheck, approveQualityCheck, rejectQualityCheck, getProductionOrders, getMaintenanceTasks, approveMaintenanceTask, rejectMaintenanceTask } from "@/lib/api";
 
 export default function Quality() {
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
+  const [activeTab, setActiveTab] = useState("tests");
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [schedulingTask, setSchedulingTask] = useState<any>(null);
+  const [scheduleData, setScheduleData] = useState({
+    scheduled_date: new Date().toISOString().slice(0, 16),
+    assignee: "",
+    estimated_duration: "1h"
+  });
+
+  const [newCheck, setNewCheck] = useState({
+    production_order: "",
+    test_type: "System Check",
+    parameter: "General Inspection",
+    result: "",
+    target: "Standard Approval",
+    remarks: "",
+  });
 
   // Queries
   const { data: qualityChecks = [], isLoading: checksLoading } = useQuery({
@@ -96,12 +90,17 @@ export default function Quality() {
     queryFn: async () => (await getProductionOrders()).data
   });
 
+  const { data: maintenanceTasks = [] } = useQuery({
+    queryKey: ['maintenance-tasks'],
+    queryFn: async () => (await getMaintenanceTasks()).data
+  });
+
   // Mutations
   const approveMutation = useMutation({
     mutationFn: approveQualityCheck,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['quality-checks'] });
-      toast.success("Check Approved");
+      toast.success("Check Approved & Sealed");
     }
   });
 
@@ -109,7 +108,7 @@ export default function Quality() {
     mutationFn: rejectQualityCheck,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['quality-checks'] });
-      toast.error("Check Rejected");
+      toast.error("Check Flagged as Non-Compliant");
     }
   });
 
@@ -118,13 +117,8 @@ export default function Quality() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['quality-checks'] });
       setIsDialogOpen(false);
-      toast.success("Quality Check Created");
+      toast.success("Telemetry Record Created");
     }
-  });
-
-  const { data: maintenanceTasks = [] } = useQuery({
-    queryKey: ['maintenance-tasks'],
-    queryFn: async () => (await getMaintenanceTasks()).data
   });
 
   const approveMaintenanceMutation = useMutation({
@@ -132,211 +126,199 @@ export default function Quality() {
       approveMaintenanceTask(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['maintenance-tasks'] });
-      toast.success("Maintenance Approved and Scheduled");
+      toast.success("Maintenance Sequence Scheduled");
       setSchedulingTask(null);
-    },
-    onError: (error: any) => {
-      toast.error("Approval Failed", { description: error.response?.data?.error || "Check your scheduling details" });
     }
-  });
-
-  const [schedulingTask, setSchedulingTask] = useState<any>(null);
-  const [scheduleData, setScheduleData] = useState({
-    scheduled_date: new Date().toISOString().slice(0, 16),
-    assignee: "",
-    estimated_duration: "1h"
-  });
-
-  const rejectMaintenanceMutation = useMutation({
-    mutationFn: (id: string) => rejectMaintenanceTask(parseInt(id), "Request rejected by quality"),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['maintenance-tasks'] });
-      toast.error("Maintenance Rejected");
-    }
-  });
-
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [newCheck, setNewCheck] = useState({
-    production_order: "",
-    test_type: "System Check",
-    parameter: "General Inspection",
-    result: "",
-    target: "Standard Approval",
-    remarks: "",
   });
 
   const stats = {
     testsToday: qualityChecks.length,
     passRate: (qualityChecks.filter((c: any) => c.status === 'approved').length / (qualityChecks.length || 1) * 100).toFixed(1),
     pendingTests: qualityChecks.filter((c: any) => c.status === 'pending').length,
-    failedTests: qualityChecks.filter((c: any) => c.status === 'rejected').length,
-    pendingMaintenance: maintenanceTasks.filter((t: any) => (t.status === 'completed' && !t.is_approved) || t.status === 'requested').length,
+    criticalAlerts: maintenanceTasks.filter((t: any) => t.priority === 'urgent' && t.status === 'requested').length,
   };
 
   return (
-    <MainLayout title="Quality Control" subtitle="Monitor quality tests and compliance standards">
-      <div className="space-y-6">
-        {/* Stats Cards */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <MainLayout title="Quality Assurance" subtitle="Real-time sensory telemetry & compliance verification">
+      <div className="space-y-8 pb-20">
+        
+        {/* Quality Stats */}
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { label: "Tests Today", value: stats.testsToday, icon: Beaker, variant: "default" as const },
-            { label: "Pass Rate", value: `${stats.passRate}%`, icon: CheckCircle, variant: "success" as const },
-            { label: "Pending Tests", value: stats.pendingTests, icon: Clock, variant: "warning" as const },
-            { label: "Failed Tests", value: stats.failedTests, icon: XCircle, variant: "destructive" as const },
+            { label: "Tests Conducted", value: stats.testsToday, icon: FlaskConical, trend: "Normal", trendColor: "text-emerald-500" },
+            { label: "Global Pass Rate", value: `${stats.passRate}%`, icon: ShieldCheck, trend: "Optimal", trendColor: "text-blue-500" },
+            { label: "Pending Verification", value: stats.pendingTests, icon: Clock, trend: "Requires Action", trendColor: "text-amber-500" },
+            { label: "Critical Flags", value: stats.criticalAlerts, icon: AlertTriangle, trend: "Immediate Attention", trendColor: "text-rose-500" },
           ].map((stat, index) => (
-            <motion.div
-              key={stat.label}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
+            <motion.div 
+              key={stat.label} 
+              initial={{ opacity: 0, y: 20 }} 
+              animate={{ opacity: 1, y: 0 }} 
               transition={{ delay: index * 0.1 }}
             >
-              <Card variant="glass" className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-muted-foreground">{stat.label}</p>
-                    <p className="text-2xl font-bold text-foreground mt-1">{stat.value}</p>
+              <Card variant="glass" className="relative group overflow-hidden hover:border-blue-500/50 transition-all duration-300">
+                <CardContent className="p-6">
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-1">
+                      <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">{stat.label}</p>
+                      <h3 className="text-3xl font-black tracking-tighter text-slate-900 dark:text-white">{stat.value}</h3>
+                      <p className={cn("text-[10px] font-bold uppercase", stat.trendColor)}>
+                        {stat.trend}
+                      </p>
+                    </div>
+                    <div className="h-12 w-12 rounded-2xl bg-blue-600/10 text-blue-600 flex items-center justify-center group-hover:scale-110 transition-transform duration-500">
+                      <stat.icon className="h-6 w-6" />
+                    </div>
                   </div>
-                  <div className={cn(
-                    "rounded-xl p-3",
-                    stat.variant === "default" && "bg-muted/50 text-muted-foreground",
-                    stat.variant === "success" && "bg-success/10 text-success",
-                    stat.variant === "warning" && "bg-warning/10 text-warning",
-                    stat.variant === "destructive" && "bg-destructive/10 text-destructive",
-                  )}>
-                    <stat.icon className="h-5 w-5" />
-                  </div>
-                </div>
+                </CardContent>
               </Card>
             </motion.div>
           ))}
         </div>
 
-        {/* Tabs */}
-        <Tabs defaultValue="tests" className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <TabsList className="bg-card/50">
-              <TabsTrigger value="tests" className="gap-2">
-                <Beaker className="h-4 w-4" />
-                Quality Tests
-              </TabsTrigger>
-              <TabsTrigger value="compliance" className="gap-2">
-                <Shield className="h-4 w-4" />
-                Compliance
-              </TabsTrigger>
-              <TabsTrigger value="traceability" className="gap-2">
-                <ClipboardCheck className="h-4 w-4" />
-                Traceability
-              </TabsTrigger>
-              <TabsTrigger value="maintenance" className="gap-2">
-                <Wrench className="h-4 w-4" />
-                Maintenance
-                {stats.pendingMaintenance > 0 && (
-                  <Badge variant="destructive" className="ml-1 px-1.5 py-0 h-4 min-w-4 flex items-center justify-center text-[10px]">
-                    {stats.pendingMaintenance}
-                  </Badge>
-                )}
-              </TabsTrigger>
-            </TabsList>
-            <div className="flex items-center gap-3">
-              <div className="relative w-64">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  placeholder="Search..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-10 bg-card/50"
+        {/* Tactical Controls */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 bg-white dark:bg-slate-900/50 p-6 rounded-2xl border border-blue-50 dark:border-blue-900/20 backdrop-blur-sm shadow-sm">
+           <div className="flex flex-wrap items-center gap-4">
+              <div className="relative w-full sm:w-64">
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <Input 
+                  placeholder="Search Batch or Parameter..." 
+                  value={searchQuery} 
+                  onChange={(e) => setSearchQuery(e.target.value)} 
+                  className="pl-12 h-11 bg-slate-100 dark:bg-slate-950 border-transparent rounded-xl text-xs font-bold"
                 />
               </div>
-              <Button variant="premium" size="sm" onClick={() => setIsDialogOpen(true)}>
-                <Plus className="mr-2 h-4 w-4" />
-                New Test
-              </Button>
-            </div>
-          </div>
 
-          <TabsContent value="tests">
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
+              <div className="flex bg-slate-100 dark:bg-slate-950 p-1 rounded-xl">
+                {[
+                  { id: "tests", label: "Inspections", icon: Beaker },
+                  { id: "compliance", label: "Compliance", icon: ShieldCheck },
+                  { id: "maintenance", label: "Approvals", icon: Wrench },
+                ].map((tab) => (
+                  <Button 
+                    key={tab.id} 
+                    variant={activeTab === tab.id ? "default" : "ghost"} 
+                    size="sm" 
+                    onClick={() => setActiveTab(tab.id)}
+                    className={cn(
+                      "rounded-lg px-4 h-9 text-[11px] font-black uppercase tracking-wider transition-all",
+                      activeTab === tab.id ? "bg-white dark:bg-slate-800 text-blue-600 shadow-sm" : "text-slate-500"
+                    )}
+                  >
+                    <tab.icon className="h-3.5 w-3.5 mr-2" />
+                    {tab.label}
+                  </Button>
+                ))}
+              </div>
+           </div>
+
+           <div className="flex items-center gap-3">
+             <Button 
+              variant="outline" 
+              className="h-11 px-6 rounded-xl border-blue-100 dark:border-blue-900/50 text-blue-600 dark:text-blue-400 font-black text-[10px] uppercase tracking-[0.2em] hover:bg-blue-50 dark:hover:bg-blue-900/20"
+              onClick={() => toast.info("Generating Quality Ledger...")}
+             >
+                <Download className="mr-2 h-4 w-4" /> Ledger
+             </Button>
+             <Button 
+              className="h-11 px-8 rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-200 dark:shadow-none font-black text-[10px] uppercase tracking-[0.2em]"
+              onClick={() => setIsDialogOpen(true)}
+             >
+                <Plus className="mr-2 h-4 w-4" /> New Test
+             </Button>
+          </div>
+        </div>
+
+        {/* Content Area */}
+        <AnimatePresence mode="wait">
+          {activeTab === "tests" && (
+            <motion.div 
+              key="tests-grid"
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="space-y-6"
             >
-              <Card variant="glass">
-                <CardHeader className="pb-4">
-                  <CardTitle className="text-lg font-semibold">Recent Quality Tests</CardTitle>
-                </CardHeader>
-                <CardContent className="p-0">
-                  <div className="overflow-x-auto">
-                    <table className="data-table">
+               <Card variant="glass" className="overflow-hidden border-none shadow-none">
+                <CardContent className="p-0 overflow-x-auto">
+                  <div className="min-w-[1000px]">
+                    <table className="w-full text-left border-collapse">
                       <thead>
-                        <tr>
-                          <th>Batch / Product</th>
-                          <th>Test Type</th>
-                          <th>Parameter</th>
-                          <th>Result</th>
-                          <th>Target</th>
-                          <th>Status</th>
-                          <th>Tested By</th>
+                        <tr className="bg-slate-50/50 dark:bg-slate-900/50 border-b border-blue-50 dark:border-blue-900/10">
+                          <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Batch Identifier</th>
+                          <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Tactical Parameter</th>
+                          <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 text-center">Measured Result</th>
+                          <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 text-center">Target Range</th>
+                          <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Verification</th>
+                          <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 text-right">Sequence</th>
                         </tr>
                       </thead>
-                      <tbody>
-                        {(qualityChecks || []).map((test: any, index: number) => {
+                      <tbody className="divide-y divide-blue-50 dark:divide-blue-900/10">
+                        {qualityChecks.map((test: any) => {
                           const status = test.status === 'approved' ? 'pass' : test.status === 'rejected' ? 'fail' : 'pending';
-                          const config = (statusConfig as any)[status] || statusConfig.pending;
-                          const StatusIcon = config.icon || Clock;
+                          const config = statusConfig[status as keyof typeof statusConfig];
+                          const StatusIcon = config.icon;
                           
                           return (
-                            <motion.tr
-                              key={test.id}
-                              initial={{ opacity: 0, x: -20 }}
-                              animate={{ opacity: 1, x: 0 }}
-                              transition={{ delay: index * 0.05 }}
-                            >
-                              <td>
-                                <div className="flex flex-col">
-                                  <span className="font-medium text-foreground">PO #{test.production_order || 'N/A'}</span>
-                                  <span className="text-xs text-muted-foreground">ID: {test.id}</span>
-                                </div>
-                              </td>
-                              <td>
-                                <Badge variant="glass">System Check</Badge>
-                              </td>
-                              <td>
-                                <span className="text-sm text-foreground">General Inspection</span>
-                              </td>
-                              <td>
-                                <span className={cn(
-                                  "text-sm font-medium",
-                                  status === "pass" && "text-success",
-                                  status === "fail" && "text-destructive",
-                                  status === "pending" && "text-muted-foreground"
-                                )}>
-                                  {test.remarks || 'No remarks'}
-                                </span>
-                              </td>
-                              <td>
-                                <span className="text-sm text-muted-foreground">Standard Approval</span>
-                              </td>
-                              <td>
-                                <Badge variant={config.variant}>
-                                  <StatusIcon className="mr-1 h-3 w-3" />
-                                  {config.label}
-                                </Badge>
-                              </td>
-                              <td>
-                                <div className="flex flex-col">
-                                  <span className="text-sm text-foreground">Inspector</span>
-                                  <span className="text-xs text-muted-foreground">
-                                    {test.inspected_at ? new Date(test.inspected_at).toLocaleTimeString() : 'N/A'}
-                                  </span>
-                                </div>
-                              </td>
-                              <td>
-                                {test.status === 'pending' && (
-                                  <div className="flex gap-1">
-                                    <Button size="sm" variant="success" onClick={() => approveMutation.mutate(test.id)}>Approve</Button>
-                                    <Button size="sm" variant="destructive" onClick={() => rejectMutation.mutate(test.id)}>Reject</Button>
+                            <motion.tr key={test.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="hover:bg-blue-50/20 dark:hover:bg-blue-900/10 transition-colors group">
+                               <td className="px-6 py-5">
+                                  <div className="flex flex-col">
+                                    <span className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-tight">PO-{test.production_order || 'N/A'}</span>
+                                    <span className="text-[9px] font-bold text-blue-600/60 uppercase tracking-widest">ID: QTC-{test.id}</span>
                                   </div>
-                                )}
-                              </td>
+                               </td>
+                               <td className="px-6 py-5">
+                                  <div className="flex flex-col">
+                                    <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">System Check</span>
+                                    <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">General Inspection</span>
+                                  </div>
+                               </td>
+                               <td className="px-6 py-5 text-center">
+                                  <span className={cn(
+                                    "text-xs font-black uppercase tracking-widest",
+                                    status === 'pass' ? "text-emerald-500" : status === 'fail' ? "text-rose-500" : "text-amber-500"
+                                  )}>
+                                    {test.remarks || 'Pending Analysis'}
+                                  </span>
+                               </td>
+                               <td className="px-6 py-5 text-center">
+                                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Standard Approval</span>
+                               </td>
+                               <td className="px-6 py-5">
+                                  <div className={cn(
+                                    "inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border",
+                                    config.color
+                                  )}>
+                                    <StatusIcon className="mr-1.5 h-3 w-3" />
+                                    {config.label}
+                                  </div>
+                               </td>
+                               <td className="px-6 py-5 text-right">
+                                  <div className="flex items-center justify-end gap-2">
+                                     {test.status === 'pending' && (
+                                       <>
+                                         <Button 
+                                          variant="ghost" 
+                                          size="sm" 
+                                          className="h-8 rounded-lg text-emerald-600 hover:bg-emerald-50 font-black text-[9px] uppercase tracking-widest"
+                                          onClick={() => approveMutation.mutate(test.id)}
+                                         >
+                                           Seal
+                                         </Button>
+                                         <Button 
+                                          variant="ghost" 
+                                          size="sm" 
+                                          className="h-8 rounded-lg text-rose-600 hover:bg-rose-50 font-black text-[9px] uppercase tracking-widest"
+                                          onClick={() => rejectMutation.mutate(test.id)}
+                                         >
+                                           Flag
+                                         </Button>
+                                       </>
+                                     )}
+                                     <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-blue-600">
+                                       <Info className="h-4 w-4" />
+                                     </Button>
+                                  </div>
+                               </td>
                             </motion.tr>
                           );
                         })}
@@ -344,300 +326,181 @@ export default function Quality() {
                     </table>
                   </div>
                 </CardContent>
-              </Card>
+               </Card>
             </motion.div>
-          </TabsContent>
+          )}
 
-          <TabsContent value="compliance">
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
+          {activeTab === "maintenance" && (
+            <motion.div 
+              key="maintenance-approvals"
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="space-y-6"
             >
-              <Card variant="glass">
-                <CardHeader className="pb-4">
-                  <CardTitle className="text-lg font-semibold">Compliance Standards</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {complianceChecks.map((check, index) => (
-                      <motion.div
-                        key={check.id}
-                        initial={{ opacity: 0, scale: 0.95 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        transition={{ delay: index * 0.1 }}
-                        className="rounded-xl border border-border/50 bg-card/50 p-4"
-                      >
-                        <div className="flex items-start justify-between mb-4">
-                          <div>
-                            <h3 className="text-lg font-semibold text-foreground">{check.standard}</h3>
-                            <p className="text-sm text-muted-foreground">{check.category}</p>
-                          </div>
-                          <Badge variant={statusConfig[check.status].variant}>
-                            {statusConfig[check.status].label}
-                          </Badge>
-                        </div>
-                        <div className="space-y-3">
-                          <div>
-                            <div className="flex items-center justify-between text-sm mb-1">
-                              <span className="text-muted-foreground">Compliance Score</span>
-                              <span className={cn(
-                                "font-semibold",
-                                check.score >= 90 && "text-success",
-                                check.score >= 80 && check.score < 90 && "text-warning",
-                                check.score < 80 && "text-destructive"
-                              )}>
-                                {check.score}%
-                              </span>
-                            </div>
-                            <Progress
-                              value={check.score}
-                              className={cn(
-                                "h-2",
-                                check.score >= 90 && "[&>div]:bg-success",
-                                check.score >= 80 && check.score < 90 && "[&>div]:bg-warning",
-                                check.score < 80 && "[&>div]:bg-destructive"
-                              )}
-                            />
-                          </div>
-                          <div className="flex justify-between text-xs text-muted-foreground">
-                            <span>Last: {check.lastAudit}</span>
-                            <span>Next: {check.nextAudit}</span>
-                          </div>
-                        </div>
-                      </motion.div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-          </TabsContent>
-
-          <TabsContent value="traceability">
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-            >
-              <Card variant="glass" className="p-12 text-center">
-                <ClipboardCheck className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
-                <h3 className="text-lg font-semibold text-foreground mb-2">Batch Traceability</h3>
-                <p className="text-muted-foreground mb-4">Track the complete journey of any batch from raw materials to finished product</p>
-                <Button variant="premium">
-                  <Search className="mr-2 h-4 w-4" />
-                  Search Batch
-                </Button>
-              </Card>
-            </motion.div>
-          </TabsContent>
-
-          <TabsContent value="maintenance">
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-            >
-              <Card variant="glass">
-                <CardHeader className="pb-4">
-                  <CardTitle className="text-lg font-semibold">Maintenance Approvals</CardTitle>
-                </CardHeader>
-                <CardContent className="p-0">
-                  <div className="overflow-x-auto">
-                    <table className="data-table">
-                      <thead>
-                        <tr>
-                          <th>Equipment</th>
-                          <th>Type</th>
-                          <th>Status</th>
-                          <th>Duration / Date</th>
-                          <th>Initiated By</th>
-                          <th>Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {maintenanceTasks.filter((t: any) => (t.status === 'completed' && !t.is_approved) || t.status === 'requested').length === 0 ? (
-                          <tr>
-                            <td colSpan={6} className="text-center py-8 text-muted-foreground">
-                              No pending maintenance approvals
-                            </td>
+               <Card variant="glass" className="overflow-hidden border-none shadow-none">
+                <CardContent className="p-0 overflow-x-auto">
+                   <div className="min-w-[1000px]">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="bg-slate-50/50 dark:bg-slate-900/50 border-b border-blue-50 dark:border-blue-900/10">
+                            <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Critical Asset</th>
+                            <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Sequence Type</th>
+                            <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Tactical Status</th>
+                            <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Scheduling</th>
+                            <th className="px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 text-right">Intervention</th>
                           </tr>
-                        ) : (
-                          maintenanceTasks.filter((t: any) => (t.status === 'completed' && !t.is_approved) || t.status === 'requested').map((task: any, index: number) => (
-                            <motion.tr
-                              key={task.id}
-                              initial={{ opacity: 0, x: -20 }}
-                              animate={{ opacity: 1, x: 0 }}
-                              transition={{ delay: index * 0.05 }}
-                            >
-                              <td>
-                                <div className="flex flex-col">
-                                  <span className="font-medium text-foreground">{task.equipment_name}</span>
-                                  <span className="text-xs text-muted-foreground">ID: {task.id}</span>
-                                </div>
-                              </td>
-                              <td className="capitalize">
-                                <div>{task.task_type}</div>
-                                {task.description && <div className="text-[10px] text-muted-foreground italic truncate max-w-[150px]" title={task.description}>"{task.description}"</div>}
-                              </td>
-                              <td>
-                                <Badge variant={task.status === 'requested' ? "warning" : "success"}>
-                                  {task.status === 'requested' ? "Requested" : "Work Completed"}
-                                </Badge>
-                              </td>
-                              <td>
-                                <div className="flex flex-col text-sm">
-                                  {task.status === 'completed' && task.completed_at ? (
-                                    <span className="text-foreground">Completed: {format(new Date(task.completed_at), "HH:mm")}</span>
-                                  ) : task.scheduled_date ? (
-                                    <span className="text-foreground">Scheduled: {format(new Date(task.scheduled_date), "MMM d, HH:mm")}</span>
-                                  ) : (
-                                    <span className="text-warning italic">ASAP / Unscheduled</span>
-                                  )}
-                                </div>
-                              </td>
-                               <td>{task.initiated_by_name || task.assignee || 'Production'}</td>
-                              <td>
-                                <div className="flex gap-2">
-                                    <Button 
-                                      size="sm" 
-                                      variant="success" 
-                                      className="h-7 text-xs" 
-                                      onClick={() => {
-                                        if (task.status === 'requested') {
-                                          setSchedulingTask(task);
-                                        } else {
-                                          approveMaintenanceMutation.mutate({ id: task.id });
-                                        }
-                                      }}
-                                    >
-                                      {task.status === 'requested' ? "Schedule & Approve" : "Final Approve"}
-                                    </Button>
-                                  <Button 
-                                    size="sm" 
-                                    variant="destructive" 
-                                    onClick={() => rejectMaintenanceMutation.mutate(task.id)}
-                                  >
-                                    Reject
-                                  </Button>
-                                </div>
-                              </td>
-                            </motion.tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
+                        </thead>
+                        <tbody className="divide-y divide-blue-50 dark:divide-blue-900/10">
+                          {maintenanceTasks.filter((t: any) => (t.status === 'completed' && !t.is_approved) || t.status === 'requested').map((task: any) => (
+                             <motion.tr key={task.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="hover:bg-blue-50/20 dark:hover:bg-blue-900/10 transition-colors group">
+                                <td className="px-6 py-5">
+                                   <div className="flex flex-col">
+                                      <span className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-tight">{task.equipment_name}</span>
+                                      <span className="text-[9px] font-bold text-blue-600/60 uppercase tracking-widest">ID: ASSET-{task.id}</span>
+                                   </div>
+                                </td>
+                                <td className="px-6 py-5">
+                                   <Badge variant="glass" className="h-5 px-2 text-[9px] font-black uppercase">{task.task_type}</Badge>
+                                </td>
+                                <td className="px-6 py-5">
+                                   <div className={cn(
+                                     "inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider",
+                                     task.status === 'requested' ? "bg-amber-500/10 text-amber-500" : "bg-emerald-500/10 text-emerald-500"
+                                   )}>
+                                      {task.status === 'requested' ? "Requisitioned" : "Execution Finished"}
+                                   </div>
+                                </td>
+                                <td className="px-6 py-5">
+                                   <div className="flex items-center gap-2 text-xs font-black text-slate-500 dark:text-slate-400 uppercase">
+                                      <Clock className="h-3.5 w-3.5" />
+                                      {task.scheduled_date ? format(new Date(task.scheduled_date), "MMM d, HH:mm") : "IMMEDIATE"}
+                                   </div>
+                                </td>
+                                <td className="px-6 py-5 text-right">
+                                   <div className="flex items-center justify-end gap-2">
+                                      <Button 
+                                        size="sm" 
+                                        className="h-8 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-black text-[9px] uppercase tracking-widest"
+                                        onClick={() => {
+                                          if (task.status === 'requested') setSchedulingTask(task);
+                                          else approveMaintenanceMutation.mutate({ id: task.id });
+                                        }}
+                                      >
+                                        Authorize
+                                      </Button>
+                                      <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-rose-600">
+                                        <XCircle className="h-4 w-4" />
+                                      </Button>
+                                   </div>
+                                </td>
+                             </motion.tr>
+                          ))}
+                        </tbody>
+                      </table>
+                   </div>
                 </CardContent>
-              </Card>
+               </Card>
             </motion.div>
-          </TabsContent>
-        </Tabs>
+          )}
+        </AnimatePresence>
       </div>
 
-      {/* Scheduling Dialog for Maintenance Requests */}
-      <Dialog open={!!schedulingTask} onOpenChange={(open) => !open && setSchedulingTask(null)}>
-        <DialogContent className="sm:max-w-[425px] bg-card/95 backdrop-blur-xl border-border/50">
+      {/* Re-styled Modals */}
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <DialogContent className="sm:max-w-[425px] bg-slate-900/95 backdrop-blur-xl border-blue-900/20 text-white">
           <DialogHeader>
-            <DialogTitle>Assign Maintenance Time</DialogTitle>
+            <DialogTitle className="text-xl font-black uppercase tracking-tight">Technical Inspection</DialogTitle>
+            <DialogDescription className="text-[10px] font-bold text-blue-400 uppercase tracking-widest">Initialize quality verification sequence</DialogDescription>
           </DialogHeader>
-          <div className="py-4 space-y-4">
-            <div className="space-y-2">
-              <Label>Scheduled Date & Time</Label>
-              <div className="relative">
-                <Input 
-                  type="datetime-local" 
-                  value={scheduleData.scheduled_date}
-                  onChange={(e) => setScheduleData({...scheduleData, scheduled_date: e.target.value})}
-                  onClick={(e) => e.currentTarget.showPicker()}
-                  className="pl-10 text-white cursor-pointer"
+          <div className="grid gap-6 py-6">
+             <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Target Batch</Label>
+                <Select onValueChange={(v) => setNewCheck({...newCheck, production_order: v})}>
+                  <SelectTrigger className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold">
+                    <SelectValue placeholder="Select Production Run" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-slate-900 border-blue-900/30">
+                    {productionOrders.map((po: any) => (
+                      <SelectItem key={po.id} value={po.id.toString()} className="text-xs font-bold uppercase">PO #{po.id} - {po.recipe_name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+             </div>
+             <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Measured Value</Label>
+                  <Input 
+                    placeholder="e.g. 11.2%" 
+                    className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold"
+                    value={newCheck.result}
+                    onChange={(e) => setNewCheck({...newCheck, result: e.target.value})}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Target Spec</Label>
+                  <Input 
+                    className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold"
+                    value={newCheck.target}
+                    onChange={(e) => setNewCheck({...newCheck, target: e.target.value})}
+                  />
+                </div>
+             </div>
+             <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Tactical Observations</Label>
+                <Textarea 
+                  className="bg-slate-950 border-blue-900/30 rounded-xl font-bold min-h-[100px]"
+                  placeholder="Record deviations or sensory notes..."
+                  value={newCheck.remarks}
+                  onChange={(e) => setNewCheck({...newCheck, remarks: e.target.value})}
                 />
-                <Calendar className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground pointer-events-none" />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label>Assignee (Technician)</Label>
-              <Input 
-                placeholder="Manager Name" 
-                value={scheduleData.assignee}
-                onChange={(e) => setScheduleData({...scheduleData, assignee: e.target.value})}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Estimated Duration</Label>
-              <Input 
-                placeholder="e.g. 1h 30m" 
-                value={scheduleData.estimated_duration}
-                onChange={(e) => setScheduleData({...scheduleData, estimated_duration: e.target.value})}
-              />
-            </div>
+             </div>
           </div>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setSchedulingTask(null)}>Cancel</Button>
+          <DialogFooter className="gap-2">
+            <Button variant="ghost" onClick={() => setIsDialogOpen(false)} className="h-12 rounded-xl font-black uppercase text-xs text-slate-400">Cancel</Button>
             <Button 
-              variant="premium" 
-              onClick={() => approveMaintenanceMutation.mutate({ 
-                id: schedulingTask.id, 
-                ...scheduleData 
-              })}
-              disabled={approveMaintenanceMutation.isPending}
+              className="h-12 flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black uppercase text-xs"
+              onClick={() => createMutation.mutate(newCheck)}
             >
-              {approveMaintenanceMutation.isPending && <Clock className="h-4 w-4 animate-spin mr-2" />}
-              Confirm & Schedule
+              Submit Sequence
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-[425px] bg-card/95 backdrop-blur-xl border-border/50">
+
+      <Dialog open={!!schedulingTask} onOpenChange={(open) => !open && setSchedulingTask(null)}>
+        <DialogContent className="sm:max-w-[425px] bg-slate-900/95 backdrop-blur-xl border-blue-900/20 text-white">
           <DialogHeader>
-            <DialogTitle>New Quality Check</DialogTitle>
+            <DialogTitle className="text-xl font-black uppercase tracking-tight">Authorization Sequence</DialogTitle>
+            <DialogDescription className="text-[10px] font-bold text-blue-400 uppercase tracking-widest">Assign deployment window for asset maintenance</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="space-y-2">
-              <Label>Production Order</Label>
-              <Select onValueChange={(v) => setNewCheck({...newCheck, production_order: v})}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select Order" />
-                </SelectTrigger>
-                <SelectContent>
-                  {productionOrders.map((po: any) => (
-                    <SelectItem key={po.id} value={po.id.toString()}>PO #{po.id} - {po.recipe_name || 'Generic'}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label>Test Type</Label>
+          <div className="grid gap-6 py-6">
+             <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Intervention Window</Label>
                 <Input 
-                  value={newCheck.test_type}
-                  onChange={(e) => setNewCheck({...newCheck, test_type: e.target.value})}
+                  type="datetime-local" 
+                  className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold"
+                  value={scheduleData.scheduled_date}
+                  onChange={(e) => setScheduleData({...scheduleData, scheduled_date: e.target.value})}
                 />
-              </div>
-              <div className="space-y-2">
-                <Label>Parameter</Label>
+             </div>
+             <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400">Field Engineer</Label>
                 <Input 
-                  value={newCheck.parameter}
-                  onChange={(e) => setNewCheck({...newCheck, parameter: e.target.value})}
+                  placeholder="Technician Assignment" 
+                  className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold"
+                  value={scheduleData.assignee}
+                  onChange={(e) => setScheduleData({...scheduleData, assignee: e.target.value})}
                 />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label>Target Value</Label>
-              <Input 
-                value={newCheck.target}
-                onChange={(e) => setNewCheck({...newCheck, target: e.target.value})}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Remarks</Label>
-              <Textarea 
-                placeholder="Observed results or comments..."
-                value={newCheck.remarks}
-                onChange={(e) => setNewCheck({...newCheck, remarks: e.target.value})}
-              />
-            </div>
+             </div>
           </div>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setIsDialogOpen(false)}>Cancel</Button>
-            <Button variant="premium" onClick={() => createMutation.mutate(newCheck)}>Submit Test</Button>
+          <DialogFooter className="gap-2">
+             <Button variant="ghost" onClick={() => setSchedulingTask(null)} className="h-12 rounded-xl font-black uppercase text-xs text-slate-400">Abort</Button>
+             <Button 
+              className="h-12 flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black uppercase text-xs"
+              onClick={() => approveMaintenanceMutation.mutate({ id: schedulingTask.id, ...scheduleData })}
+             >
+               Authorize & Sync
+             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
