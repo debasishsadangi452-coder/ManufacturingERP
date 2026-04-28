@@ -503,7 +503,10 @@ export default function Production() {
                                   <div className="flex items-start justify-between gap-2 overflow-hidden">
                                     <div className="flex flex-col gap-0.5 overflow-hidden">
                                       <span className="text-[11px] font-black uppercase truncate">
-                                        {items.find((i: any) => i.id === order.recipe_info?.product)?.name || order.product_name || order.recipe_info?.name || "Production Batch"}
+                                        {items.find((i: any) => String(i.id) === String(order.recipe_info?.product))?.name || 
+                                         order.product_name || 
+                                         order.recipe_info?.name || 
+                                         "Production Batch"}
                                       </span>
                                       <span className="text-[9px] font-bold opacity-60 uppercase tracking-tighter">ID: PRD-{order.id}</span>
                                     </div>
@@ -742,7 +745,7 @@ export default function Production() {
                     <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
                       {recipes.map((r: any) => (
                         <SelectItem key={r.id} value={r.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">
-                          {items.find((i: any) => i.id === r.product)?.name || `Formula v${r.id}`}
+                          {items.find((i: any) => String(i.id) === String(r.product))?.name || r.name || `Formula v${r.id}`}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -835,7 +838,7 @@ export default function Production() {
                       <SelectValue placeholder="Select finished good..." />
                     </SelectTrigger>
                     <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
-                      {items.filter((i: any) => i.is_finished_good).map((item: any) => (
+                      {items.filter((i: any) => i.category === "finished_good").map((item: any) => (
                         <SelectItem key={item.id} value={item.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">{item.name}</SelectItem>
                       ))}
                     </SelectContent>
