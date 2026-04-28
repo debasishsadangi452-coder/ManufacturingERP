@@ -43,7 +43,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { getItems, getWarehouses, getStock, createItem, createWarehouse, getSalesOrders, getRecipes, markOrderReadyForProduction, getAvailableInventory, getInventoryRequests } from "@/lib/api";
+import { getItems, getWarehouses, getStock, createItem, createWarehouse, getSalesOrders, getRecipes, markOrderReadyForProduction, getAvailableInventory, getInventoryRequests, getProductionLines } from "@/lib/api";
 import api from "@/lib/api";
 
 interface Item {
@@ -84,7 +84,7 @@ export default function Inventory() {
   const { user } = useAuth();
   const canModifyInventory = user?.role === 'admin' || user?.role === 'store';
 
-  const [activeView, setActiveView] = useState<"items" | "warehouses" | "requests" | "fulfillment">("items");
+  const [activeView, setActiveView] = useState<"items" | "warehouses" | "requests">("items");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [filterStatus, setFilterStatus] = useState<string>("all");
@@ -95,7 +95,7 @@ export default function Inventory() {
   const [showTransferModal, setShowTransferModal] = useState(false);
   const [transferData, setTransferData] = useState({ item: "", from: "", to: "", qty: 1 });
   const [transferDestination, setTransferDestination] = useState("");
-  const [newItem, setNewItem] = useState({ name: "", category: "raw_material", unit: "Units" });
+  const [newItem, setNewItem] = useState({ name: "", category: "raw_material", unit: "Units", production_line: "" });
   const [newWarehouse, setNewWarehouse] = useState({ name: "", location: "", capacity: "" });
   const [fulfilledRequests, setFulfilledRequests] = useState<Set<number>>(new Set());
 
@@ -136,6 +136,11 @@ export default function Inventory() {
     queryFn: async () => (await getAvailableInventory()).data
   });
 
+  const { data: productionLines = [] } = useQuery({
+    queryKey: ['production-lines'],
+    queryFn: async () => (await getProductionLines()).data
+  });
+
   // Mutations
   const addItemMutation = useMutation({
     mutationFn: createItem,
@@ -144,7 +149,7 @@ export default function Inventory() {
       queryClient.invalidateQueries({ queryKey: ['stock'] });
       toast.success("Item Added", { description: "New SKU is now registered in inventory" });
       setShowAddModal(false);
-      setNewItem({ name: "", category: "raw_material", unit: "Units" });
+      setNewItem({ name: "", category: "raw_material", unit: "Units", production_line: "" });
     },
     onError: () => {
       toast.error("Failed to add item", { description: "Please check the details and try again." });
@@ -274,7 +279,6 @@ export default function Inventory() {
                 { id: "items", label: "Inventory", icon: Package },
                 { id: "warehouses", label: "Facilities", icon: Building2 },
                 { id: "requests", label: "Requests", icon: History },
-                { id: "fulfillment", label: "Sales Ready", icon: ShoppingCart },
               ].map((tab) => (
                 <Button 
                   key={tab.id}
@@ -411,8 +415,8 @@ export default function Inventory() {
                                       <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400"><MoreHorizontal className="h-4 w-4" /></Button>
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align="end" className="industrial-card">
-                                      <DropdownMenuItem className="text-xs font-bold uppercase"><Boxes className="mr-2 h-3.5 w-3.5" /> Adjustment</DropdownMenuItem>
-                                      <DropdownMenuItem className="text-xs font-bold uppercase"><History className="mr-2 h-3.5 w-3.5" /> History</DropdownMenuItem>
+                                      <DropdownMenuItem className="text-xs font-bold uppercase" onClick={() => { setTransferData({ ...transferData, item: item.id.toString(), from: item.warehouses[0]?.warehouse?.toString() || "" }); setShowTransferModal(true); }}><Boxes className="mr-2 h-3.5 w-3.5" /> Adjustment</DropdownMenuItem>
+                                      <DropdownMenuItem className="text-xs font-bold uppercase" onClick={() => toast.info("Movement History", { description: `Showing audit trail for ${item.name}` })}><History className="mr-2 h-3.5 w-3.5" /> History</DropdownMenuItem>
                                     </DropdownMenuContent>
                                   </DropdownMenu>
                                 </div>
@@ -701,9 +705,9 @@ export default function Inventory() {
                           <SelectTrigger className="h-12 bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 rounded-xl font-bold">
                             <SelectValue />
                           </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="raw_material" className="text-xs font-bold uppercase">Raw Material</SelectItem>
-                            <SelectItem value="finished_good" className="text-xs font-bold uppercase">Finished Good</SelectItem>
+                          <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
+                            <SelectItem value="raw_material" className="text-xs font-bold uppercase text-foreground hover:bg-muted focus:bg-muted">Raw Material</SelectItem>
+                            <SelectItem value="finished_good" className="text-xs font-bold uppercase text-foreground hover:bg-muted focus:bg-muted">Finished Good</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
@@ -715,6 +719,20 @@ export default function Inventory() {
                           onChange={(e) => setNewItem({ ...newItem, unit: e.target.value })}
                         />
                       </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label className="text-xs font-medium text-muted-foreground text-slate-500">Production Line</Label>
+                      <Select value={newItem.production_line} onValueChange={(v) => setNewItem({ ...newItem, production_line: v })}>
+                        <SelectTrigger className="h-12 bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 rounded-xl font-bold">
+                          <SelectValue placeholder="Select production line (optional)" />
+                        </SelectTrigger>
+                        <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
+                          {productionLines.map((line: any) => (
+                            <SelectItem key={line.id} value={line.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">{line.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
 
                     <div className="pt-4 flex gap-4">
