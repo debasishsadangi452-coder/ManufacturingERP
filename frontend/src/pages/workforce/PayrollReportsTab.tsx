@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Download, BarChart2, TrendingUp, Users } from "lucide-react";
+import { Download, BarChart2, TrendingUp, Users, AlertTriangle, Check } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
