@@ -2,7 +2,7 @@
 
 FreshFizz is a state-of-the-art Enterprise Resource Planning (ERP) and Manufacturing Execution System (MES) designed specifically for beverage and liquid manufacturing plants. It leverage real-time data and AI-driven insights to optimize production, manage inventory, and streamline supply chain operation.
 
-- **Dashboard**: Real-time overview of production metrics, quality rates, and inventory alerts.
+- **Dashboard**: Real-time overview of production metrics, quality ratesx, and inventory alerts.
 - **Production Management**: Track active batches, manage production lines, and monitor OEE (Overall Equipment Effectiveness).
 - **Inventory Control**: Comprehensive tracking of raw materials and finished goods with AI-powered low-stock alerts.
 - **Procurement & Vendors**: Manage supplier relationships, purchase orders, and price catalogs.
