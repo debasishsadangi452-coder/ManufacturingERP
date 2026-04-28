@@ -104,8 +104,12 @@ export default function Quality() {
       toast.success("Check Approved & Sealed");
     },
     onError: (error: any) => {
-      const msg = error.response?.data?.detail || error.response?.data?.error || "Failed to approve check.";
+      const data = error.response?.data;
+      const msg = typeof data === "object"
+        ? Object.values(data).flat().join(" ")
+        : data?.detail || data?.error || "Failed to approve check.";
       toast.error("Seal failed", { description: msg });
+      console.error("Approve error:", data);
     }
   });
 
@@ -116,8 +120,12 @@ export default function Quality() {
       toast.error("Check Flagged as Non-Compliant");
     },
     onError: (error: any) => {
-      const msg = error.response?.data?.detail || error.response?.data?.error || "Failed to reject check.";
+      const data = error.response?.data;
+      const msg = typeof data === "object"
+        ? Object.values(data).flat().join(" ")
+        : data?.detail || data?.error || "Failed to reject check.";
       toast.error("Flag failed", { description: msg });
+      console.error("Reject error:", data);
     }
   });
 
@@ -285,6 +293,9 @@ export default function Quality() {
                           const config = statusConfig[status as keyof typeof statusConfig];
                           const StatusIcon = config.icon;
                           
+                          const linkedPO = productionOrders.find((po: any) => po.id === test.production_order);
+                          const poCompleted = linkedPO?.status === 'completed';
+
                           return (
                             <motion.tr key={test.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="hover:bg-blue-50/20 dark:hover:bg-blue-900/10 transition-colors group">
                                <td className="px-6 py-5">
@@ -320,14 +331,15 @@ export default function Quality() {
                                   </div>
                                </td>
                                <td className="px-6 py-5 text-right">
-                                  <div className="flex items-center justify-end gap-2">
+                                  <div className="flex flex-col items-end gap-1">
                                      {test.status === 'pending' && (
-                                       <>
+                                       <div className="flex items-center gap-2">
                                          <Button
                                           variant="ghost"
                                           size="sm"
-                                          className="h-8 rounded-lg text-emerald-600 hover:bg-emerald-50 font-semibold text-[9px] uppercase tracking-widest"
-                                          disabled={approveMutation.isPending}
+                                          title={!poCompleted ? "Production order must be completed first" : "Approve this check"}
+                                          className="h-8 rounded-lg text-emerald-600 hover:bg-emerald-50 font-semibold text-[9px] uppercase tracking-widest disabled:opacity-40 disabled:cursor-not-allowed"
+                                          disabled={approveMutation.isPending || !poCompleted}
                                           onClick={() => approveMutation.mutate(Number(test.id))}
                                          >
                                            Seal
@@ -335,13 +347,17 @@ export default function Quality() {
                                          <Button
                                           variant="ghost"
                                           size="sm"
-                                          className="h-8 rounded-lg text-rose-600 hover:bg-rose-50 font-semibold text-[9px] uppercase tracking-widest"
-                                          disabled={rejectMutation.isPending}
+                                          title={!poCompleted ? "Production order must be completed first" : "Reject this check"}
+                                          className="h-8 rounded-lg text-rose-600 hover:bg-rose-50 font-semibold text-[9px] uppercase tracking-widest disabled:opacity-40 disabled:cursor-not-allowed"
+                                          disabled={rejectMutation.isPending || !poCompleted}
                                           onClick={() => rejectMutation.mutate(Number(test.id))}
                                          >
                                            Flag
                                          </Button>
-                                       </>
+                                       </div>
+                                     )}
+                                     {test.status === 'pending' && !poCompleted && (
+                                       <span className="text-[9px] text-amber-500 font-semibold uppercase tracking-wider">Awaiting PO completion</span>
                                      )}
                                      <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-blue-600">
                                        <Info className="h-4 w-4" />
