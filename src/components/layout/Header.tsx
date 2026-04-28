@@ -45,27 +45,27 @@ export function Header({ title, subtitle }: HeaderProps) {
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-white/95 dark:bg-card/95 backdrop-blur px-6 gap-4">
+    <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-white/95 dark:bg-card/95 backdrop-blur px-6 gap-4">
       {/* Page Title */}
       <div className="flex items-center gap-3 min-w-0">
         <div className="min-w-0">
-          <h1 className="text-base font-semibold text-foreground leading-none truncate">{title}</h1>
+          <h1 className="text-xl font-bold text-foreground leading-tight truncate">{title}</h1>
           {subtitle && (
-            <p className="text-xs text-muted-foreground leading-none mt-1 truncate">{subtitle}</p>
+            <p className="text-sm text-muted-foreground leading-none mt-0.5 truncate">{subtitle}</p>
           )}
         </div>
       </div>
 
       {/* Right Actions */}
-      <div className="flex items-center gap-1 shrink-0">
+      <div className="flex items-center gap-1.5 shrink-0">
         {/* Search */}
         <div className="hidden md:block mr-2">
           <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               type="search"
               placeholder="Search..."
-              className="h-8 w-52 pl-8 text-sm bg-muted border-0 focus-visible:ring-1 focus-visible:ring-primary rounded"
+              className="h-9 w-56 pl-9 text-sm bg-muted border-0 focus-visible:ring-1 focus-visible:ring-primary rounded-lg"
             />
           </div>
         </div>
@@ -75,9 +75,9 @@ export function Header({ title, subtitle }: HeaderProps) {
           variant="ghost"
           size="icon"
           onClick={toggleTheme}
-          className="h-8 w-8 text-muted-foreground hover:text-foreground"
+          className="h-9 w-9 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg"
         >
-          {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          {isDark ? <Sun className="h-4.5 w-4.5" /> : <Moon className="h-4.5 w-4.5" />}
         </Button>
 
         {/* Notifications */}
@@ -86,29 +86,29 @@ export function Header({ title, subtitle }: HeaderProps) {
             <Button
               variant="ghost"
               size="icon"
-              className="relative h-8 w-8 text-muted-foreground hover:text-foreground"
+              className="relative h-9 w-9 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg"
             >
-              <Bell className="h-4 w-4" />
+              <Bell className="h-4.5 w-4.5" />
               {unreadCount > 0 && (
-                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-card" />
+                <span className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-white dark:ring-card" />
               )}
             </Button>
           </PopoverTrigger>
           <PopoverContent
-            className="w-80 p-0 rounded-md shadow-lg border border-border"
+            className="w-88 p-0 rounded-lg shadow-xl border border-border"
             align="end"
             sideOffset={8}
           >
-            <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-              <span className="text-sm font-semibold text-foreground">Notifications</span>
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-border">
+              <span className="text-base font-semibold text-foreground">Notifications</span>
               {unreadCount > 0 && (
-                <span className="text-xs font-medium text-muted-foreground">{unreadCount} unread</span>
+                <span className="erp-count-badge">{unreadCount}</span>
               )}
             </div>
             <div className="max-h-80 overflow-y-auto">
               {notifications.length === 0 ? (
                 <div className="py-10 text-center">
-                  <Bell className="h-8 w-8 mx-auto text-muted-foreground/30 mb-2" />
+                  <Bell className="h-9 w-9 mx-auto text-muted-foreground/30 mb-2" />
                   <p className="text-sm text-muted-foreground">No notifications</p>
                 </div>
               ) : (
@@ -116,25 +116,25 @@ export function Header({ title, subtitle }: HeaderProps) {
                   <div
                     key={n.id}
                     className={cn(
-                      "flex gap-3 px-4 py-3 border-b border-border last:border-0 cursor-pointer hover:bg-muted/50 transition-colors",
+                      "flex gap-3 px-5 py-3.5 border-b border-border last:border-0 cursor-pointer hover:bg-muted/50 transition-colors",
                       !n.is_read && "bg-primary/5"
                     )}
                     onClick={() => !n.is_read && markReadMutation.mutate(n.id)}
                   >
                     {notifIcon(n.type)}
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm text-foreground leading-snug">{n.message}</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">
+                      <p className="text-sm font-medium text-foreground leading-snug">{n.message}</p>
+                      <p className="text-xs text-muted-foreground mt-1">
                         {format(new Date(n.created_at), "dd MMM, HH:mm")}
                       </p>
                     </div>
-                    {!n.is_read && <div className="h-2 w-2 rounded-full bg-primary shrink-0 mt-1.5" />}
+                    {!n.is_read && <div className="h-2.5 w-2.5 rounded-full bg-primary shrink-0 mt-1.5" />}
                   </div>
                 ))
               )}
             </div>
-            <div className="px-4 py-2.5 border-t border-border">
-              <button className="text-xs font-medium text-primary hover:underline w-full text-center">
+            <div className="px-5 py-3 border-t border-border">
+              <button className="text-sm font-medium text-primary hover:underline w-full text-center">
                 View all notifications
               </button>
             </div>
@@ -142,15 +142,15 @@ export function Header({ title, subtitle }: HeaderProps) {
         </Popover>
 
         {/* User */}
-        <div className="flex items-center gap-2 ml-1 pl-2 border-l border-border">
-          <div className="h-7 w-7 rounded bg-primary/10 flex items-center justify-center text-primary text-xs font-semibold">
+        <div className="flex items-center gap-2.5 ml-1 pl-3 border-l border-border">
+          <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center text-primary-foreground text-sm font-bold">
             {user?.username?.substring(0, 2).toUpperCase() || "U"}
           </div>
           <div className="hidden sm:block">
-            <p className="text-xs font-semibold text-foreground leading-none">{user?.username || "User"}</p>
-            <p className="text-[10px] capitalize text-muted-foreground leading-none mt-0.5">{user?.role || "—"}</p>
+            <p className="text-sm font-semibold text-foreground leading-none">{user?.username || "User"}</p>
+            <p className="text-xs capitalize text-muted-foreground leading-none mt-0.5">{user?.role || "—"}</p>
           </div>
-          <ChevronDown className="h-3 w-3 text-muted-foreground" />
+          <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
         </div>
       </div>
     </header>

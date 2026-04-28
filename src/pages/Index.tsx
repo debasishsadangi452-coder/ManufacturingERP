@@ -45,12 +45,12 @@ const Index = () => {
       title="Operations Dashboard"
       subtitle={today}
     >
-      <div className="space-y-6 pb-8">
+      <div className="space-y-7 pb-8">
 
         {/* System Status Bar */}
-        <div className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-card border border-border rounded-md text-xs text-muted-foreground">
-          <div className="flex items-center gap-1.5 font-medium text-emerald-700">
-            <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+        <div className="flex items-center gap-3 px-5 py-3 bg-white dark:bg-card border border-border rounded-lg text-sm text-muted-foreground shadow-sm">
+          <div className="flex items-center gap-2 font-semibold text-emerald-700 dark:text-emerald-400">
+            <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
             All systems operational
           </div>
           <span className="text-border">·</span>
@@ -58,8 +58,8 @@ const Index = () => {
           <span className="text-border">·</span>
           <span>Plant: <strong className="text-foreground">FreshFizz Bangalore</strong></span>
           <span className="text-border">·</span>
-          <Clock className="h-3 w-3" />
-          <span>{format(new Date(), "HH:mm")}</span>
+          <Clock className="h-3.5 w-3.5" />
+          <span className="font-medium">{format(new Date(), "HH:mm")}</span>
         </div>
 
         {/* Quick Actions */}
@@ -126,9 +126,9 @@ const Index = () => {
             <OEEGauge />
 
             {/* Snapshot table */}
-            <div className="bg-white dark:bg-card border border-border rounded-md shadow-sm">
-              <div className="px-5 py-3 border-b border-border">
-                <p className="text-sm font-semibold text-foreground">Performance Snapshot</p>
+            <div className="bg-white dark:bg-card border border-border rounded-lg shadow-sm">
+              <div className="px-5 py-4 border-b border-border">
+                <p className="text-base font-semibold text-foreground">Performance Snapshot</p>
               </div>
               <div className="divide-y divide-border">
                 {[
@@ -138,9 +138,9 @@ const Index = () => {
                   { label: "Avg. Changeover Time", value: "42 min", status: "warn" },
                   { label: "Energy Consumption", value: "1.24 kWh/u", status: "ok" },
                 ].map((row) => (
-                  <div key={row.label} className="flex items-center justify-between px-5 py-2.5">
-                    <span className="text-xs text-muted-foreground">{row.label}</span>
-                    <span className={`text-xs font-semibold tabular-nums ${row.status === "warn" ? "text-amber-600" : "text-foreground"}`}>
+                  <div key={row.label} className="flex items-center justify-between px-5 py-3">
+                    <span className="text-sm text-muted-foreground">{row.label}</span>
+                    <span className={`text-sm font-semibold tabular-nums ${row.status === "warn" ? "text-amber-600" : "text-foreground"}`}>
                       {row.value}
                     </span>
                   </div>

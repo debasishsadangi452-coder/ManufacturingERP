@@ -87,52 +87,52 @@ export function Sidebar() {
     <aside
       className={cn(
         "fixed left-0 top-0 z-40 flex h-screen flex-col bg-[hsl(var(--sidebar-background))] border-r border-[hsl(var(--sidebar-border))] transition-all duration-200",
-        collapsed ? "w-[60px]" : "w-[240px]"
+        collapsed ? "w-[68px]" : "w-[260px]"
       )}
     >
       {/* Brand */}
       <div className={cn(
-        "flex h-14 items-center border-b border-[hsl(var(--sidebar-border))]",
-        collapsed ? "justify-center px-3" : "justify-between px-4"
+        "flex h-16 items-center border-b border-[hsl(var(--sidebar-border))]",
+        collapsed ? "justify-center px-3" : "justify-between px-5"
       )}>
         {!collapsed && (
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-primary">
-              <Droplets className="h-4 w-4 text-white" />
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary shadow-lg shadow-primary/30">
+              <Droplets className="h-5 w-5 text-white" />
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-white leading-none truncate">FreshFizz</p>
-              <p className="text-[10px] text-[hsl(var(--sidebar-foreground))] opacity-60 leading-none mt-0.5 truncate">Beverage ERP</p>
+              <p className="text-base font-bold text-white leading-none truncate">FreshFizz</p>
+              <p className="text-xs text-[hsl(var(--sidebar-foreground))] opacity-60 leading-none mt-0.5 truncate">Beverage ERP</p>
             </div>
           </div>
         )}
         {collapsed && (
-          <div className="flex h-7 w-7 items-center justify-center rounded bg-primary">
-            <Droplets className="h-4 w-4 text-white" />
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary shadow-lg shadow-primary/30">
+            <Droplets className="h-5 w-5 text-white" />
           </div>
         )}
         <button
           onClick={() => setCollapsed(!collapsed)}
           className={cn(
-            "flex h-6 w-6 shrink-0 items-center justify-center rounded text-[hsl(var(--sidebar-foreground))] opacity-50 hover:opacity-100 hover:bg-[hsl(var(--sidebar-accent))] transition-all",
+            "flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[hsl(var(--sidebar-foreground))] opacity-50 hover:opacity-100 hover:bg-[hsl(var(--sidebar-accent))] transition-all",
             collapsed && "hidden"
           )}
         >
-          <ChevronLeft className="h-3.5 w-3.5" />
+          <ChevronLeft className="h-4 w-4" />
         </button>
       </div>
 
       {collapsed && (
         <button
           onClick={() => setCollapsed(false)}
-          className="flex h-8 items-center justify-center text-[hsl(var(--sidebar-foreground))] opacity-50 hover:opacity-100 hover:bg-[hsl(var(--sidebar-accent))] transition-all border-b border-[hsl(var(--sidebar-border))]"
+          className="flex h-9 items-center justify-center text-[hsl(var(--sidebar-foreground))] opacity-50 hover:opacity-100 hover:bg-[hsl(var(--sidebar-accent))] transition-all border-b border-[hsl(var(--sidebar-border))]"
         >
-          <ChevronRight className="h-3.5 w-3.5" />
+          <ChevronRight className="h-4 w-4" />
         </button>
       )}
 
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto py-3 scrollbar-hide">
+      <nav className="flex-1 overflow-y-auto py-4 scrollbar-hide">
         {navGroups.map((group, groupIdx) => {
           const visibleItems = group.items.filter(item =>
             !item.roles || (user && item.roles.includes(user.role))
@@ -140,16 +140,16 @@ export function Sidebar() {
           if (visibleItems.length === 0) return null;
 
           return (
-            <div key={groupIdx} className="mb-1">
+            <div key={groupIdx} className="mb-2">
               {group.label && !collapsed && (
-                <p className="px-4 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[hsl(var(--sidebar-foreground))] opacity-40">
+                <p className="px-4 py-2 text-xs font-bold uppercase tracking-widest text-[hsl(var(--sidebar-foreground))] opacity-35">
                   {group.label}
                 </p>
               )}
               {group.label && collapsed && (
-                <div className="mx-3 my-1.5 border-t border-[hsl(var(--sidebar-border))]" />
+                <div className="mx-3 my-2 border-t border-[hsl(var(--sidebar-border))]" />
               )}
-              <ul className="space-y-0.5 px-2">
+              <ul className="space-y-1 px-2">
                 {visibleItems.map((item) => {
                   const isActive = location.pathname === item.path;
                   return (
@@ -158,22 +158,22 @@ export function Sidebar() {
                         to={item.path}
                         title={collapsed ? item.title : undefined}
                         className={cn(
-                          "flex items-center gap-2.5 rounded px-2 py-2 text-sm font-medium transition-colors group",
+                          "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all group",
                           isActive
-                            ? "bg-primary text-white"
+                            ? "bg-primary text-white shadow-md shadow-primary/25"
                             : "text-[hsl(var(--sidebar-foreground))] hover:bg-[hsl(var(--sidebar-accent))] hover:text-[hsl(var(--sidebar-accent-foreground))]",
                           collapsed && "justify-center px-2"
                         )}
                       >
                         <item.icon className={cn(
-                          "h-4 w-4 shrink-0",
+                          "h-4.5 w-4.5 shrink-0",
                           isActive ? "text-white" : "opacity-70 group-hover:opacity-100"
                         )} />
                         {!collapsed && (
-                          <span className="truncate flex-1">{item.title}</span>
+                          <span className="truncate flex-1 text-[0.875rem]">{item.title}</span>
                         )}
                         {!collapsed && item.badge && (
-                          <span className="ml-auto text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400">
+                          <span className="ml-auto text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-400">
                             {item.badge}
                           </span>
                         )}
@@ -188,15 +188,15 @@ export function Sidebar() {
       </nav>
 
       {/* User Profile & Logout */}
-      <div className="border-t border-[hsl(var(--sidebar-border))] p-2 space-y-1">
+      <div className="border-t border-[hsl(var(--sidebar-border))] p-3 space-y-1">
         {!collapsed && user && (
-          <div className="flex items-center gap-2.5 px-2 py-2 rounded hover:bg-[hsl(var(--sidebar-accent))] transition-colors">
-            <div className="h-7 w-7 shrink-0 rounded bg-primary/20 flex items-center justify-center text-primary text-xs font-semibold">
+          <div className="flex items-center gap-3 px-2 py-2.5 rounded-lg hover:bg-[hsl(var(--sidebar-accent))] transition-colors">
+            <div className="h-8 w-8 shrink-0 rounded-lg bg-primary flex items-center justify-center text-white text-sm font-bold">
               {user.username.substring(0, 2).toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold text-white truncate leading-none">{user.username}</p>
-              <p className="text-[10px] capitalize text-[hsl(var(--sidebar-foreground))] opacity-50 leading-none mt-0.5 truncate">{user.role}</p>
+              <p className="text-sm font-semibold text-white truncate leading-none">{user.username}</p>
+              <p className="text-xs capitalize text-[hsl(var(--sidebar-foreground))] opacity-60 leading-none mt-0.5 truncate">{user.role}</p>
             </div>
           </div>
         )}

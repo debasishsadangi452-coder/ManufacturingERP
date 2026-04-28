@@ -37,23 +37,23 @@ export function MetricCard({
 
   return (
     <div className={cn(
-      "bg-white dark:bg-card border border-border rounded-md shadow-sm p-4 flex items-start gap-3 border-l-2",
+      "bg-white dark:bg-card border border-border rounded-lg shadow-sm p-5 flex items-start gap-4 border-l-[3px]",
       styles.accent
     )}>
-      <div className={cn("h-9 w-9 shrink-0 rounded flex items-center justify-center", styles.icon)}>
-        <Icon className="h-4.5 w-4.5" />
+      <div className={cn("h-11 w-11 shrink-0 rounded-lg flex items-center justify-center", styles.icon)}>
+        <Icon className="h-5 w-5" />
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-xs text-muted-foreground font-medium truncate">{title}</p>
-        <p className="kpi-value text-xl mt-0.5 text-foreground">
-          {value}{unit && <span className="text-sm font-normal text-muted-foreground ml-1">{unit}</span>}
+        <p className="text-sm text-muted-foreground font-medium truncate">{title}</p>
+        <p className="kpi-value mt-1 text-foreground">
+          {value}{unit && <span className="text-base font-normal text-muted-foreground ml-1">{unit}</span>}
         </p>
         {change !== undefined && (
           <div className={cn(
-            "flex items-center gap-1 mt-1 text-xs font-medium",
+            "flex items-center gap-1 mt-1.5 text-sm font-medium",
             isPositive ? "text-emerald-600" : isNegative ? "text-red-500" : "text-muted-foreground"
           )}>
-            {isPositive ? <TrendingUp className="h-3 w-3" /> : isNegative ? <TrendingDown className="h-3 w-3" /> : <Minus className="h-3 w-3" />}
+            {isPositive ? <TrendingUp className="h-3.5 w-3.5" /> : isNegative ? <TrendingDown className="h-3.5 w-3.5" /> : <Minus className="h-3.5 w-3.5" />}
             <span>{isPositive && "+"}{change}%</span>
             {changeLabel && <span className="text-muted-foreground font-normal">{changeLabel}</span>}
           </div>

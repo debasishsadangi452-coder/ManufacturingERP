@@ -34,15 +34,13 @@ export function RecentBatches({ batches = defaultBatches }: RecentBatchesProps) 
   const navigate = useNavigate();
 
   return (
-    <div className="bg-white dark:bg-card border border-border rounded-md shadow-sm">
-      <div className="flex items-center justify-between px-5 py-3 border-b border-border">
+    <div className="bg-white dark:bg-card border border-border rounded-lg shadow-sm">
+      <div className="flex items-center justify-between px-5 py-4 border-b border-border">
         <div>
-          <p className="text-sm font-semibold text-foreground">Work Orders</p>
-          <p className="text-xs text-muted-foreground mt-0.5">Active and recent production runs</p>
+          <p className="text-base font-semibold text-foreground">Work Orders</p>
+          <p className="text-sm text-muted-foreground mt-0.5">Active and recent production runs</p>
         </div>
-        <span className="text-xs font-medium px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
-          {batches.filter(b => b.status === "running").length} running
-        </span>
+        <span className="erp-count-badge bg-blue-600">{batches.filter(b => b.status === "running").length} running</span>
       </div>
 
       <div className="divide-y divide-border">
@@ -53,18 +51,18 @@ export function RecentBatches({ batches = defaultBatches }: RecentBatchesProps) 
                            batch.status === "issue" ? "bg-red-500" : "bg-slate-300";
 
           return (
-            <div key={batch.id} className="px-5 py-3 hover:bg-muted/30 transition-colors">
-              <div className="flex items-center gap-3">
+            <div key={batch.id} className="px-5 py-4 hover:bg-muted/30 transition-colors">
+              <div className="flex items-center gap-4">
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <span className="text-sm font-medium text-foreground truncate">{batch.product}</span>
-                    <span className={cn("text-[10px] font-medium px-1.5 py-0.5 rounded border flex items-center gap-1", s.badge)}>
-                      <span className={cn("h-1.5 w-1.5 rounded-full", s.dot)} />
+                  <div className="flex items-center gap-2.5 mb-1.5">
+                    <span className="text-sm font-semibold text-foreground truncate">{batch.product}</span>
+                    <span className={cn("text-xs font-semibold px-2 py-0.5 rounded-full border flex items-center gap-1.5", s.badge)}>
+                      <span className={cn("h-2 w-2 rounded-full", s.dot)} />
                       {s.label}
                     </span>
                   </div>
-                  <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                    <span className="font-mono">{batch.id}</span>
+                  <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                    <span className="font-mono font-medium">{batch.id}</span>
                     <span>·</span>
                     <span>{batch.line}</span>
                     <span>·</span>
@@ -72,12 +70,12 @@ export function RecentBatches({ batches = defaultBatches }: RecentBatchesProps) 
                   </div>
                 </div>
 
-                <div className="w-24 shrink-0">
-                  <div className="flex justify-between mb-1">
-                    <span className="text-[10px] text-muted-foreground">Progress</span>
-                    <span className="text-[10px] font-semibold tabular-nums text-foreground">{batch.progress}%</span>
+                <div className="w-28 shrink-0">
+                  <div className="flex justify-between mb-1.5">
+                    <span className="text-xs text-muted-foreground">Progress</span>
+                    <span className="text-xs font-bold tabular-nums text-foreground">{batch.progress}%</span>
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
+                  <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
                     <div className={cn("h-full rounded-full transition-all", barColor)} style={{ width: `${batch.progress}%` }} />
                   </div>
                 </div>
@@ -87,12 +85,12 @@ export function RecentBatches({ batches = defaultBatches }: RecentBatchesProps) 
         })}
       </div>
 
-      <div className="px-5 py-3 border-t border-border">
+      <div className="px-5 py-3.5 border-t border-border">
         <button
           onClick={() => navigate("/production")}
-          className="flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+          className="flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
         >
-          View all work orders <ArrowRight className="h-3.5 w-3.5" />
+          View all work orders <ArrowRight className="h-4 w-4" />
         </button>
       </div>
     </div>
