@@ -200,7 +200,9 @@ export default function Production() {
       setNewRecipe({ product: "" });
     },
     onError: (error: any) => {
-      toast.error("Failed to create formula", { description: error.response?.data?.detail || "Please select a product and try again." });
+      const data = error.response?.data;
+      const msg = data?.detail || data?.product?.[0] || data?.non_field_errors?.[0] || JSON.stringify(data) || "Something went wrong.";
+      toast.error("Failed to create formula", { description: msg });
     }
   });
 
