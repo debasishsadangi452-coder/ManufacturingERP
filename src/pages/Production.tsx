@@ -374,11 +374,11 @@ export default function Production() {
               exit={{ opacity: 0, y: -10 }}
               className="relative rounded-2xl border border-blue-50 dark:border-blue-900/10 bg-white dark:bg-slate-950 overflow-hidden shadow-sm"
             >
-              <div className="overflow-x-auto overflow-y-hidden scrollbar-thin pb-2">
-                <div className="min-w-[1600px] relative">
+              <div className="overflow-x-auto scrollbar-thin pb-2">
+                <div className="min-w-[2640px] relative">
                   
                   {/* Timeline Header */}
-                  <div className="sticky top-0 z-30 flex bg-slate-50/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-blue-50 dark:border-blue-900/20">
+                  <div className="sticky top-0 z-30 flex bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-blue-50 dark:border-blue-900/20">
                     <div className="w-[240px] shrink-0 p-4 border-r border-blue-50 dark:border-blue-900/20 flex items-center gap-2">
                       <div className="h-6 w-6 rounded bg-blue-600/10 flex items-center justify-center">
                         <Activity className="h-3.5 w-3.5 text-blue-600" />
@@ -395,18 +395,20 @@ export default function Production() {
                     </div>
                   </div>
 
-                  {/* Current Time Indicator */}
-                  {isSameDay(selectedDate, new Date()) && (
-                    <div 
-                      className="absolute top-0 bottom-0 w-px bg-rose-500 z-20 pointer-events-none"
-                      style={{ 
-                        left: `calc(240px + ${((new Date().getHours() + new Date().getMinutes() / 60) / 24) * 100}%)`,
-                        boxShadow: '0 0 8px rgba(244, 63, 94, 0.4)'
-                      }}
-                    >
-                      <div className="absolute -top-1 -left-1 h-2 w-2 rounded-full bg-rose-500" />
-                    </div>
-                  )}
+                  {/* Current Time Indicator Area */}
+                  <div className="absolute inset-y-0 left-[240px] right-0 pointer-events-none z-20 overflow-hidden">
+                    {isSameDay(selectedDate, new Date()) && (
+                      <div 
+                        className="absolute top-0 bottom-0 w-px bg-rose-500"
+                        style={{ 
+                          left: `${((new Date().getHours() + new Date().getMinutes() / 60) / 24) * 100}%`,
+                          boxShadow: '0 0 8px rgba(244, 63, 94, 0.4)'
+                        }}
+                      >
+                        <div className="absolute top-0 -left-1 h-2 w-2 rounded-full bg-rose-500" />
+                      </div>
+                    )}
+                  </div>
 
                   {/* Production Lines Rows */}
                   <div className="divide-y divide-blue-50 dark:divide-blue-900/10">
@@ -493,7 +495,9 @@ export default function Production() {
                                 >
                                   <div className="flex items-start justify-between gap-2 overflow-hidden">
                                     <div className="flex flex-col gap-0.5 overflow-hidden">
-                                      <span className="text-[11px] font-black uppercase truncate">{product?.name || order.product_name}</span>
+                                      <span className="text-[11px] font-black uppercase truncate">
+                                        {items.find((i: any) => i.id === order.recipe_info?.product)?.name || order.product_name || order.recipe_info?.name || "Production Batch"}
+                                      </span>
                                       <span className="text-[9px] font-bold opacity-60 uppercase tracking-tighter">ID: PRD-{order.id}</span>
                                     </div>
                                     <Badge variant="glass" className="h-5 px-2 text-[9px] font-bold border-none bg-white/20 shrink-0">
