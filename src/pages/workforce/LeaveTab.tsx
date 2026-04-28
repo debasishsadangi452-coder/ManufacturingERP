@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Check, X, Clock, Calendar, AlertTriangle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -39,59 +39,120 @@ export default function LeaveTab({ canEdit, isEmployee }: { canEdit: boolean; is
   return (
     <div className="space-y-6">
       {/* Summary Stats */}
-      <div className="grid gap-4 sm:grid-cols-4">
+      <div className="grid gap-6 sm:grid-cols-4">
         {[
-          { label: "Pending", value: pending.length, color: "text-amber-400", bg: "bg-amber-500/10" },
-          { label: "Approved", value: approved.length, color: "text-emerald-400", bg: "bg-emerald-500/10" },
-          { label: "Today on Leave", value: (approved as any[]).filter(r => { const today = new Date().toISOString().split("T")[0]; return r.start_date <= today && r.end_date >= today; }).length, color: "text-blue-400", bg: "bg-blue-500/10" },
-          { label: "Leave Types", value: (leaveTypes as any[]).length, color: "text-purple-400", bg: "bg-purple-500/10" },
-        ].map(s => (
-          <Card key={s.label} variant="glass" className="p-4">
-            <p className="text-sm text-muted-foreground">{s.label}</p>
-            <p className={cn("text-3xl font-bold mt-1", s.color)}>{s.value}</p>
-          </Card>
+          { label: "Pending Review", value: pending.length, color: "text-amber-500", icon: Clock, bg: "bg-amber-500/10" },
+          { label: "Total Approved", value: approved.length, color: "text-emerald-500", icon: Check, bg: "bg-emerald-500/10" },
+          { label: "Active Absence", value: (approved as any[]).filter(r => { const today = new Date().toISOString().split("T")[0]; return r.start_date <= today && r.end_date >= today; }).length, color: "text-blue-500", icon: Calendar, bg: "bg-blue-500/10" },
+          { label: "Policy Types", value: (leaveTypes as any[]).length, color: "text-purple-500", icon: AlertTriangle, bg: "bg-purple-500/10" },
+        ].map((s, idx) => (
+          <motion.div key={s.label} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.1 }}>
+            <Card variant="glass" className="p-6 relative group overflow-hidden hover:border-blue-500/50 transition-all duration-300">
+              <div className="flex items-center justify-between">
+                <div className="space-y-1">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{s.label}</p>
+                  <h3 className={cn("text-3xl font-bold tracking-tighter", s.color)}>{s.value}</h3>
+                </div>
+                <div className={cn("h-12 w-12 rounded-2xl flex items-center justify-center transition-transform group-hover:rotate-12", s.bg, s.color)}>
+                  <s.icon className="h-6 w-6" />
+                </div>
+              </div>
+            </Card>
+          </motion.div>
         ))}
       </div>
 
-      <div className="flex items-center justify-between">
-        <h3 className="text-lg font-semibold">Leave Requests</h3>
-        <Button size="sm" onClick={() => setShowApply(true)}><Plus className="mr-2 h-4 w-4" />Apply Leave</Button>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 bg-white dark:bg-slate-900/50 p-6 rounded-2xl border border-blue-50 dark:border-blue-900/20 backdrop-blur-sm shadow-sm">
+        <div className="space-y-1">
+          <h3 className="text-xl font-bold uppercase tracking-tight text-foreground">Absence Management</h3>
+          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Employee leave requests and entitlement tracking</p>
+        </div>
+        <div className="flex items-center gap-3">
+          {canEdit && (
+            <Button 
+              variant="ghost" 
+              className="h-10 px-5 rounded-xl text-slate-600 dark:text-slate-300 font-bold text-xs uppercase tracking-widest hover:bg-black/5 dark:hover:bg-white/5"
+              onClick={() => {
+                setForm({ employee: "", leave_type: "", start_date: "", end_date: "", reason: "" });
+                setShowApply(true);
+              }}
+            >
+              <Calendar className="mr-2 h-4 w-4" /> Record Absence
+            </Button>
+          )}
+          <Button 
+            className="h-10 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs uppercase tracking-[0.1em] shadow-lg shadow-blue-600/20" 
+            onClick={() => {
+              setForm({ employee: "", leave_type: "", start_date: "", end_date: "", reason: "" });
+              setShowApply(true);
+            }}
+          >
+            <Plus className="mr-2 h-4 w-4" /> Request Leave
+          </Button>
+        </div>
       </div>
 
       {/* Requests Table */}
-      <Card variant="glass">
+      <Card variant="glass" className="overflow-hidden border-none shadow-none bg-white dark:bg-slate-900/50">
         <div className="overflow-x-auto">
-          <table className="data-table">
+          <table className="w-full text-left border-collapse">
             <thead>
-              <tr>
-                <th>Employee</th><th>Leave Type</th><th>Period</th><th>Days</th>
-                <th>Reason</th><th>Status</th>
-                {canEdit && <th className="text-right">Actions</th>}
+              <tr className="bg-slate-50/50 dark:bg-slate-900/50 border-b border-blue-50 dark:border-blue-900/10">
+                <th className="px-8 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Employee</th>
+                <th className="px-8 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Leave Type</th>
+                <th className="px-8 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Period</th>
+                <th className="px-8 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Days</th>
+                <th className="px-8 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Reason</th>
+                <th className="px-8 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Status</th>
+                <th className="px-8 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">Actions</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-blue-50 dark:divide-blue-900/10">
               {isLoading ? (
-                <tr><td colSpan={7} className="text-center py-8 text-muted-foreground">Loading...</td></tr>
+                <tr><td colSpan={7} className="text-center py-20 text-slate-400 font-bold uppercase tracking-widest">Accessing Requests...</td></tr>
               ) : (requests as any[]).length === 0 ? (
-                <tr><td colSpan={7} className="text-center py-8 text-muted-foreground">No leave requests</td></tr>
+                <tr><td colSpan={7} className="text-center py-20 text-slate-400 font-bold uppercase tracking-widest">No active requests found</td></tr>
               ) : (requests as any[]).map((r: any, i: number) => (
-                <motion.tr key={r.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.03 }}>
-                  <td><span className="font-medium">{r.employee_name}</span><span className="block text-xs text-muted-foreground">{r.employee_department}</span></td>
-                  <td>{r.leave_type_name}</td>
-                  <td className="text-sm"><span>{r.start_date}</span><span className="text-muted-foreground mx-1">→</span><span>{r.end_date}</span></td>
-                  <td>{r.duration_days}d</td>
-                  <td className="max-w-[200px] truncate text-sm text-muted-foreground">{r.reason || "—"}</td>
-                  <td><Badge className={statusColors[r.status] || statusColors.pending}>{r.status}</Badge></td>
-                  {canEdit && (
-                    <td className="text-right">
-                      {r.status === "pending" && (
-                        <div className="flex items-center justify-end gap-2">
-                          <Button size="sm" variant="success" onClick={() => approveMut.mutate(r.id)} disabled={approveMut.isPending}><Check className="h-3.5 w-3.5" /></Button>
-                          <Button size="sm" variant="destructive" onClick={() => setRejectId(r.id)}><X className="h-3.5 w-3.5" /></Button>
-                        </div>
+                <motion.tr key={r.id} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.03 }} className="group hover:bg-blue-50/30 dark:hover:bg-blue-900/5 transition-colors">
+                  <td className="px-8 py-5">
+                    <div className="space-y-0.5">
+                      <p className="font-bold text-sm text-foreground uppercase tracking-tight group-hover:text-blue-600 transition-colors">{r.employee_name}</p>
+                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{r.employee_department}</p>
+                    </div>
+                  </td>
+                  <td className="px-8 py-5">
+                    <Badge variant="glass" className="h-6 px-3 text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300">{r.leave_type_name}</Badge>
+                  </td>
+                  <td className="px-8 py-5 text-xs font-bold text-foreground uppercase tracking-widest">
+                    <span>{r.start_date}</span>
+                    <span className="text-slate-400 mx-2 font-normal">→</span>
+                    <span>{r.end_date}</span>
+                  </td>
+                  <td className="px-8 py-5">
+                    <span className="text-xs font-bold text-blue-600">{r.duration_days} Days</span>
+                  </td>
+                  <td className="px-8 py-5">
+                    <p className="max-w-[180px] truncate text-[11px] font-medium text-slate-500 dark:text-slate-400 italic">"{r.reason || "No reason specified"}"</p>
+                  </td>
+                  <td className="px-8 py-5">
+                    <Badge className={cn("h-6 px-3 text-[10px] font-bold uppercase border-none shadow-sm", statusColors[r.status] || statusColors.pending)}>
+                      {r.status}
+                    </Badge>
+                  </td>
+                  <td className="px-8 py-5 text-right">
+                    <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                      {canEdit && r.status === "pending" && (
+                        <>
+                          <Button size="sm" className="h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[9px] uppercase tracking-widest shadow-lg shadow-emerald-600/20" onClick={() => approveMut.mutate(r.id)} disabled={approveMut.isPending}>
+                            <Check className="mr-1.5 h-3 w-3" /> Approve
+                          </Button>
+                          <Button size="sm" variant="ghost" className="h-8 rounded-lg text-rose-500 hover:bg-rose-500/10 font-bold text-[9px] uppercase tracking-widest" onClick={() => setRejectId(r.id)}>
+                            <X className="mr-1.5 h-3 w-3" /> Reject
+                          </Button>
+                        </>
                       )}
-                    </td>
-                  )}
+                    </div>
+                  </td>
                 </motion.tr>
               ))}
             </tbody>
@@ -121,43 +182,74 @@ export default function LeaveTab({ canEdit, isEmployee }: { canEdit: boolean; is
       )}
 
       {/* Apply Leave Modal */}
-      {showApply && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm" onClick={() => setShowApply(false)}>
-          <div className="w-full max-w-md mx-4" onClick={e => e.stopPropagation()}>
-            <Card variant="glass" className="p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="font-bold text-lg">Apply for Leave</h3>
-                <Button variant="ghost" size="icon-sm" onClick={() => setShowApply(false)}><X className="h-4 w-4" /></Button>
-              </div>
-              <div className="space-y-3">
-                {canEdit && (
-                  <div><label className="text-xs text-muted-foreground mb-1 block">Employee</label>
-                    <select className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={form.employee} onChange={e => setForm(p => ({ ...p, employee: e.target.value }))}>
-                      <option value="">Select employee...</option>
-                      {(employees as any[]).map((emp: any) => <option key={emp.id} value={emp.id}>{emp.name || `${emp.first_name} ${emp.last_name}`}</option>)}
+      <AnimatePresence>
+        {showApply && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm" onClick={() => setShowApply(false)}>
+            <motion.div initial={{ scale: 0.95 }} animate={{ scale: 1 }} exit={{ scale: 0.95 }} className="w-full max-w-lg mx-4" onClick={e => e.stopPropagation()}>
+              <Card variant="glass" className="p-8 border-blue-900/20 bg-slate-900/95 text-white">
+                <div className="flex items-center justify-between mb-8">
+                  <div className="space-y-1">
+                    <h3 className="text-2xl font-bold uppercase tracking-tight text-white">Strategic Absence Log</h3>
+                    <p className="text-[10px] font-bold text-blue-400 uppercase tracking-widest">Resource deployment adjustment and entitlement reduction</p>
+                  </div>
+                  <Button variant="ghost" size="icon" className="h-10 w-10 rounded-xl text-slate-400 hover:bg-white/10" onClick={() => setShowApply(false)}>
+                    <X className="h-6 w-6" />
+                  </Button>
+                </div>
+                <div className="space-y-6">
+                  {canEdit && (
+                    <div className="space-y-1.5">
+                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest text-white">Target Personnel</p>
+                      <select 
+                        className="w-full h-11 rounded-xl border border-blue-900/30 bg-slate-950 px-3 py-2 text-sm font-medium text-blue-400 focus:border-blue-500 transition-colors" 
+                        value={form.employee} 
+                        onChange={e => setForm(p => ({ ...p, employee: e.target.value }))}
+                      >
+                        <option value="" className="bg-slate-900">Select Resource...</option>
+                        {(employees as any[]).map((emp: any) => <option key={emp.id} value={emp.id} className="bg-slate-900">{emp.name || `${emp.first_name} ${emp.last_name}`}</option>)}
+                      </select>
+                    </div>
+                  )}
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest text-white">Leave Protocol Type</p>
+                    <select 
+                      className="w-full h-11 rounded-xl border border-blue-900/30 bg-slate-950 px-3 py-2 text-sm font-medium text-blue-400 focus:border-blue-500 transition-colors" 
+                      value={form.leave_type} 
+                      onChange={e => setForm(p => ({ ...p, leave_type: e.target.value }))}
+                    >
+                      <option value="" className="bg-slate-900 text-slate-500">Select Protocol...</option>
+                      {(leaveTypes as any[]).map((lt: any) => <option key={lt.id} value={lt.id} className="bg-slate-900 text-blue-400">{lt.name}</option>)}
                     </select>
                   </div>
-                )}
-                <div><label className="text-xs text-muted-foreground mb-1 block">Leave Type</label>
-                  <select className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" value={form.leave_type} onChange={e => setForm(p => ({ ...p, leave_type: e.target.value }))}>
-                    <option value="">Select type...</option>
-                    {(leaveTypes as any[]).map((lt: any) => <option key={lt.id} value={lt.id}>{lt.name}</option>)}
-                  </select>
+                  <div className="grid grid-cols-2 gap-5">
+                    <div className="space-y-1.5">
+                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest text-white">Protocol Start</p>
+                      <Input type="date" value={form.start_date} onChange={e => setForm(p => ({ ...p, start_date: e.target.value }))} className="h-11 bg-slate-950 border-blue-900/30 rounded-xl font-medium text-blue-400" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest text-white">Protocol End</p>
+                      <Input type="date" value={form.end_date} onChange={e => setForm(p => ({ ...p, end_date: e.target.value }))} className="h-11 bg-slate-950 border-blue-900/30 rounded-xl font-medium text-blue-400" />
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest text-white">Context / Reason</p>
+                    <textarea 
+                      className="w-full rounded-xl border border-blue-900/30 bg-slate-950 px-4 py-3 text-sm font-medium text-blue-400 min-h-[100px] focus:border-blue-500 transition-colors placeholder:text-slate-700" 
+                      value={form.reason} 
+                      onChange={e => setForm(p => ({ ...p, reason: e.target.value }))} 
+                      placeholder="Specify mission context..." 
+                    />
+                  </div>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div><label className="text-xs text-muted-foreground mb-1 block">Start Date</label><Input type="date" value={form.start_date} onChange={e => setForm(p => ({ ...p, start_date: e.target.value }))} /></div>
-                  <div><label className="text-xs text-muted-foreground mb-1 block">End Date</label><Input type="date" value={form.end_date} onChange={e => setForm(p => ({ ...p, end_date: e.target.value }))} /></div>
+                <div className="flex gap-4 mt-8">
+                  <Button variant="ghost" className="flex-1 h-12 rounded-xl font-bold uppercase text-xs tracking-widest text-slate-400 hover:bg-white/5" onClick={() => setShowApply(false)}>Abort</Button>
+                  <Button className="flex-1 h-12 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold uppercase text-xs tracking-[0.2em] shadow-2xl shadow-blue-600/30" disabled={applyMut.isPending} onClick={() => applyMut.mutate(form)}>{applyMut.isPending ? "Syncing..." : "Authorize Absence"}</Button>
                 </div>
-                <div><label className="text-xs text-muted-foreground mb-1 block">Reason</label><textarea className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm min-h-[80px]" value={form.reason} onChange={e => setForm(p => ({ ...p, reason: e.target.value }))} placeholder="Optional reason..." /></div>
-              </div>
-              <div className="flex gap-3 mt-4">
-                <Button variant="outline" className="flex-1" onClick={() => setShowApply(false)}>Cancel</Button>
-                <Button className="flex-1" disabled={applyMut.isPending} onClick={() => applyMut.mutate(form)}>{applyMut.isPending ? "Applying..." : "Apply"}</Button>
-              </div>
-            </Card>
-          </div>
-        </div>
-      )}
+              </Card>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Reject Reason Modal */}
       {rejectId && (

@@ -127,26 +127,34 @@ export default function Workforce() {
 
         {/* Operational Controls */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 bg-white dark:bg-slate-900/50 p-6 rounded-2xl border border-blue-50 dark:border-blue-900/20 backdrop-blur-sm shadow-sm">
-           <div className="flex flex-wrap items-center gap-2 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl">
+           <div className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-slate-950 p-1.5 rounded-2xl">
               {tabs.map(tab => (
-                <Button 
+                <button 
                   key={tab.id} 
-                  variant={activeTab === tab.id ? "default" : "ghost"} 
-                  size="sm" 
                   onClick={() => setActiveTab(tab.id as TabId)}
                   className={cn(
-                    "rounded-lg px-4 h-9 text-[11px] font-semibold uppercase tracking-wider transition-all",
-                    activeTab === tab.id ? "bg-white dark:bg-slate-800 text-blue-600 shadow-sm" : "text-slate-500 hover:text-blue-500"
+                    "relative px-5 h-10 text-[10px] font-bold uppercase tracking-widest transition-colors duration-300 rounded-xl flex items-center gap-2",
+                    activeTab === tab.id ? "text-blue-600 dark:text-blue-400" : "text-slate-500 hover:text-slate-900 dark:hover:text-slate-200"
                   )}
                 >
-                  <tab.icon className="h-3.5 w-3.5 mr-2" />
-                  {tab.label}
+                  {activeTab === tab.id && (
+                    <motion.div 
+                      layoutId="activeTabWorkforce"
+                      className="absolute inset-0 bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-blue-100/50 dark:border-blue-900/30"
+                      transition={{ type: "spring", bounce: 0.2, duration: 0.6 }}
+                    />
+                  )}
+                  <tab.icon className={cn("relative z-10 h-4 w-4 transition-transform duration-300", activeTab === tab.id && "scale-110")} />
+                  <span className="relative z-10">{tab.label}</span>
                   {"badge" in tab && tab.badge > 0 && (
-                    <span className={cn("ml-2 px-1.5 py-0.5 rounded-full text-[8px] font-semibold animate-pulse text-white", "badge" in tab && tab.badgeColor ? tab.badgeColor : "bg-blue-600")}>
+                    <span className={cn(
+                      "relative z-10 ml-1 px-1.5 py-0.5 rounded-full text-[8px] font-bold animate-pulse text-white shadow-sm", 
+                      "badge" in tab && tab.badgeColor ? tab.badgeColor : "bg-blue-600"
+                    )}>
                       {tab.badge}
                     </span>
                   )}
-                </Button>
+                </button>
               ))}
            </div>
 

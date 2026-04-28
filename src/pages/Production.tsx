@@ -374,7 +374,7 @@ export default function Production() {
               exit={{ opacity: 0, y: -10 }}
               className="relative rounded-2xl border border-blue-50 dark:border-blue-900/10 bg-white dark:bg-slate-950 overflow-hidden shadow-sm"
             >
-              <div className="overflow-x-auto overflow-y-hidden scrollbar-hide">
+              <div className="overflow-x-auto overflow-y-hidden scrollbar-thin pb-2">
                 <div className="min-w-[1600px] relative">
                   
                   {/* Timeline Header */}

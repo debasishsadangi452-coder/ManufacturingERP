@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import api from '@/lib/api';
 
 interface User {
   username: string;
@@ -24,31 +25,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  const fetchProfile = async (token: string) => {
-    const baseUrl = import.meta.env.DEV 
-      ? 'http://localhost:8000' 
-      : 'https://manufacturingerp-production.up.railway.app';
-      
+  const fetchProfile = async () => {
     try {
-      const response = await fetch(`${baseUrl}/api/auth/profile/`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
-      if (response.ok) {
-        const userData = await response.json();
-        setUser(userData);
-        setIsAuthenticated(true);
-      } else {
-        logout();
-      }
-    } catch (error) {
+      const response = await api.get('/api/auth/profile/');
+      setUser(response.data);
+      setIsAuthenticated(true);
+    } catch (error: any) {
       console.error('Failed to fetch profile:', error);
-      // Fallback for dev environment if backend is unreachable but we want to stay logged in
-      if (import.meta.env.DEV && token === 'demo-token') {
-         // Already handled above, but just in case
-      } else {
-        logout();
+      // Only logout if it's a 401 and we aren't in a refresh cycle (api interceptor handles refresh)
+      if (error.response?.status === 401) {
+         logout();
       }
     } finally {
       setIsLoading(false);
@@ -58,7 +44,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     const token = localStorage.getItem('access_token');
     if (token) {
-      fetchProfile(token);
+      fetchProfile();
     } else {
       setIsLoading(false);
     }
@@ -67,7 +53,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const login = async (access: string, refresh: string) => {
     localStorage.setItem('access_token', access);
     localStorage.setItem('refresh_token', refresh);
-    await fetchProfile(access);
+    setIsAuthenticated(true);
+    await fetchProfile();
   };
 
   const logout = () => {
