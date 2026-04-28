@@ -518,8 +518,8 @@ export default function Procurement() {
                   <Label className="text-xs font-medium">Destination Warehouse</Label>
                   <Select onValueChange={setSelectedWarehouse} value={selectedWarehouse}>
                     <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Select warehouse" /></SelectTrigger>
-                    <SelectContent className="bg-slate-900 border-blue-900/30 text-white">
-                      {warehouses.map((w: any) => <SelectItem key={w.id} value={w.id.toString()} className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">{w.name}</SelectItem>)}
+                    <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
+                      {warehouses.map((w: any) => <SelectItem key={w.id} value={w.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">{w.name}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
@@ -603,8 +603,8 @@ export default function Procurement() {
                     <Label className="text-xs font-medium">Vendor *</Label>
                     <Select onValueChange={(val) => setNewOrder({ ...newOrder, vendor: val })} value={newOrder.vendor}>
                       <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Select vendor" /></SelectTrigger>
-                      <SelectContent className="bg-slate-900 border-blue-900/30 text-white">
-                        {vendors.map((v: any) => <SelectItem key={v.id} value={v.id.toString()} className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">{v.name}</SelectItem>)}
+                      <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
+                        {vendors.map((v: any) => <SelectItem key={v.id} value={v.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">{v.name}</SelectItem>)}
                       </SelectContent>
                     </Select>
                   </div>
@@ -612,10 +612,10 @@ export default function Procurement() {
                     <Label className="text-xs font-medium">Priority</Label>
                     <Select onValueChange={(val: any) => setNewOrder({ ...newOrder, priority: val })} value={newOrder.priority}>
                       <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
-                      <SelectContent className="bg-slate-900 border-blue-900/30 text-white">
-                        <SelectItem value="normal" className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">Normal</SelectItem>
-                        <SelectItem value="high" className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">High</SelectItem>
-                        <SelectItem value="urgent" className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">Urgent</SelectItem>
+                      <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
+                        <SelectItem value="normal" className="text-sm text-foreground hover:bg-muted focus:bg-muted">Normal</SelectItem>
+                        <SelectItem value="high" className="text-sm text-foreground hover:bg-muted focus:bg-muted">High</SelectItem>
+                        <SelectItem value="urgent" className="text-sm text-foreground hover:bg-muted focus:bg-muted">Urgent</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -632,8 +632,8 @@ export default function Procurement() {
                         setNewItem({ ...newItem, item: val, unit_price: price });
                       }} value={newItem.item}>
                         <SelectTrigger className="h-9 text-sm flex-1"><SelectValue placeholder="Item" /></SelectTrigger>
-                        <SelectContent className="bg-slate-900 border-blue-900/30 text-white">
-                          {items.map((i: any) => <SelectItem key={i.id} value={i.id.toString()} className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">{i.name}</SelectItem>)}
+                        <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
+                          {items.map((i: any) => <SelectItem key={i.id} value={i.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">{i.name}</SelectItem>)}
                         </SelectContent>
                       </Select>
                       <Input type="number" placeholder="Qty" className="h-9 text-sm w-20"
@@ -715,13 +715,13 @@ export default function Procurement() {
                     <Label className="text-xs font-medium">Category *</Label>
                     <Select value={newVendor.category} onValueChange={(val) => setNewVendor({ ...newVendor, category: val })}>
                       <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
-                      <SelectContent className="bg-slate-900 border-blue-900/30 text-white">
-                        <SelectItem value="raw_materials" className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">Raw Materials</SelectItem>
-                        <SelectItem value="packaging" className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">Packaging</SelectItem>
-                        <SelectItem value="chemicals" className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">Chemicals</SelectItem>
-                        <SelectItem value="equipment" className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">Equipment</SelectItem>
-                        <SelectItem value="logistics" className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">Logistics</SelectItem>
-                        <SelectItem value="other" className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">Other</SelectItem>
+                      <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
+                        <SelectItem value="raw_materials" className="text-sm text-foreground hover:bg-muted focus:bg-muted">Raw Materials</SelectItem>
+                        <SelectItem value="packaging" className="text-sm text-foreground hover:bg-muted focus:bg-muted">Packaging</SelectItem>
+                        <SelectItem value="chemicals" className="text-sm text-foreground hover:bg-muted focus:bg-muted">Chemicals</SelectItem>
+                        <SelectItem value="equipment" className="text-sm text-foreground hover:bg-muted focus:bg-muted">Equipment</SelectItem>
+                        <SelectItem value="logistics" className="text-sm text-foreground hover:bg-muted focus:bg-muted">Logistics</SelectItem>
+                        <SelectItem value="other" className="text-sm text-foreground hover:bg-muted focus:bg-muted">Other</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -729,11 +729,11 @@ export default function Procurement() {
                     <Label className="text-xs font-medium">Payment Terms</Label>
                     <Select value={newVendor.payment_terms} onValueChange={(val) => setNewVendor({ ...newVendor, payment_terms: val })}>
                       <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
-                      <SelectContent className="bg-slate-900 border-blue-900/30 text-white">
-                        <SelectItem value="immediate" className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">Immediate</SelectItem>
-                        <SelectItem value="net15" className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">Net 15</SelectItem>
-                        <SelectItem value="net30" className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">Net 30</SelectItem>
-                        <SelectItem value="net60" className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">Net 60</SelectItem>
+                      <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
+                        <SelectItem value="immediate" className="text-sm text-foreground hover:bg-muted focus:bg-muted">Immediate</SelectItem>
+                        <SelectItem value="net15" className="text-sm text-foreground hover:bg-muted focus:bg-muted">Net 15</SelectItem>
+                        <SelectItem value="net30" className="text-sm text-foreground hover:bg-muted focus:bg-muted">Net 30</SelectItem>
+                        <SelectItem value="net60" className="text-sm text-foreground hover:bg-muted focus:bg-muted">Net 60</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>

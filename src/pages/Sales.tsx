@@ -43,11 +43,11 @@ import {
   getSalesOrders, 
   createSalesOrder, 
   getAvailableInventory,
-  getShipments,
+  getSalesShipments,
   createCustomer,
   fulfillOrder,
   partialFulfillOrder,
-  updateShipment
+  updateSalesShipment
 } from "@/lib/api";
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -89,8 +89,8 @@ const Sales = () => {
   });
 
   const { data: shipments = [] } = useQuery({
-    queryKey: ['shipments'],
-    queryFn: async () => (await getShipments()).data
+    queryKey: ['sales-shipments'],
+    queryFn: async () => (await getSalesShipments()).data
   });
 
   // Mutations
@@ -191,23 +191,40 @@ const Sales = () => {
               ))}
            </div>
 
-           <div className="flex items-center gap-3">
-             <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-                <Input 
-                  placeholder="Universal ID Search..." 
-                  value={searchQuery} 
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9 h-9 w-48 text-[10px] font-bold bg-slate-100 dark:bg-slate-950 border-none rounded-lg" 
-                />
-             </div>
-             <Button 
-              className="h-9 px-6 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[10px] uppercase tracking-widest shadow-lg shadow-blue-600/30"
-              onClick={() => setShowCreateOrder(true)}
-             >
-                <Plus className="mr-2 h-4 w-4" /> Initialize Order
-             </Button>
-          </div>
+             <div className="flex items-center gap-3">
+               <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+                  <Input 
+                    placeholder="Universal ID Search..." 
+                    value={searchQuery} 
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="pl-9 h-9 w-48 text-[10px] font-bold bg-slate-100 dark:bg-slate-950 border-none rounded-lg" 
+                  />
+               </div>
+               <Button 
+                variant="outline" 
+                className="h-9 px-4 rounded-lg border-blue-600/20 text-blue-600 font-bold text-[10px] uppercase tracking-widest hover:bg-blue-600 hover:text-white transition-all"
+                onClick={() => {
+                  const rows = [
+                    ["Order ID", "Customer", "Amount", "Status", "Date"],
+                    ...salesOrders.map((o: any) => [o.id, o.customer_name, o.total_amount, o.status, o.created_at]),
+                  ];
+                  const csv = rows.map((r) => r.join(",")).join("\n");
+                  const blob = new Blob([csv], { type: "text/csv" });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a"); a.href = url; a.download = `sales_ledger_${new Date().toISOString().split('T')[0]}.csv`; a.click();
+                  toast.success("Sales Ledger Exported");
+                }}
+               >
+                  <Download className="mr-2 h-4 w-4" /> Export Ledger
+               </Button>
+               <Button 
+                className="h-9 px-6 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[10px] uppercase tracking-widest shadow-lg shadow-blue-600/30"
+                onClick={() => setShowCreateOrder(true)}
+               >
+                  <Plus className="mr-2 h-4 w-4" /> Initialize Order
+               </Button>
+            </div>
         </div>
 
         <AnimatePresence mode="wait">
@@ -217,7 +234,7 @@ const Sales = () => {
                 <Card key={item.id} variant="glass" className="p-6 group hover:border-blue-500/30 transition-all duration-300 relative overflow-hidden">
                    <div className="flex justify-between items-start mb-6">
                       <div className="space-y-1">
-                         <h4 className="text-base font-semibold uppercase tracking-tight text-slate-900 dark:text-white">{item.name}</h4>
+                         <h4 className="text-base font-semibold uppercase tracking-tight text-foreground">{item.name}</h4>
                          <Badge variant="success" className="text-[9px] h-4 uppercase font-semibold bg-emerald-500/10 text-emerald-500">
                             Quality Passed
                          </Badge>
@@ -230,7 +247,7 @@ const Sales = () => {
                       <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-blue-50 dark:border-blue-900/10 flex justify-between items-end">
                          <div className="space-y-0.5">
                             <p className="text-[9px] font-semibold uppercase text-slate-400 tracking-widest">Commercial Availability</p>
-                            <p className="text-2xl font-semibold text-slate-900 dark:text-white">{item.available_for_sales} Units</p>
+                            <p className="text-2xl font-semibold text-foreground">{item.available_for_sales} Units</p>
                          </div>
                          {item.available_for_sales <= 0 && <Badge variant="glass" className="text-[8px] uppercase">Awaiting Production</Badge>}
                       </div>
@@ -266,7 +283,7 @@ const Sales = () => {
                           <tr key={o.id} className="hover:bg-blue-50/20 dark:hover:bg-blue-900/10 transition-colors">
                             <td className="px-6 py-5 font-semibold text-xs text-blue-600">SO-{o.id}</td>
                             <td className="px-6 py-5">
-                               <span className="text-sm font-semibold text-slate-900 dark:text-white uppercase tracking-tight">{o.customer_name}</span>
+                               <span className="text-sm font-semibold text-foreground uppercase tracking-tight">{o.customer_name}</span>
                             </td>
                             <td className="px-6 py-5">
                                <div className="space-y-1">
@@ -278,7 +295,7 @@ const Sales = () => {
                                </div>
                             </td>
                             <td className="px-6 py-5">
-                               <span className="text-sm font-semibold text-slate-900 dark:text-white">${parseFloat(o.total_amount).toLocaleString()}</span>
+                               <span className="text-sm font-semibold text-foreground">${parseFloat(o.total_amount).toLocaleString()}</span>
                             </td>
                             <td className="px-6 py-5">
                                <Badge className={cn("text-[9px] h-5 font-semibold uppercase", statusColors[o.status])}>
@@ -308,8 +325,8 @@ const Sales = () => {
                  <Card key={ship.id} variant="glass" className="p-8 group hover:border-blue-500/30 transition-all border-l-4 border-l-blue-600">
                     <div className="flex justify-between items-start mb-8">
                        <div className="space-y-1">
-                          <h4 className="text-xl font-semibold uppercase tracking-tight text-slate-900 dark:text-white">Shipment #{ship.id}</h4>
-                          <p className="text-[10px] font-semibold uppercase text-slate-400 tracking-widest">Fulfillment SO-{ship.sales_order}</p>
+                          <h4 className="text-xl font-semibold uppercase tracking-tight text-foreground">Shipment #{ship.id}</h4>
+                          <p className="text-[10px] font-semibold uppercase text-slate-500 dark:text-slate-400 tracking-widest">Fulfillment SO-{ship.sales_order}</p>
                        </div>
                        <Badge variant="glass" className="bg-blue-600/10 text-blue-600 font-semibold text-[9px] h-5 uppercase border-blue-500/20">
                           {ship.status}
@@ -320,14 +337,14 @@ const Sales = () => {
                           <p className="text-[9px] font-semibold uppercase text-slate-400 tracking-widest">Consignee Site</p>
                           <div className="flex items-center gap-2">
                              <Building2 className="h-3.5 w-3.5 text-blue-500" />
-                             <span className="text-xs font-semibold text-slate-900 dark:text-white uppercase truncate">{ship.warehouse_name || "Regional Hub"}</span>
+                             <span className="text-xs font-semibold text-foreground uppercase truncate">{ship.warehouse_name || "Regional Hub"}</span>
                           </div>
                        </div>
                        <div className="space-y-1">
                           <p className="text-[9px] font-semibold uppercase text-slate-400 tracking-widest">Operational Asset</p>
                           <div className="flex items-center gap-2">
                              <Truck className="h-3.5 w-3.5 text-blue-500" />
-                             <span className="text-xs font-semibold text-slate-900 dark:text-white uppercase">{ship.vehicle || "Logistic Unit"}</span>
+                             <span className="text-xs font-semibold text-foreground uppercase">{ship.vehicle || "Logistic Unit"}</span>
                           </div>
                        </div>
                     </div>
@@ -370,7 +387,7 @@ const Sales = () => {
                                   <div className="h-10 w-10 rounded-xl bg-blue-600/10 flex items-center justify-center text-blue-600 font-semibold">
                                      {c.name.substring(0,2).toUpperCase()}
                                   </div>
-                                  <span className="text-sm font-semibold text-slate-900 dark:text-white uppercase tracking-tight">{c.name}</span>
+                                  <span className="text-sm font-semibold text-foreground uppercase tracking-tight">{c.name}</span>
                                </div>
                             </td>
                             <td className="px-6 py-5">
@@ -396,78 +413,79 @@ const Sales = () => {
         </AnimatePresence>
       </div>
 
-      {/* Creation Modal Overhaul */}
+      {/* Create Order Modal */}
       <AnimatePresence>
          {showCreateOrder && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-xl p-4">
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
                <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="w-full max-w-xl">
-                  <Card variant="glass" className="border-blue-900/20 bg-slate-900/95 text-white">
-                     <CardHeader className="p-8 border-b border-blue-900/20">
-                        <div className="flex justify-between items-start">
-                           <div className="space-y-1">
-                              <CardTitle className="text-2xl font-semibold uppercase tracking-tight">Initialize Commercial Request</CardTitle>
-                              <CardDescription className="text-[10px] font-bold text-blue-400 uppercase tracking-widest">Neural validation of stock and logistics capacity</CardDescription>
-                           </div>
-                           <Button variant="ghost" size="icon" className="text-slate-400 hover:text-white" onClick={() => setShowCreateOrder(false)}>
-                              <X className="h-6 w-6" />
-                           </Button>
+                  <div className="bg-white dark:bg-card border border-border rounded-2xl shadow-2xl overflow-hidden">
+                     <div className="px-8 py-6 border-b border-border flex justify-between items-start">
+                        <div>
+                           <h3 className="text-lg font-bold text-foreground">New Sales Order</h3>
+                           <p className="text-sm text-muted-foreground mt-1">Select customer and add order items</p>
                         </div>
-                     </CardHeader>
-                     <CardContent className="p-8 space-y-6">
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground" onClick={() => setShowCreateOrder(false)}>
+                           <X className="h-5 w-5" />
+                        </Button>
+                     </div>
+                     <div className="p-8 space-y-5">
                         <div className="space-y-2">
-                           <Label className="text-xs font-medium text-muted-foreground text-slate-400">Consignee Selection</Label>
+                           <Label className="text-sm font-medium text-foreground">Customer</Label>
                            <Select onValueChange={(v) => setNewOrder({...newOrder, customer: v})}>
-                              <SelectTrigger className="h-14 bg-slate-950 border-blue-900/30 rounded-2xl font-semibold text-blue-400 uppercase">
-                                 <SelectValue placeholder="Neural Registry Selection" />
+                              <SelectTrigger className="h-10 bg-background border-border text-foreground">
+                                 <SelectValue placeholder="Select customer..." />
                               </SelectTrigger>
-                              <SelectContent className="bg-slate-900 border-blue-900/30">
+                              <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
                                  {customers.map((c: any) => (
-                                    <SelectItem key={c.id} value={c.id.toString()} className="text-xs font-semibold uppercase">{c.name}</SelectItem>
+                                    <SelectItem key={c.id} value={c.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">{c.name}</SelectItem>
                                  ))}
                               </SelectContent>
                            </Select>
                         </div>
-                        <div className="space-y-4">
+                        <div className="space-y-3">
                            <div className="flex justify-between items-center">
-                              <Label className="text-xs font-medium text-muted-foreground text-slate-400">Manifest Definition</Label>
-                              <Button variant="outline" size="sm" className="h-8 border-blue-900/30 text-blue-400 text-[10px] font-semibold uppercase rounded-lg" onClick={() => setNewOrder({ ...newOrder, items: [...newOrder.items, { item: "", quantity: 0 }] })}>
-                                 <Plus className="h-3.5 w-3.5 mr-2" /> Add SKU
+                              <Label className="text-sm font-medium text-foreground">Order Items</Label>
+                              <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setNewOrder({ ...newOrder, items: [...newOrder.items, { item: "", quantity: 0 }] })}>
+                                 <Plus className="h-3.5 w-3.5 mr-1.5" /> Add Item
                               </Button>
                            </div>
-                           <div className="space-y-3 max-h-[240px] overflow-y-auto pr-2">
+                           <div className="space-y-3 max-h-[240px] overflow-y-auto pr-1">
                               {newOrder.items.map((item, idx) => (
-                                 <div key={idx} className="grid grid-cols-12 gap-4 items-end bg-slate-950 p-4 rounded-2xl border border-blue-900/20">
-                                    <div className="col-span-7 space-y-2">
-                                       <Label className="text-[9px] font-semibold uppercase text-slate-500">Resource SKU</Label>
+                                 <div key={idx} className="grid grid-cols-12 gap-3 items-end bg-muted/50 p-3 rounded-xl border border-border">
+                                    <div className="col-span-7 space-y-1.5">
+                                       <Label className="text-xs font-medium text-muted-foreground">Product</Label>
                                        <Select onValueChange={(v) => { const list = [...newOrder.items]; list[idx].item = v; setNewOrder({...newOrder, items: list}); }}>
-                                          <SelectTrigger className="h-11 bg-slate-900 border-blue-900/10 rounded-xl font-bold text-xs uppercase">
-                                             <SelectValue placeholder="Select" />
+                                          <SelectTrigger className="h-10 bg-background border-border text-foreground">
+                                             <SelectValue placeholder="Select product" />
                                           </SelectTrigger>
-                                          <SelectContent className="bg-slate-900 border-blue-900/30">
+                                          <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
                                              {inventory.map((i: any) => (
-                                                <SelectItem key={i.id} value={i.id.toString()}>{i.name} ({i.available_for_sales} avail)</SelectItem>
+                                                <SelectItem key={i.id} value={i.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">{i.name} ({i.available_for_sales} avail)</SelectItem>
                                              ))}
                                           </SelectContent>
                                        </Select>
                                     </div>
-                                    <div className="col-span-4 space-y-2">
-                                       <Label className="text-[9px] font-semibold uppercase text-slate-500">Qty</Label>
-                                       <Input type="number" className="h-11 bg-slate-900 border-blue-900/10 rounded-xl font-semibold text-center text-blue-400" value={item.quantity} onChange={(e) => { const list = [...newOrder.items]; list[idx].quantity = parseFloat(e.target.value); setNewOrder({...newOrder, items: list}); }} />
+                                    <div className="col-span-4 space-y-1.5">
+                                       <Label className="text-xs font-medium text-muted-foreground">Qty</Label>
+                                       <Input type="number" className="h-10 bg-background border-border text-foreground text-center" value={item.quantity} onChange={(e) => { const list = [...newOrder.items]; list[idx].quantity = parseFloat(e.target.value); setNewOrder({...newOrder, items: list}); }} />
                                     </div>
                                     <div className="col-span-1">
-                                       <Button variant="ghost" size="icon" className="text-rose-500 hover:bg-rose-500/10 h-11 w-11" onClick={() => setNewOrder({...newOrder, items: newOrder.items.filter((_, i) => i !== idx)})}>
-                                          <X className="h-5 w-5" />
+                                       <Button variant="ghost" size="icon" className="text-destructive hover:bg-destructive/10 h-10 w-10" onClick={() => setNewOrder({...newOrder, items: newOrder.items.filter((_, i) => i !== idx)})}>
+                                          <X className="h-4 w-4" />
                                        </Button>
                                     </div>
                                  </div>
                               ))}
                            </div>
                         </div>
-                        <Button className="w-full h-14 bg-blue-600 hover:bg-blue-700 text-white font-semibold uppercase text-xs tracking-[0.2em] rounded-2xl shadow-2xl shadow-blue-600/30" onClick={() => createOrderMutation.mutate({ customer: parseInt(newOrder.customer), items: newOrder.items.filter(i => i.item && i.quantity > 0).map(i => ({ item: parseInt(i.item), quantity: i.quantity })) })}>
-                           Authorize Commercial Deployment
+                     </div>
+                     <div className="px-8 py-5 border-t border-border flex gap-3">
+                        <Button variant="outline" className="flex-1 h-10 rounded-xl" onClick={() => setShowCreateOrder(false)}>Cancel</Button>
+                        <Button className="flex-1 h-10 rounded-xl bg-primary hover:bg-primary/90 text-white" onClick={() => createOrderMutation.mutate({ customer: parseInt(newOrder.customer), items: newOrder.items.filter(i => i.item && i.quantity > 0).map(i => ({ item: parseInt(i.item), quantity: i.quantity })) })}>
+                           Create Order
                         </Button>
-                     </CardContent>
-                  </Card>
+                     </div>
+                  </div>
                </motion.div>
             </div>
          )}

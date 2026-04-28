@@ -49,15 +49,15 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 
 interface Shipment {
   id: string;
-  orderNumber: string;
+  order_number: string;
   customer: string;
   destination: string;
   items: { name: string; quantity: number }[];
   status: "preparing" | "loading" | "in-transit" | "delivered" | "delayed";
   driver: string;
-  vehicle: string;
-  departureTime: string;
-  estimatedArrival: string;
+  vehicle_name: string;
+  departure_time: string;
+  estimated_arrival: string;
   progress: number;
   temperature?: number;
   priority: "normal" | "high" | "urgent";
@@ -85,6 +85,7 @@ export default function Logistics() {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState<"shipments" | "fleet" | "routes">("shipments");
   const [selectedShipment, setSelectedShipment] = useState<Shipment | null>(null);
+  const [selectedRoute, setSelectedRoute] = useState<any | null>(null);
   
   // Queries
   const { data: shipments = [] } = useQuery({
@@ -105,12 +106,28 @@ export default function Logistics() {
   const [isNewShipmentOpen, setIsNewShipmentOpen] = useState(false);
   const [filterStatus, setFilterStatus] = useState<string>("all");
 
-  // Mutations
-  const updateShipmentMutation = useMutation({
-    mutationFn: ({ id, status }: { id: number, status: string }) => updateShipmentStatus(id, status),
+  const startRouteMutation = useMutation({
+    mutationFn: (id: number) => startRoute(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['shipments'] });
-      toast.success("Shipment State Synchronized");
+      queryClient.invalidateQueries({ queryKey: ['routes'] });
+      toast.success("Operational Route Activated", { description: "Real-time coordinate streaming initialized." });
+    }
+  });
+
+  const dispatchVehicleMutation = useMutation({
+    mutationFn: (id: number) => dispatchVehicle(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['vehicles'] });
+      toast.success("Fleet Asset Dispatched", { description: "Telemetry transmission established." });
+    }
+  });
+
+  const updateRouteMutation = useMutation({
+    mutationFn: ({ id, data }: { id: number, data: any }) => api.patch(`/api/logistics/routes/${id}/`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['routes'] });
+      toast.success("Route Parameters Updated");
+      setSelectedRoute(null);
     }
   });
 
@@ -121,9 +138,9 @@ export default function Logistics() {
     delayed: shipments.filter((s: any) => s.status === "delayed").length,
   };
 
-  const filteredShipments = shipments.filter((shipment) => {
-    const matchesSearch = shipment.orderNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         shipment.customer.toLowerCase().includes(searchQuery.toLowerCase());
+  const filteredShipments = shipments.filter((shipment: any) => {
+    const matchesSearch = (shipment.order_number?.toLowerCase() || "").includes(searchQuery.toLowerCase()) ||
+                         (shipment.customer?.toLowerCase() || "").includes(searchQuery.toLowerCase());
     const matchesStatus = filterStatus === "all" || shipment.status === filterStatus;
     return matchesSearch && matchesStatus;
   });
@@ -230,7 +247,7 @@ export default function Logistics() {
                       <div className="flex justify-between items-start">
                         <div className="space-y-1">
                            <p className="text-[10px] font-semibold text-blue-600 uppercase tracking-widest">{shipment.id}</p>
-                           <CardTitle className="text-base font-semibold tracking-tight text-slate-900 dark:text-white uppercase truncate max-w-[180px]">{shipment.orderNumber}</CardTitle>
+                           <CardTitle className="text-base font-semibold tracking-tight text-foreground uppercase truncate max-w-[180px]">{shipment.order_number}</CardTitle>
                         </div>
                         <Badge variant="glass" className={cn("h-5 px-2 text-[9px] font-semibold uppercase border", config.color)}>
                           <StatusIcon className="mr-1 h-3 w-3" />
@@ -301,7 +318,7 @@ export default function Logistics() {
                                <Truck className="h-6 w-6" />
                             </div>
                             <div className="space-y-0.5">
-                               <h4 className="text-base font-semibold uppercase tracking-tight text-slate-900 dark:text-white">{vehicle.id}</h4>
+                               <h4 className="text-base font-semibold uppercase tracking-tight text-foreground">{vehicle.id}</h4>
                                <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">{vehicle.name}</p>
                             </div>
                          </div>
@@ -313,7 +330,7 @@ export default function Logistics() {
                       <div className="space-y-6">
                          <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-1">
-                               <p className="text-[9px] font-semibold uppercase text-slate-400 tracking-widest flex items-center gap-1.5">
+                               <p className="text-[9px] font-semibold uppercase text-slate-500 dark:text-slate-400 tracking-widest flex items-center gap-1.5">
                                   <Fuel className="h-3 w-3" /> Energy Matrix
                                </p>
                                <div className="flex items-center gap-3">
@@ -324,7 +341,7 @@ export default function Logistics() {
                                </div>
                             </div>
                             <div className="space-y-1">
-                               <p className="text-[9px] font-semibold uppercase text-slate-400 tracking-widest flex items-center gap-1.5">
+                               <p className="text-[9px] font-semibold uppercase text-slate-500 dark:text-slate-400 tracking-widest flex items-center gap-1.5">
                                   <Activity className="h-3 w-3" /> Load Factor
                                </p>
                                <div className="flex items-center gap-3">
@@ -338,19 +355,26 @@ export default function Logistics() {
 
                          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-blue-50 dark:border-blue-900/10 space-y-3">
                             <div className="flex justify-between items-center text-xs font-medium text-muted-foreground">
-                               <span className="text-slate-400">Current Deployment</span>
+                               <span className="text-slate-500 dark:text-slate-400">Current Deployment</span>
                                <span className="text-blue-600">{vehicle.driver || "Unassigned"}</span>
                             </div>
                             <div className="flex justify-between items-center text-xs font-medium text-muted-foreground">
-                               <span className="text-slate-400">Operational Location</span>
-                               <span className="text-slate-900 dark:text-white">{vehicle.currentLocation || "Sector Alpha"}</span>
+                               <span className="text-slate-500 dark:text-slate-400">Operational Location</span>
+                               <span className="text-foreground">{vehicle.current_location || "Sector Alpha"}</span>
                             </div>
                          </div>
                       </div>
 
                       <div className="mt-6 pt-6 border-t border-blue-50 dark:border-blue-900/10 flex gap-2">
-                         <Button variant="ghost" className="flex-1 h-9 rounded-xl text-xs text-muted-foreground text-blue-600 hover:bg-blue-50">Telemetry</Button>
-                         <Button variant="ghost" className="flex-1 h-9 rounded-xl text-xs text-muted-foreground text-slate-400 hover:text-blue-600">History</Button>
+                         <Button 
+                          variant="ghost" 
+                          className="flex-1 h-9 rounded-xl text-xs font-semibold text-blue-600 hover:bg-blue-600/10 transition-colors"
+                          disabled={vehicle.status !== 'available'}
+                          onClick={() => dispatchVehicleMutation.mutate(vehicle.id)}
+                         >
+                          {vehicle.status === 'available' ? 'Dispatch Asset' : 'Asset Deployed'}
+                         </Button>
+                         <Button variant="ghost" className="flex-1 h-9 rounded-xl text-xs text-muted-foreground text-slate-600 dark:text-slate-300 hover:text-foreground dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 transition-colors">Telemetry</Button>
                       </div>
                    </Card>
                  );
@@ -382,7 +406,7 @@ export default function Logistics() {
                                      <Compass className="h-4 w-4" />
                                   </div>
                                   <div className="space-y-0.5">
-                                     <p className="text-sm font-semibold text-slate-900 dark:text-white uppercase tracking-tight">{route.name}</p>
+                                     <p className="text-sm font-semibold text-foreground uppercase tracking-tight">{route.name}</p>
                                      <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">{route.id}</p>
                                   </div>
                                </div>
@@ -394,7 +418,7 @@ export default function Logistics() {
                                <span className="text-xs font-bold text-slate-400 uppercase">{route.distance}</span>
                             </td>
                             <td className="px-6 py-5">
-                               <Badge variant="glass" className="h-5 px-2 text-[9px] font-semibold uppercase">{route.assignedVehicle || "Unassigned"}</Badge>
+                               <Badge variant="glass" className="h-5 px-2 text-[9px] font-semibold uppercase">{route.vehicle_name || "Unassigned"}</Badge>
                             </td>
                             <td className="px-6 py-5">
                                <div className="flex items-center gap-3">
@@ -406,11 +430,25 @@ export default function Logistics() {
                             </td>
                             <td className="px-6 py-5 text-right">
                                <div className="flex justify-end gap-2">
-                                  <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-blue-600">
-                                     <Navigation className="h-4 w-4" />
+                                  <Button 
+                                    variant="ghost" 
+                                    size="icon" 
+                                    className={cn(
+                                      "h-9 w-9 rounded-xl transition-all duration-300",
+                                      route.status === 'planned' ? "text-blue-500 hover:bg-blue-600 hover:text-white shadow-sm" : "text-slate-300 cursor-not-allowed"
+                                    )}
+                                    disabled={route.status !== 'planned'}
+                                    onClick={() => startRouteMutation.mutate(route.id)}
+                                  >
+                                     <Navigation className="h-4.5 w-4.5" />
                                   </Button>
-                                  <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-blue-600">
-                                     <Edit2 className="h-4 w-4" />
+                                  <Button 
+                                    variant="ghost" 
+                                    size="icon" 
+                                    className="h-9 w-9 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-blue-600 transition-all"
+                                    onClick={() => setSelectedRoute(route)}
+                                  >
+                                     <Edit2 className="h-4.5 w-4.5" />
                                   </Button>
                                </div>
                             </td>
@@ -427,48 +465,48 @@ export default function Logistics() {
 
       {/* Shipment Detail Modal */}
       <Dialog open={!!selectedShipment} onOpenChange={(open) => !open && setSelectedShipment(null)}>
-        <DialogContent className="sm:max-w-[500px] bg-slate-900/95 backdrop-blur-xl border-blue-900/20 text-white">
+        <DialogContent className="sm:max-w-[500px] bg-white dark:bg-card border border-border shadow-xl">
           <DialogHeader>
-            <DialogTitle className="text-xl font-semibold uppercase tracking-tight">Shipment Telemetry</DialogTitle>
-            <DialogDescription className="text-[10px] font-bold text-blue-400 uppercase tracking-widest">Real-time coordinates and cargo validation</DialogDescription>
+            <DialogTitle className="text-lg font-semibold text-foreground">Shipment Details</DialogTitle>
+            <DialogDescription className="text-sm text-muted-foreground">Tracking and cargo information</DialogDescription>
           </DialogHeader>
           {selectedShipment && (
-            <div className="grid gap-6 py-6">
+            <div className="grid gap-5 py-4">
                <div className="grid grid-cols-2 gap-4">
-                  <div className="p-4 rounded-2xl bg-blue-600/10 border border-blue-500/20">
-                     <p className="text-[9px] font-semibold uppercase text-blue-400 mb-1">Operational ID</p>
-                     <p className="text-sm font-semibold uppercase">{selectedShipment.id}</p>
+                  <div className="p-4 rounded-xl bg-blue-50 dark:bg-blue-600/10 border border-blue-200 dark:border-blue-500/20">
+                     <p className="text-xs font-medium text-muted-foreground mb-1">Order ID</p>
+                     <p className="text-sm font-semibold text-foreground">{selectedShipment.order_number}</p>
                   </div>
-                  <div className="p-4 rounded-2xl bg-blue-600/10 border border-blue-500/20">
-                     <p className="text-[9px] font-semibold uppercase text-blue-400 mb-1">State</p>
-                     <Badge variant="glass" className="font-semibold text-[9px] h-5">{selectedShipment.status}</Badge>
+                  <div className="p-4 rounded-xl bg-blue-50 dark:bg-blue-600/10 border border-blue-200 dark:border-blue-500/20">
+                     <p className="text-xs font-medium text-muted-foreground mb-1">Status</p>
+                     <Badge variant="glass" className="font-semibold text-xs">{selectedShipment.status}</Badge>
                   </div>
                </div>
 
-               <div className="space-y-4">
+               <div className="space-y-3">
                   <div className="flex items-center gap-3">
-                     <MapPin className="h-4 w-4 text-blue-500" />
+                     <MapPin className="h-4 w-4 text-primary" />
                      <div className="space-y-0.5">
-                        <p className="text-[9px] font-semibold uppercase text-slate-500">Destination Vector</p>
-                        <p className="text-xs font-bold text-slate-300">{selectedShipment.destination}</p>
+                        <p className="text-xs font-medium text-muted-foreground">Destination</p>
+                        <p className="text-sm font-semibold text-foreground">{selectedShipment.destination}</p>
                      </div>
                   </div>
                   <div className="flex items-center gap-3">
-                     <User className="h-4 w-4 text-blue-500" />
+                     <User className="h-4 w-4 text-primary" />
                      <div className="space-y-0.5">
-                        <p className="text-[9px] font-semibold uppercase text-slate-500">Deployed Operator</p>
-                        <p className="text-xs font-bold text-slate-300">{selectedShipment.driver}</p>
+                        <p className="text-xs font-medium text-muted-foreground">Driver</p>
+                        <p className="text-sm font-semibold text-foreground">{selectedShipment.driver}</p>
                      </div>
                   </div>
                </div>
 
                <div className="space-y-3">
-                  <p className="text-xs font-medium text-muted-foreground text-slate-400">Cargo Manifesto</p>
+                  <p className="text-sm font-medium text-foreground">Cargo</p>
                   <div className="space-y-2 max-h-[120px] overflow-y-auto pr-2">
                      {selectedShipment.items.map((item, i) => (
-                        <div key={i} className="flex justify-between items-center p-3 rounded-xl bg-slate-950 border border-blue-900/20">
-                           <span className="text-xs font-bold text-slate-300">{item.name}</span>
-                           <span className="text-[10px] font-semibold text-blue-500 uppercase">{item.quantity} Units</span>
+                        <div key={i} className="flex justify-between items-center p-3 rounded-lg bg-muted border border-border">
+                           <span className="text-sm font-medium text-foreground">{item.name}</span>
+                           <span className="text-xs font-semibold text-primary">{item.quantity} Units</span>
                         </div>
                      ))}
                   </div>
@@ -476,20 +514,62 @@ export default function Logistics() {
 
                <div className="space-y-2">
                   <div className="flex justify-between text-xs font-medium text-muted-foreground">
-                     <span className="text-slate-400">Transit Yield</span>
-                     <span className="text-blue-500">{selectedShipment.progress}%</span>
+                     <span>Transit Progress</span>
+                     <span className="text-primary">{selectedShipment.progress}%</span>
                   </div>
-                  <Progress value={selectedShipment.progress} className="h-2 [&>div]:bg-blue-600" />
+                  <Progress value={selectedShipment.progress} className="h-2 [&>div]:bg-primary" />
                </div>
             </div>
           )}
           <DialogFooter className="gap-2">
-            <Button variant="ghost" onClick={() => setSelectedShipment(null)} className="h-12 rounded-xl font-semibold uppercase text-xs text-slate-400">Close</Button>
-            <Button 
-              className="h-12 flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold uppercase text-xs"
-              onClick={() => { toast.info("Initializing Live Coordinate Stream...") }}
+            <Button variant="outline" onClick={() => setSelectedShipment(null)} className="h-10 rounded-lg">Close</Button>
+            <Button
+              className="h-10 flex-1 rounded-lg bg-primary hover:bg-primary/90 text-white"
+              onClick={() => { toast.info("Live tracking coming soon") }}
             >
-              Track Coordinates
+              Track Shipment
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Route Modal */}
+      <Dialog open={!!selectedRoute} onOpenChange={(open) => !open && setSelectedRoute(null)}>
+        <DialogContent className="bg-white dark:bg-slate-900 border-blue-100 dark:border-blue-900/20">
+          <DialogHeader>
+            <DialogTitle className="text-foreground">Edit Operational Route</DialogTitle>
+            <DialogDescription>Adjust coordinates and deployment parameters</DialogDescription>
+          </DialogHeader>
+          {selectedRoute && (
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label className="text-slate-500 dark:text-slate-400">Route Name</Label>
+                <Input defaultValue={selectedRoute.name} id="edit-route-name" className="bg-slate-50 dark:bg-slate-950" />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-slate-500 dark:text-slate-400">Coordinates</Label>
+                  <Input defaultValue={selectedRoute.stops} type="number" id="edit-route-stops" className="bg-slate-50 dark:bg-slate-950" />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-slate-500 dark:text-slate-400">Efficiency Goal</Label>
+                  <Input defaultValue={selectedRoute.efficiency} type="number" id="edit-route-efficiency" className="bg-slate-50 dark:bg-slate-950" />
+                </div>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setSelectedRoute(null)}>Cancel</Button>
+            <Button 
+              className="bg-blue-600 hover:bg-blue-700"
+              onClick={() => {
+                const name = (document.getElementById('edit-route-name') as HTMLInputElement).value;
+                const stops = parseInt((document.getElementById('edit-route-stops') as HTMLInputElement).value);
+                const efficiency = parseInt((document.getElementById('edit-route-efficiency') as HTMLInputElement).value);
+                updateRouteMutation.mutate({ id: selectedRoute.id, data: { name, stops, efficiency } });
+              }}
+            >
+              Update Parameters
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -517,15 +597,15 @@ export default function Logistics() {
               <div className="p-6 space-y-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div className="col-span-2 space-y-1.5">
-                    <Label className="text-xs font-medium">Customer / Consignee</Label>
+                    <Label className="text-xs font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider">Customer / Consignee</Label>
                     <Input placeholder="e.g. Rajesh Beverages Pvt Ltd" />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-medium">Destination</Label>
+                    <Label className="text-xs font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider">Destination</Label>
                     <Input placeholder="City, State" />
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-medium">Priority</Label>
+                    <Label className="text-xs font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider">Priority</Label>
                     <Select>
                       <SelectTrigger><SelectValue placeholder="Select priority" /></SelectTrigger>
                       <SelectContent>
@@ -536,28 +616,28 @@ export default function Logistics() {
                     </Select>
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-medium">Vehicle</Label>
+                    <Label className="text-xs font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider">Vehicle</Label>
                     <Select>
                       <SelectTrigger><SelectValue placeholder="Assign vehicle" /></SelectTrigger>
                       <SelectContent>
                         {vehicles.map((v: any) => (
-                          <SelectItem key={v.id} value={v.id.toString()}>{v.registration} — {v.type}</SelectItem>
+                          <SelectItem key={v.id} value={v.id.toString()}>{v.name} — {v.vehicle_type}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-medium">Expected Departure</Label>
+                    <Label className="text-xs font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider">Expected Departure</Label>
                     <Input type="datetime-local" />
                   </div>
                   <div className="col-span-2 space-y-1.5">
-                    <Label className="text-xs font-medium">Driver Name</Label>
+                    <Label className="text-xs font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider">Driver Name</Label>
                     <Input placeholder="e.g. Suresh Kumar" />
                   </div>
                 </div>
               </div>
               <div className="flex gap-2 px-6 py-4 border-t border-border">
-                <Button variant="outline" className="flex-1" onClick={() => setIsNewShipmentOpen(false)}>Cancel</Button>
+                <Button variant="ghost" className="flex-1 h-12 rounded-xl font-semibold uppercase text-xs text-slate-600 dark:text-slate-300 hover:text-foreground dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 transition-colors" onClick={() => setIsNewShipmentOpen(false)}>Cancel</Button>
                 <Button
                   className="flex-1"
                   onClick={() => {

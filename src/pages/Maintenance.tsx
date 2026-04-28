@@ -497,96 +497,96 @@ export default function Maintenance() {
 
       {/* Re-styled Dialogs */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-[425px] bg-slate-900/95 backdrop-blur-xl border-blue-900/20 text-white">
+        <DialogContent className="sm:max-w-[425px] bg-white dark:bg-card border border-border shadow-xl">
           <DialogHeader>
-            <DialogTitle className="text-xl font-semibold uppercase tracking-tight text-foreground">Intervention Requisition</DialogTitle>
-            <DialogDescription className="text-[10px] font-bold text-blue-600 uppercase tracking-widest">Initialize technical maintenance sequence</DialogDescription>
+            <DialogTitle className="text-lg font-semibold text-foreground">Intervention Requisition</DialogTitle>
+            <DialogDescription className="text-sm text-muted-foreground">Initialize technical maintenance sequence</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-6 py-6">
+          <div className="grid gap-5 py-4">
              <div className="space-y-2">
-                <Label className="text-xs font-semibold text-slate-500 dark:text-slate-200 uppercase tracking-wider">Target Asset</Label>
+                <Label className="text-sm font-medium text-foreground">Target Asset</Label>
                 <Select onValueChange={(v) => setNewTask({...newTask, equipment: v})}>
-                  <SelectTrigger className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold">
-                    <SelectValue placeholder="Select Critical Equipment" />
+                  <SelectTrigger className="h-10 bg-background border-border text-foreground">
+                    <SelectValue placeholder="Select equipment..." />
                   </SelectTrigger>
-                  <SelectContent className="bg-slate-900 border-blue-900/30 text-white">
+                  <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
                     {equipment.map((e: any) => (
-                      <SelectItem key={e.id} value={e.id.toString()} className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">{e.name} ({e.line_name})</SelectItem>
+                      <SelectItem key={e.id} value={e.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">{e.name} ({e.line_name})</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
              </div>
              <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label className="text-xs font-semibold text-slate-500 dark:text-slate-200 uppercase tracking-wider">Intervention Type</Label>
+                  <Label className="text-sm font-medium text-foreground">Intervention Type</Label>
                   <Select value={newTask.task_type} onValueChange={(v) => setNewTask({...newTask, task_type: v})}>
-                    <SelectTrigger className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold">
+                    <SelectTrigger className="h-10 bg-background border-border text-foreground">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent className="bg-slate-900 border-blue-900/30">
-                      <SelectItem value="preventive" className="text-xs font-bold uppercase">Preventive</SelectItem>
-                      <SelectItem value="corrective" className="text-xs font-bold uppercase">Corrective</SelectItem>
-                      <SelectItem value="predictive" className="text-xs font-bold uppercase">Predictive</SelectItem>
+                    <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
+                      <SelectItem value="preventive" className="text-sm text-foreground hover:bg-muted focus:bg-muted">Preventive</SelectItem>
+                      <SelectItem value="corrective" className="text-sm text-foreground hover:bg-muted focus:bg-muted">Corrective</SelectItem>
+                      <SelectItem value="predictive" className="text-sm text-foreground hover:bg-muted focus:bg-muted">Predictive</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-xs font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider">Operational Priority</Label>
+                  <Label className="text-sm font-medium text-foreground">Priority</Label>
                   <Select value={newTask.priority} onValueChange={(v) => setNewTask({...newTask, priority: v})}>
-                    <SelectTrigger className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold">
+                    <SelectTrigger className="h-10 bg-background border-border text-foreground">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent className="bg-slate-900 border-blue-900/30">
-                      <SelectItem value="low" className="text-xs font-bold uppercase">Low</SelectItem>
-                      <SelectItem value="medium" className="text-xs font-bold uppercase">Medium</SelectItem>
-                      <SelectItem value="high" className="text-xs font-bold uppercase">High</SelectItem>
+                    <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
+                      <SelectItem value="low" className="text-sm text-foreground hover:bg-muted focus:bg-muted">Low</SelectItem>
+                      <SelectItem value="medium" className="text-sm text-foreground hover:bg-muted focus:bg-muted">Medium</SelectItem>
+                      <SelectItem value="high" className="text-sm text-foreground hover:bg-muted focus:bg-muted">High</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
              </div>
           </div>
           <DialogFooter className="gap-2">
-            <Button variant="ghost" onClick={() => setIsDialogOpen(false)} className="h-12 rounded-xl font-semibold uppercase text-xs text-slate-600 dark:text-slate-300 hover:text-foreground dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 transition-colors">Abort</Button>
-            <Button 
-              className="h-12 flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold uppercase text-xs"
+            <Button variant="outline" onClick={() => setIsDialogOpen(false)} className="h-10 rounded-lg">Cancel</Button>
+            <Button
+              className="h-10 flex-1 rounded-lg bg-primary hover:bg-primary/90 text-white"
               onClick={() => addTaskMutation.mutate(newTask)}
             >
-              Dispatch Requisition
+              Submit Requisition
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <Dialog open={!!approvingTask} onOpenChange={(open) => !open && setApprovingTask(null)}>
-        <DialogContent className="sm:max-w-[500px] bg-slate-900/95 backdrop-blur-xl border-blue-900/20 text-white">
+        <DialogContent className="sm:max-w-[500px] bg-white dark:bg-card border border-border shadow-xl">
           <DialogHeader>
-            <DialogTitle className="text-xl font-semibold uppercase tracking-tight text-foreground">Technical Authorization</DialogTitle>
-            <DialogDescription className="text-[10px] font-bold text-blue-600 uppercase tracking-widest">Assign deployment parameters for intervention</DialogDescription>
+            <DialogTitle className="text-lg font-semibold text-foreground">Authorize Maintenance Task</DialogTitle>
+            <DialogDescription className="text-sm text-muted-foreground">Assign schedule and technician for this intervention</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-6 py-6">
-             <div className="p-4 rounded-2xl bg-blue-600/10 border border-blue-500/20 flex items-center justify-between">
+          <div className="grid gap-5 py-4">
+             <div className="p-4 rounded-xl bg-blue-50 dark:bg-blue-600/10 border border-blue-200 dark:border-blue-500/20 flex items-center justify-between">
                 <div className="space-y-1">
-                   <p className="text-[9px] font-semibold uppercase text-blue-400 tracking-widest">Sequence Target</p>
-                   <p className="text-sm font-semibold uppercase tracking-tight">{approvingTask?.equipment_name}</p>
+                   <p className="text-xs font-medium text-muted-foreground">Target Equipment</p>
+                   <p className="text-sm font-semibold text-foreground">{approvingTask?.equipment_name}</p>
                 </div>
-                <Badge variant="glass" className="font-semibold text-[9px] h-5">{approvingTask?.priority}</Badge>
+                <Badge variant="glass" className="font-semibold text-xs">{approvingTask?.priority}</Badge>
              </div>
 
              <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label className="text-xs font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider">Scheduled Start</Label>
-                  <Input 
-                    type="datetime-local" 
-                    className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold"
+                  <Label className="text-sm font-medium text-foreground">Scheduled Start</Label>
+                  <Input
+                    type="datetime-local"
+                    className="h-10 bg-background border-border text-foreground"
                     value={approvalData.scheduled_date}
                     onChange={(e) => setApprovalData({...approvalData, scheduled_date: e.target.value})}
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-xs font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider">Est. Duration</Label>
-                  <Input 
-                    placeholder="e.g. 2h" 
-                    className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold"
+                  <Label className="text-sm font-medium text-foreground">Est. Duration</Label>
+                  <Input
+                    placeholder="e.g. 2h"
+                    className="h-10 bg-background border-border text-foreground"
                     value={approvalData.estimated_duration}
                     onChange={(e) => setApprovalData({...approvalData, estimated_duration: e.target.value})}
                   />
@@ -594,22 +594,22 @@ export default function Maintenance() {
              </div>
 
              <div className="space-y-2">
-                <Label className="text-xs font-medium text-muted-foreground text-slate-400">Deployment Assignee</Label>
-                <Input 
-                  placeholder="Technician Reference" 
-                  className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold"
+                <Label className="text-sm font-medium text-foreground">Assignee</Label>
+                <Input
+                  placeholder="Technician name"
+                  className="h-10 bg-background border-border text-foreground"
                   value={approvalData.assignee}
                   onChange={(e) => setApprovalData({...approvalData, assignee: e.target.value})}
                 />
              </div>
           </div>
           <DialogFooter className="gap-2">
-            <Button variant="ghost" onClick={() => setApprovingTask(null)} className="h-12 rounded-xl font-semibold uppercase text-xs text-slate-600 dark:text-slate-300 hover:text-foreground dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 transition-colors">Abort</Button>
-            <Button 
-              className="h-12 flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold uppercase text-xs"
+            <Button variant="outline" onClick={() => setApprovingTask(null)} className="h-10 rounded-lg">Cancel</Button>
+            <Button
+              className="h-10 flex-1 rounded-lg bg-primary hover:bg-primary/90 text-white"
               onClick={() => approveTaskMutation.mutate({ id: approvingTask.id, ...approvalData })}
             >
-              Authorize Deployment
+              Authorize
             </Button>
           </DialogFooter>
         </DialogContent>

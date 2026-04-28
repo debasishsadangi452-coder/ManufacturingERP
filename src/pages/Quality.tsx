@@ -494,38 +494,38 @@ export default function Quality() {
       </Dialog>
 
       <Dialog open={!!schedulingTask} onOpenChange={(open) => !open && setSchedulingTask(null)}>
-        <DialogContent className="sm:max-w-[425px] bg-slate-900/95 backdrop-blur-xl border-blue-900/20 text-white">
+        <DialogContent className="sm:max-w-[425px] bg-white dark:bg-card border border-border shadow-xl">
           <DialogHeader>
-            <DialogTitle className="text-xl font-semibold uppercase tracking-tight">Authorization Sequence</DialogTitle>
-            <DialogDescription className="text-[10px] font-bold text-blue-400 uppercase tracking-widest">Assign deployment window for asset maintenance</DialogDescription>
+            <DialogTitle className="text-lg font-semibold text-foreground">Schedule Maintenance</DialogTitle>
+            <DialogDescription className="text-sm text-muted-foreground">Assign a date and technician for this maintenance task</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-6 py-6">
+          <div className="grid gap-5 py-4">
              <div className="space-y-2">
-                <Label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Intervention Window</Label>
-                <Input 
-                  type="datetime-local" 
-                  className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold"
+                <Label className="text-sm font-medium text-foreground">Scheduled Date</Label>
+                <Input
+                  type="datetime-local"
+                  className="h-10 bg-background border-border text-foreground"
                   value={scheduleData.scheduled_date}
                   onChange={(e) => setScheduleData({...scheduleData, scheduled_date: e.target.value})}
                 />
              </div>
              <div className="space-y-2">
-                <Label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Field Engineer</Label>
-                <Input 
-                  placeholder="Technician Assignment" 
-                  className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold"
+                <Label className="text-sm font-medium text-foreground">Assigned Technician</Label>
+                <Input
+                  placeholder="Technician name"
+                  className="h-10 bg-background border-border text-foreground"
                   value={scheduleData.assignee}
                   onChange={(e) => setScheduleData({...scheduleData, assignee: e.target.value})}
                 />
              </div>
           </div>
           <DialogFooter className="gap-2">
-             <Button variant="ghost" onClick={() => setSchedulingTask(null)} className="h-12 rounded-xl font-semibold uppercase text-xs text-slate-300 hover:text-white hover:bg-white/5 transition-colors">Abort</Button>
-             <Button 
-              className="h-12 flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold uppercase text-xs"
+             <Button variant="outline" onClick={() => setSchedulingTask(null)} className="h-10 rounded-lg">Cancel</Button>
+             <Button
+              className="h-10 flex-1 rounded-lg bg-primary hover:bg-primary/90 text-white"
               onClick={() => approveMaintenanceMutation.mutate({ id: schedulingTask.id, ...scheduleData })}
              >
-               Authorize & Sync
+               Authorize
              </Button>
           </DialogFooter>
         </DialogContent>

@@ -49,6 +49,7 @@ export default function Finance() {
   const [payroll, setPayroll] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
   const [summary, setSummary] = useState<any>(null);
+  const [searchQuery, setSearchQuery] = useState("");
   
   const [isBudgetModalOpen, setIsBudgetModalOpen] = useState(false);
   const [isAuthorityModalOpen, setIsAuthorityModalOpen] = useState(false);
@@ -244,6 +245,15 @@ export default function Finance() {
            </div>
 
            <div className="flex items-center gap-3">
+             <div className="relative w-full sm:w-64">
+                <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <Input 
+                  placeholder="Search Requisitions..." 
+                  value={searchQuery} 
+                  onChange={(e) => setSearchQuery(e.target.value)} 
+                  className="pl-12 h-10 bg-slate-100 dark:bg-slate-950 border-transparent rounded-lg text-xs font-bold"
+                />
+             </div>
              <Button 
               variant="outline" 
               className="h-10 px-4 rounded-lg border-blue-100 dark:border-blue-900/50 text-blue-600 dark:text-blue-400 font-semibold text-[10px] uppercase tracking-widest"
@@ -366,7 +376,10 @@ export default function Finance() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-blue-50 dark:divide-blue-900/10">
-                      {expenses.map(e => (
+                      {expenses.filter((e: any) => 
+                        e.title?.toLowerCase().includes(searchQuery?.toLowerCase() || "") ||
+                        e.department?.toLowerCase().includes(searchQuery?.toLowerCase() || "")
+                      ).map(e => (
                         <tr key={e.id} className="hover:bg-blue-50/20 dark:hover:bg-blue-900/10 transition-colors group">
                           <td className="px-6 py-5 font-semibold text-xs text-blue-600">REQ-{e.id}</td>
                           <td className="px-6 py-5">
@@ -537,47 +550,47 @@ export default function Finance() {
 
       {/* Re-styled Dialogs */}
       <Dialog open={isBudgetModalOpen} onOpenChange={setIsBudgetModalOpen}>
-        <DialogContent className="sm:max-w-[425px] bg-slate-900/95 backdrop-blur-xl border-blue-900/20 text-white">
+        <DialogContent className="sm:max-w-[425px] bg-white dark:bg-card border border-border shadow-xl">
           <DialogHeader>
-            <DialogTitle className="text-xl font-semibold uppercase tracking-tight">{selectedItem ? "Modify Allocation" : "Initialize Budget"}</DialogTitle>
-            <DialogDescription className="text-[10px] font-bold text-blue-400 uppercase tracking-widest">Strategic capital distribution for operational units</DialogDescription>
+            <DialogTitle className="text-lg font-semibold text-foreground">{selectedItem ? "Edit Budget" : "New Budget"}</DialogTitle>
+            <DialogDescription className="text-sm text-muted-foreground">Set capital allocation for an operational unit</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-6 py-6">
+          <div className="grid gap-5 py-4">
              <div className="space-y-2">
-                <Label className="text-xs font-medium text-muted-foreground text-slate-400">Operational Unit</Label>
+                <Label className="text-sm font-medium text-foreground">Department</Label>
                 <Select value={budgetForm.department} onValueChange={(v) => setBudgetForm({...budgetForm, department: v})}>
-                  <SelectTrigger className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold">
+                  <SelectTrigger className="h-10 bg-background border-border text-foreground">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="bg-slate-900 border-blue-900/30">
-                    {Object.entries(DEPT_LABELS).map(([k, v]) => <SelectItem key={k} value={k} className="text-xs font-bold uppercase">{v}</SelectItem>)}
+                  <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
+                    {Object.entries(DEPT_LABELS).map(([k, v]) => <SelectItem key={k} value={k} className="text-sm text-foreground hover:bg-muted focus:bg-muted">{v}</SelectItem>)}
                   </SelectContent>
                 </Select>
              </div>
              <div className="space-y-2">
-                <Label className="text-xs font-medium text-muted-foreground text-slate-400">Fiscal Period Label</Label>
-                <Input 
-                  placeholder="e.g. Q2 2026" 
-                  className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold"
+                <Label className="text-sm font-medium text-foreground">Period Label</Label>
+                <Input
+                  placeholder="e.g. Q2 2026"
+                  className="h-10 bg-background border-border text-foreground"
                   value={budgetForm.period_label}
                   onChange={(e) => setBudgetForm({...budgetForm, period_label: e.target.value})}
                 />
              </div>
              <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label className="text-xs font-medium text-muted-foreground text-slate-400">Total Capital ($)</Label>
-                  <Input 
-                    type="number" 
-                    className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold"
+                  <Label className="text-sm font-medium text-foreground">Total Budget ($)</Label>
+                  <Input
+                    type="number"
+                    className="h-10 bg-background border-border text-foreground"
                     value={budgetForm.total_budget}
                     onChange={(e) => setBudgetForm({...budgetForm, total_budget: e.target.value})}
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-xs font-medium text-muted-foreground text-slate-400">Auto-Approve Cap ($)</Label>
-                  <Input 
-                    type="number" 
-                    className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold"
+                  <Label className="text-sm font-medium text-foreground">Auto-Approve Cap ($)</Label>
+                  <Input
+                    type="number"
+                    className="h-10 bg-background border-border text-foreground"
                     value={budgetForm.auto_approve_limit}
                     onChange={(e) => setBudgetForm({...budgetForm, auto_approve_limit: e.target.value})}
                   />
@@ -585,51 +598,51 @@ export default function Finance() {
              </div>
           </div>
           <DialogFooter className="gap-2">
-            <Button variant="ghost" onClick={() => setIsBudgetModalOpen(false)} className="h-12 rounded-xl font-semibold uppercase text-xs text-slate-400">Abort</Button>
-            <Button 
-              className="h-12 flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold uppercase text-xs shadow-lg shadow-blue-600/30"
+            <Button variant="outline" onClick={() => setIsBudgetModalOpen(false)} className="h-10 rounded-lg">Cancel</Button>
+            <Button
+              className="h-10 flex-1 rounded-lg bg-primary hover:bg-primary/90 text-white"
               onClick={handleSaveBudget}
             >
-              Authorize Allocation
+              Save Budget
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <Dialog open={isAuthorityModalOpen} onOpenChange={setIsAuthorityModalOpen}>
-        <DialogContent className="sm:max-w-[425px] bg-slate-900/95 backdrop-blur-xl border-blue-900/20 text-white">
+        <DialogContent className="sm:max-w-[425px] bg-white dark:bg-card border border-border shadow-xl">
           <DialogHeader>
-            <DialogTitle className="text-xl font-semibold uppercase tracking-tight">Authority Governance</DialogTitle>
-            <DialogDescription className="text-[10px] font-bold text-blue-400 uppercase tracking-widest">Configuring procurement threshold for {selectedItem?.username}</DialogDescription>
+            <DialogTitle className="text-lg font-semibold text-foreground">Approval Authority</DialogTitle>
+            <DialogDescription className="text-sm text-muted-foreground">Set auto-approve threshold for {selectedItem?.username}</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-6 py-6">
-             <div className="p-6 rounded-2xl bg-blue-600/10 border border-blue-500/20 flex items-center gap-4">
-                <div className="h-12 w-12 rounded-xl bg-blue-600 flex items-center justify-center text-white">
-                   <ShieldCheck className="h-6 w-6" />
+          <div className="grid gap-5 py-4">
+             <div className="p-4 rounded-xl bg-blue-50 dark:bg-blue-600/10 border border-blue-200 dark:border-blue-500/20 flex items-center gap-4">
+                <div className="h-10 w-10 rounded-xl bg-primary flex items-center justify-center text-white">
+                   <ShieldCheck className="h-5 w-5" />
                 </div>
-                <div className="space-y-1">
-                   <p className="text-[10px] font-semibold uppercase text-blue-400 tracking-widest">Active Clearance</p>
-                   <p className="text-sm font-semibold uppercase tracking-tight">{selectedItem?.role}</p>
+                <div className="space-y-0.5">
+                   <p className="text-xs font-medium text-muted-foreground">Role</p>
+                   <p className="text-sm font-semibold text-foreground">{selectedItem?.role}</p>
                 </div>
              </div>
              <div className="space-y-2">
-                <Label className="text-xs font-medium text-muted-foreground text-slate-400">Auto-Approve Threshold ($)</Label>
-                <Input 
-                  type="number" 
-                  className="h-14 bg-slate-950 border-blue-900/30 rounded-xl font-semibold text-2xl text-blue-600"
+                <Label className="text-sm font-medium text-foreground">Auto-Approve Threshold ($)</Label>
+                <Input
+                  type="number"
+                  className="h-10 bg-background border-border text-foreground"
                   value={authorityLimit}
                   onChange={(e) => setAuthorityLimit(e.target.value)}
                 />
-                <p className="text-[9px] font-bold text-slate-500 uppercase tracking-widest mt-2">Requisitions below this amount will bypass administrative review cycles.</p>
+                <p className="text-xs text-muted-foreground">Requests below this amount bypass manual review.</p>
              </div>
           </div>
           <DialogFooter className="gap-2">
-            <Button variant="ghost" onClick={() => setIsAuthorityModalOpen(false)} className="h-12 rounded-xl font-semibold uppercase text-xs text-slate-400">Abort</Button>
-            <Button 
-              className="h-12 flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold uppercase text-xs"
+            <Button variant="outline" onClick={() => setIsAuthorityModalOpen(false)} className="h-10 rounded-lg">Cancel</Button>
+            <Button
+              className="h-10 flex-1 rounded-lg bg-primary hover:bg-primary/90 text-white"
               onClick={handleUpdateAuthority}
             >
-              Update Authority
+              Update
             </Button>
           </DialogFooter>
         </DialogContent>

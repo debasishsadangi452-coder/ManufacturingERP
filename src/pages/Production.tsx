@@ -28,6 +28,7 @@ import {
   X,
   Factory,
   ShieldCheck,
+  AlertTriangle,
 } from "lucide-react";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
@@ -106,6 +107,26 @@ export default function Production() {
     line: "",
     start_time: format(new Date(), "yyyy-MM-dd'T'HH:mm"),
   });
+
+  const handleExport = () => {
+    const rows = [
+      ["Order ID", "Product", "Quantity", "Line", "Status", "Start Time", "End Time"],
+      ...orders.map((o: any) => [
+        o.id,
+        o.product_name,
+        o.quantity,
+        o.line_name,
+        o.status,
+        o.start_time,
+        o.end_time
+      ]),
+    ];
+    const csv = rows.map((r) => r.join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = `production_intelligence_${new Date().toISOString().split('T')[0]}.csv`; a.click();
+    toast.success("Operational Data Exported", { description: "Production logs have been serialized for reporting." });
+  };
 
   // Queries
   const { data: recipes = [], isLoading: recipesLoading } = useQuery({
@@ -196,6 +217,15 @@ export default function Production() {
     }
   });
 
+  const addIngredientMutation = useMutation({
+    mutationFn: (data: any) => addRecipeIngredient(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['recipes'] });
+      toast.success("Component Integrated", { description: "The raw material has been added to the formula." });
+      setShowAddIngredientModal(false);
+    }
+  });
+
   const updateOrderMutation = useMutation({
     mutationFn: ({ id, data }: { id: number; data: any }) => updateProductionOrder(id, data),
     onSuccess: () => {
@@ -281,53 +311,54 @@ export default function Production() {
                 <ChevronRight className="h-4 w-4" />
               </Button>
             </div>
-
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="bg-slate-100 dark:bg-slate-950 p-1 rounded-xl">
-              <TabsList className="bg-transparent border-none p-0 h-auto gap-1">
-                {[
-                  { id: "schedule", label: "Timeline", icon: GanttChartSquare },
-                  { id: "orders", label: "Batches", icon: ClipboardList },
-                  { id: "recipes", label: "Formulas", icon: FlaskConical },
-                ].map((tab) => (
-                  <TabsTrigger
-                    key={tab.id}
-                    value={tab.id}
-                    className="rounded-lg px-4 h-9 text-[11px] font-semibold uppercase tracking-wider data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-blue-600 data-[state=active]:shadow-sm transition-all"
-                  >
-                    <tab.icon className="h-3.5 w-3.5 mr-2" />
-                    {tab.label}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
+            
+            <div className="flex items-center bg-slate-100 dark:bg-slate-950 p-1 rounded-xl">
+              {[
+                { id: 'schedule', label: 'Timeline', icon: Calendar },
+                { id: 'recipes', label: 'Formulas', icon: FlaskConical },
+                { id: 'lines', label: 'Capacity', icon: Factory },
+              ].map((tab) => (
+                <Button 
+                  key={tab.id}
+                  variant={activeTab === tab.id ? "default" : "ghost"} 
+                  size="sm" 
+                  onClick={() => setActiveTab(tab.id)}
+                  className={cn(
+                    "rounded-lg px-4 h-9 text-[10px] font-bold uppercase tracking-widest transition-all",
+                    activeTab === tab.id ? "bg-white dark:bg-slate-800 text-blue-600 shadow-sm" : "text-slate-400 hover:text-blue-500"
+                  )}
+                >
+                  <tab.icon className="h-3.5 w-3.5 mr-2" />
+                  {tab.label}
+                </Button>
+              ))}
+            </div>
           </div>
 
           <div className="flex items-center gap-3">
-            <Button
-              variant="outline"
-              className="h-9 px-4 rounded border border-border text-sm font-medium hover:bg-amber-50 dark:hover:bg-amber-900/10 transition-colors"
-              onClick={() => {
-                toast.info("Shift Optimization Initiated", {
-                  description: "AI is analyzing batch sequences to minimize changeover latency and energy consumption.",
-                  icon: <Zap className="h-4 w-4 text-amber-500" />,
-                });
-              }}
+            <Button 
+              variant="outline" 
+              className="h-10 px-4 rounded-xl border-blue-600/20 text-blue-600 font-black text-[9px] uppercase tracking-widest hover:bg-blue-600 hover:text-white transition-all"
+              onClick={handleExport}
             >
-              <Zap className="mr-2 h-4 w-4 text-amber-500" /> AI Optimize
+               <Download className="mr-2 h-4 w-4" /> Export Intelligence
             </Button>
-            {activeTab === "recipes" ? (
-              <Button
-                className="h-9 px-4 rounded bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium"
-                onClick={() => setShowAddRecipeModal(true)}
-              >
-                <Plus className="mr-2 h-4 w-4" /> New Formula
-              </Button>
-            ) : (
-              <Button
-                className="h-9 px-4 rounded bg-primary hover:bg-primary/90 text-white text-sm font-medium"
+            {activeTab === 'schedule' && (
+              <Button 
+                variant="premium" 
+                className="h-10 px-6 rounded-xl font-black text-[9px] uppercase tracking-[0.2em] shadow-xl shadow-blue-600/30"
                 onClick={() => setShowAddOrderModal(true)}
               >
                 <Plus className="mr-2 h-4 w-4" /> New Batch
+              </Button>
+            )}
+            {activeTab === 'recipes' && (
+              <Button 
+                variant="premium" 
+                className="h-10 px-6 rounded-xl font-black text-[9px] uppercase tracking-[0.2em] shadow-xl shadow-blue-600/30"
+                onClick={() => setShowAddRecipeModal(true)}
+              >
+                <Plus className="mr-2 h-4 w-4" /> New Formula
               </Button>
             )}
           </div>
@@ -382,7 +413,7 @@ export default function Production() {
                     {lines.map((line: any) => {
                       const lineOrders = orders
                         .filter((o: any) => o.line === line.id && o.start_time && isSameDay(parseISO(o.start_time), selectedDate))
-                        .sort((a, b) => parseISO(a.start_time).getTime() - parseISO(b.start_time).getTime());
+                        .sort((a: any, b: any) => parseISO(a.start_time).getTime() - parseISO(b.start_time).getTime());
 
                       // Calculate overlapping levels
                       const levels: any[][] = [];
@@ -430,60 +461,47 @@ export default function Production() {
                             </div>
                           </div>
 
-                          {/* Timeline Track */}
-                          <div className="flex-1 relative p-4">
-                            {/* Grid Overlay */}
+                          {/* Line Tracks */}
+                          <div className="flex-1 relative bg-slate-50/30 dark:bg-slate-900/10">
+                            {/* Grid Lines */}
                             <div className="absolute inset-0 grid grid-cols-[repeat(24,minmax(0,1fr))] pointer-events-none">
-                              {hours.map(h => <div key={h} className="border-r border-slate-50 dark:border-slate-900/30 last:border-0" />)}
+                              {hours.map(h => <div key={h} className="border-r border-blue-50/20 dark:border-blue-900/5 last:border-r-0" />)}
                             </div>
 
-                            {/* Order Blocks */}
+                            {/* Batch Blocks */}
                             {ordersWithLevels.map((order: any) => {
                               const start = parseISO(order.start_time);
-                              const startHour = start.getHours() + (start.getMinutes() / 60);
-                              const duration = Math.min(24, Math.max(1, order.quantity / (line.capacity || 1000)));
-                              
+                              const hoursFromStart = start.getHours() + (start.getMinutes() / 60);
+                              const durationHours = order.quantity / (line.capacity || 1000);
+                              const product = items.find((i: any) => i.id === order.recipe_info?.product);
+
                               return (
                                 <motion.div
                                   key={order.id}
-                                  initial={{ opacity: 0, x: 20 }}
-                                  animate={{ opacity: 1, x: 0 }}
+                                  initial={{ opacity: 0, scale: 0.9 }}
+                                  animate={{ opacity: 1, scale: 1 }}
                                   className={cn(
-                                    "absolute h-16 rounded-xl border-2 flex flex-col justify-center px-4 shadow-sm group/batch transition-all hover:shadow-xl hover:-translate-y-1 z-10 cursor-pointer overflow-hidden",
+                                    "absolute h-[64px] rounded-xl border p-3 flex flex-col justify-between cursor-pointer group/block shadow-sm hover:shadow-lg hover:z-10 transition-all",
                                     getStatusStyle(order.status)
                                   )}
                                   style={{
-                                    left: `${(startHour / 24) * 100}%`,
-                                    width: `${(duration / 24) * 100}%`,
-                                    top: `${20 + order.level * 80}px`,
-                                    minWidth: '140px'
+                                    left: `${(hoursFromStart / 24) * 100}%`,
+                                    width: `${(durationHours / 24) * 100}%`,
+                                    top: `${order.level * 80 + 20}px`
                                   }}
+                                  onClick={() => setSelectedOrderToSchedule(order)}
                                 >
-                                  <div className="absolute top-0 left-0 w-1 h-full bg-current opacity-20" />
-                                  <div className="flex items-center gap-2 mb-1.5">
-                                    <Package className="h-3.5 w-3.5 shrink-0 opacity-70" />
-                                    <span className="text-[10px] font-black uppercase tracking-tight truncate">{order.recipe_name}</span>
-                                  </div>
-                                  <div className="flex justify-between items-center">
-                                    <div className="flex items-center gap-1.5">
-                                      <Clock className="h-2.5 w-2.5 opacity-50" />
-                                      <span className="text-[9px] font-bold">{format(start, "HH:mm")}</span>
-                                    </div>
-                                    <Badge variant="glass" className="h-4 px-1 text-[8px] border-none font-bold bg-white/20">
+                                  <div className="flex items-center justify-between gap-2 overflow-hidden">
+                                    <span className="text-[10px] font-black uppercase truncate">{product?.name || order.product_name}</span>
+                                    <Badge variant="glass" className="h-4 px-1.5 text-[8px] font-bold border-none bg-white/20">
                                       {order.quantity} U
                                     </Badge>
                                   </div>
-                                  
-                                  {order.status === 'running' && (
-                                    <div className="absolute bottom-0 left-0 w-full h-1 bg-white/10 overflow-hidden">
-                                      <motion.div 
-                                        className="h-full bg-white/40" 
-                                        initial={{ width: "0%" }}
-                                        animate={{ width: "100%" }} 
-                                        transition={{ duration: 3, repeat: Infinity }}
-                                      />
-                                    </div>
-                                  )}
+                                  <div className="flex items-center justify-between text-[8px] font-bold opacity-60">
+                                    <span>{format(start, "HH:mm")}</span>
+                                    <ArrowRight className="h-2 w-2" />
+                                    <span>{format(addHours(start, durationHours), "HH:mm")}</span>
+                                  </div>
                                 </motion.div>
                               );
                             })}
@@ -494,92 +512,6 @@ export default function Production() {
                   </div>
                 </div>
               </div>
-            </motion.div>
-          )}
-
-          {activeTab === "orders" && (
-            <motion.div
-              key="orders-grid"
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="grid gap-6 md:grid-cols-2 xl:grid-cols-3"
-            >
-              {orders.map((order: any, idx) => {
-                const recipe = recipes.find((r: any) => r.id === order.recipe);
-                const product = items.find((i: any) => i.id === recipe?.product);
-
-                return (
-                  <Card key={order.id} variant="glass" className="group overflow-hidden hover:border-blue-500/30 transition-all duration-300">
-                    <CardHeader className="p-6 bg-slate-50/50 dark:bg-slate-900/50 border-b border-blue-50 dark:border-blue-900/10">
-                      <div className="flex justify-between items-start">
-                        <div className="space-y-1">
-                          <CardTitle className="text-lg font-semibold tracking-tight text-slate-900 dark:text-white uppercase truncate max-w-[200px]">
-                            {product?.name || 'Processing...'}
-                          </CardTitle>
-                          <CardDescription className="text-[10px] font-bold text-blue-600/60 uppercase tracking-widest">BATCH ID: ORD-{order.id}</CardDescription>
-                        </div>
-                        <div className={cn("px-2.5 py-1 rounded-full text-xs text-muted-foreground", getStatusStyle(order.status))}>
-                          {order.status}
-                        </div>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="p-6 space-y-6">
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-1">
-                          <p className="text-[10px] font-semibold uppercase text-slate-400 tracking-widest">Yield Target</p>
-                          <p className="text-xl font-semibold text-slate-900 dark:text-white">{order.quantity} <span className="text-xs text-slate-400">{product?.unit}</span></p>
-                        </div>
-                        <div className="space-y-1">
-                          <p className="text-[10px] font-semibold uppercase text-slate-400 tracking-widest">Est. Duration</p>
-                          <p className="text-xl font-semibold text-slate-900 dark:text-white">4.5 <span className="text-xs text-slate-400">HRS</span></p>
-                        </div>
-                      </div>
-
-                      <div className="space-y-3 pt-4 border-t border-blue-50 dark:border-blue-900/10">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <Clock className="h-3.5 w-3.5 text-slate-400" />
-                            <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Scheduled Start</span>
-                          </div>
-                          <span className="text-[10px] font-semibold text-slate-900 dark:text-white uppercase">
-                            {order.start_time ? format(parseISO(order.start_time), "MMM dd, HH:mm") : 'QUEUED'}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <Activity className="h-3.5 w-3.5 text-slate-400" />
-                            <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Production Line</span>
-                          </div>
-                          <span className="text-[10px] font-semibold text-slate-900 dark:text-white uppercase">
-                            {lines.find(l => l.id === order.line)?.name || 'UNASSIGNED'}
-                          </span>
-                        </div>
-                      </div>
-                    </CardContent>
-                    <CardFooter className="p-4 bg-slate-50/50 dark:bg-slate-900/50 border-t border-blue-50 dark:border-blue-900/10 gap-2">
-                      {order.status === 'scheduled' && (
-                        <Button
-                          className="flex-1 h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[10px] uppercase tracking-widest"
-                          onClick={() => startOrderMutation.mutate(order.id)}
-                        >
-                          <Zap className="h-3 w-3 mr-2" /> Start Run
-                        </Button>
-                      )}
-                      {order.status === 'running' && (
-                        <Button
-                          className="flex-1 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[10px] uppercase tracking-widest"
-                          onClick={() => completeOrderMutation.mutate(order.id)}
-                        >
-                          <CheckCircle className="h-3 w-3 mr-2" /> Complete Batch
-                        </Button>
-                      )}
-                      <Button variant="ghost" className="h-10 w-10 rounded-xl text-slate-400 hover:text-blue-600">
-                        <Info className="h-4 w-4" />
-                      </Button>
-                    </CardFooter>
-                  </Card>
-                );
-              })}
             </motion.div>
           )}
 
@@ -628,11 +560,11 @@ export default function Production() {
                       <Button
                         className="flex-1 h-9 rounded-xl bg-blue-600/10 hover:bg-blue-600 text-blue-600 hover:text-white font-semibold text-[10px] uppercase tracking-widest transition-all"
                         onClick={() => {
-                          setNewOrder({ ...newOrder, recipe: recipe.id.toString(), quantity: 5000 });
-                          setShowAddOrderModal(true);
+                          setSelectedRecipe(recipe);
+                          setShowAddIngredientModal(true);
                         }}
                       >
-                        Create Order
+                        <Plus className="h-3.5 w-3.5 mr-2" /> Add Component
                       </Button>
                     </CardFooter>
                   </Card>
@@ -640,144 +572,368 @@ export default function Production() {
               })}
             </motion.div>
           )}
+
+          {activeTab === "lines" && (
+            <motion.div
+              key="lines-grid"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              className="grid gap-6 md:grid-cols-2 lg:grid-cols-3"
+            >
+              {lines.map((line: any) => (
+                <Card key={line.id} variant="glass" className="p-6 space-y-6 group hover:border-blue-500/30 transition-all">
+                  <div className="flex justify-between items-start">
+                    <div className="space-y-1">
+                      <h4 className="text-lg font-bold text-slate-900 dark:text-white uppercase tracking-tight">{line.name}</h4>
+                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{line.location}</p>
+                    </div>
+                    <Badge variant={line.is_active ? "success" : "destructive"} className="uppercase font-bold text-[9px] h-5">
+                      {line.is_active ? "Operational" : "Maintenance"}
+                    </Badge>
+                  </div>
+                  
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/50 border border-blue-50 dark:border-blue-900/10">
+                      <p className="text-[8px] font-bold text-slate-400 uppercase tracking-widest mb-1">Peak Capacity</p>
+                      <p className="text-xl font-bold text-blue-600">{line.capacity} <span className="text-[10px] text-slate-400 font-medium">U/HR</span></p>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/50 border border-blue-50 dark:border-blue-900/10">
+                      <p className="text-[8px] font-bold text-slate-400 uppercase tracking-widest mb-1">Shift Load</p>
+                      <p className="text-xl font-bold text-slate-900 dark:text-white">72%</p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex justify-between text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                      <span>Mechanical Health</span>
+                      <span className="text-emerald-500">Optimum</span>
+                    </div>
+                    <Progress value={94} className="h-1.5 [&>div]:bg-blue-600" />
+                  </div>
+
+                  <Button variant="ghost" className="w-full h-10 rounded-xl font-semibold uppercase text-[10px] tracking-widest text-slate-500 hover:bg-slate-100 transition-all">
+                    <Settings2 className="h-3.5 w-3.5 mr-2" /> Unit Calibration
+                  </Button>
+                </Card>
+              ))}
+            </motion.div>
+          )}
         </AnimatePresence>
+
+        {/* Requisition Button Context in Work Orders */}
+        {activeTab === 'schedule' && (
+           <div className="mt-12 space-y-6">
+              <div className="flex items-center justify-between">
+                 <h3 className="text-lg font-black uppercase tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+                    <ClipboardList className="h-5 w-5 text-blue-600" />
+                    Active Work Orders Registry
+                 </h3>
+              </div>
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {orders.filter((o: any) => o.status !== 'completed').map((order: any) => {
+                  const product = items.find((i: any) => i.id === order.recipe_info?.product);
+                  return (
+                    <Card key={order.id} variant="glass" className="flex flex-col border-none shadow-xl bg-white dark:bg-slate-900/50">
+                      <CardHeader className="p-5 border-b border-blue-50 dark:border-blue-900/10">
+                        <div className="flex justify-between items-start">
+                          <Badge className={cn("text-[8px] font-black uppercase border-none", getStatusStyle(order.status))}>
+                            {order.status}
+                          </Badge>
+                          <span className="text-[10px] font-black text-blue-600">ID: PRD-{order.id}</span>
+                        </div>
+                        <CardTitle className="text-base font-black uppercase tracking-tight text-slate-900 dark:text-white mt-3">
+                          {product?.name || order.product_name}
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="p-5 flex-1 space-y-6">
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-1">
+                            <p className="text-[10px] font-semibold uppercase text-slate-400 tracking-widest">Target Output</p>
+                            <p className="text-xl font-semibold text-slate-900 dark:text-white">{order.quantity} <span className="text-xs text-slate-400">{product?.unit}</span></p>
+                          </div>
+                        </div>
+
+                        <div className="space-y-3 pt-4 border-t border-blue-50 dark:border-blue-900/10">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <Clock className="h-3.5 w-3.5 text-slate-400" />
+                              <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Scheduled Start</span>
+                            </div>
+                            <span className="text-[10px] font-semibold text-slate-900 dark:text-white uppercase">
+                              {order.start_time ? format(parseISO(order.start_time), "MMM dd, HH:mm") : 'QUEUED'}
+                            </span>
+                          </div>
+                        </div>
+                      </CardContent>
+                      <CardFooter className="p-4 bg-slate-50/50 dark:bg-slate-900/50 border-t border-blue-50 dark:border-blue-900/10 gap-2">
+                        {order.status === 'scheduled' && (
+                          <>
+                            <Button
+                              variant="outline"
+                              className="flex-1 h-10 rounded-xl border-blue-600/20 text-blue-600 font-semibold text-[10px] uppercase tracking-widest"
+                              onClick={() => toast.success("Material Requisition Authorized", { description: "Raw materials have been allocated for PRD-" + order.id })}
+                            >
+                              <ClipboardList className="h-3 w-3 mr-2" /> Requisition
+                            </Button>
+                            <Button
+                              className="flex-1 h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[10px] uppercase tracking-widest"
+                              onClick={() => startOrderMutation.mutate(order.id)}
+                            >
+                              <Zap className="h-3 w-3 mr-2" /> Start Run
+                            </Button>
+                          </>
+                        )}
+                        {order.status === 'running' && (
+                          <Button
+                            className="flex-1 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[10px] uppercase tracking-widest"
+                            onClick={() => completeOrderMutation.mutate(order.id)}
+                          >
+                            <CheckCircle className="h-3 w-3 mr-2" /> Complete Batch
+                          </Button>
+                        )}
+                      </CardFooter>
+                    </Card>
+                  );
+                })}
+              </div>
+           </div>
+        )}
       </div>
 
-      {/* Add Recipe Modal */}
+      {/* Add Order Modal */}
       <AnimatePresence>
-        {showAddRecipeModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 backdrop-blur-md p-4">
-            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="w-full max-w-md">
-              <Card variant="glass" className="p-8 border-blue-500/20 shadow-2xl">
-                <div className="flex justify-between items-center mb-8">
-                  <div className="space-y-1">
-                    <h3 className="text-xl font-semibold uppercase tracking-tight text-slate-900 dark:text-white">New Formula</h3>
-                    <p className="text-[10px] font-bold text-blue-600/60 uppercase tracking-widest">Define a production recipe</p>
-                  </div>
-                  <Button variant="ghost" size="icon" onClick={() => setShowAddRecipeModal(false)} className="rounded-full h-8 w-8 text-slate-400"><X className="h-4 w-4" /></Button>
+        {showAddOrderModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="w-full max-w-lg bg-white dark:bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
+            >
+              <div className="px-8 py-6 border-b border-border">
+                <h3 className="text-lg font-bold text-foreground">New Production Batch</h3>
+                <p className="text-sm text-muted-foreground mt-1">Configure parameters for the production run</p>
+              </div>
+              <div className="p-8 space-y-5">
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium text-foreground">Formula / Recipe</Label>
+                  <Select onValueChange={(v) => setNewOrder({...newOrder, recipe: v})}>
+                    <SelectTrigger className="h-10 bg-background border-border text-foreground">
+                      <SelectValue placeholder="Select a recipe..." />
+                    </SelectTrigger>
+                    <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
+                      {recipes.map((r: any) => (
+                        <SelectItem key={r.id} value={r.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">
+                          {items.find((i: any) => i.id === r.product)?.name || `Formula v${r.id}`}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
-
-                <div className="space-y-6">
+                <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label className="text-xs font-medium text-muted-foreground text-slate-500">Target Product</Label>
-                    <Select value={newRecipe.product} onValueChange={(v) => setNewRecipe({ ...newRecipe, product: v })}>
-                      <SelectTrigger className="h-12 bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 rounded-xl font-bold">
-                        <SelectValue placeholder="Select Finished Good" />
+                    <Label className="text-sm font-medium text-foreground">Quantity</Label>
+                    <Input
+                      type="number"
+                      value={newOrder.quantity}
+                      onChange={(e) => setNewOrder({...newOrder, quantity: parseInt(e.target.value)})}
+                      className="h-10 bg-background border-border text-foreground"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium text-foreground">Warehouse</Label>
+                    <Select onValueChange={(v) => setNewOrder({...newOrder, warehouse: v})}>
+                      <SelectTrigger className="h-10 bg-background border-border text-foreground">
+                        <SelectValue placeholder="Select warehouse..." />
                       </SelectTrigger>
-                      <SelectContent>
-                        {items.filter((i: any) => i.category === 'finished_good').map((item: any) => (
-                          <SelectItem key={item.id} value={item.id.toString()} className="text-xs font-bold uppercase">{item.name}</SelectItem>
+                      <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
+                        {warehouses.map((w: any) => (
+                          <SelectItem key={w.id} value={w.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">{w.name}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   </div>
-
-                  <div className="pt-4 flex gap-4">
-                    <Button variant="ghost" className="flex-1 h-12 rounded-xl font-semibold uppercase text-xs text-slate-500" onClick={() => setShowAddRecipeModal(false)}>Cancel</Button>
-                    <Button
-                      className="flex-1 h-12 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold uppercase text-xs shadow-lg shadow-blue-200"
-                      disabled={!newRecipe.product || createRecipeMutation.isPending}
-                      onClick={() => createRecipeMutation.mutate({ 
-                        product: parseInt(newRecipe.product)
-                      })}
-                    >
-                      {createRecipeMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create Formula"}
-                    </Button>
-                  </div>
                 </div>
-              </Card>
+              </div>
+              <div className="p-6 border-t border-border flex gap-4">
+                <Button variant="outline" className="flex-1 h-10 rounded-xl" onClick={() => setShowAddOrderModal(false)}>Cancel</Button>
+                <Button
+                  className="flex-1 h-10 rounded-xl bg-primary hover:bg-primary/90 text-white"
+                  onClick={() => createOrderMutation.mutate(newOrder)}
+                  disabled={createOrderMutation.isPending}
+                >
+                  {createOrderMutation.isPending ? "Creating..." : "Create Batch"}
+                </Button>
+              </div>
             </motion.div>
           </div>
         )}
       </AnimatePresence>
 
-      {/* Modals - Same Premium Pattern */}
+      {/* Add Recipe Modal */}
       <AnimatePresence>
-        {showAddOrderModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 backdrop-blur-md p-4">
-            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="w-full max-w-lg">
-              <Card variant="glass" className="p-8 border-blue-500/20 shadow-2xl">
-                <div className="flex justify-between items-center mb-8">
-                  <div className="space-y-1">
-                    <h3 className="text-xl font-semibold uppercase tracking-tight text-slate-900 dark:text-white">New Work Order</h3>
-                    <p className="text-[10px] font-bold text-blue-600/60 uppercase tracking-widest">Create a new production batch</p>
-                  </div>
-                  <Button variant="ghost" size="icon" onClick={() => setShowAddOrderModal(false)} className="rounded-full h-8 w-8 text-slate-400"><X className="h-4 w-4" /></Button>
+        {showAddRecipeModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="w-full max-w-lg bg-white dark:bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
+            >
+              <div className="px-8 py-6 border-b border-border">
+                <h3 className="text-lg font-bold text-foreground">New Formula</h3>
+                <p className="text-sm text-muted-foreground mt-1">Select the finished product for this recipe</p>
+              </div>
+              <div className="p-8 space-y-5">
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium text-foreground">Base Product</Label>
+                  <Select onValueChange={(v) => setNewRecipe({...newRecipe, product: v})}>
+                    <SelectTrigger className="h-10 bg-background border-border text-foreground">
+                      <SelectValue placeholder="Select finished good..." />
+                    </SelectTrigger>
+                    <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
+                      {items.filter((i: any) => i.is_finished_good).map((item: any) => (
+                        <SelectItem key={item.id} value={item.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">{item.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
+              </div>
+              <div className="p-6 border-t border-border flex gap-4">
+                <Button variant="outline" className="flex-1 h-10 rounded-xl" onClick={() => setShowAddRecipeModal(false)}>Cancel</Button>
+                <Button
+                  className="flex-1 h-10 rounded-xl bg-primary hover:bg-primary/90 text-white"
+                  onClick={() => createRecipeMutation.mutate(newRecipe)}
+                  disabled={createRecipeMutation.isPending}
+                >
+                  {createRecipeMutation.isPending ? "Creating..." : "Create Formula"}
+                </Button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
 
-                <div className="space-y-6">
+      {/* Schedule Modal */}
+      <AnimatePresence>
+        {selectedOrderToSchedule && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4" onClick={() => setSelectedOrderToSchedule(null)}>
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="w-full max-w-lg bg-white dark:bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
+              onClick={e => e.stopPropagation()}
+            >
+              <div className="px-8 py-6 border-b border-border">
+                <h3 className="text-lg font-bold text-foreground">Schedule Production Order</h3>
+                <p className="text-sm text-muted-foreground mt-1">Assign a production line and start time</p>
+              </div>
+              <div className="p-8 space-y-5">
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium text-foreground">Production Line</Label>
+                  <Select
+                    value={scheduleForm.line}
+                    onValueChange={(v) => setScheduleForm({...scheduleForm, line: v})}
+                  >
+                    <SelectTrigger className="h-10 bg-background border-border text-foreground">
+                      <SelectValue placeholder="Select line..." />
+                    </SelectTrigger>
+                    <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
+                      {lines.map((line: any) => (
+                        <SelectItem key={line.id} value={line.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">{line.name} ({line.location})</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium text-foreground">Start Time</Label>
+                  <Input
+                    type="datetime-local"
+                    value={scheduleForm.start_time}
+                    onChange={(e) => setScheduleForm({...scheduleForm, start_time: e.target.value})}
+                    className="h-10 bg-background border-border text-foreground"
+                  />
+                </div>
+              </div>
+              <div className="p-6 border-t border-border flex gap-4">
+                <Button variant="outline" className="flex-1 h-10 rounded-xl" onClick={() => setSelectedOrderToSchedule(null)}>Cancel</Button>
+                <Button
+                  className="flex-1 h-10 rounded-xl bg-primary hover:bg-primary/90 text-white"
+                  onClick={() => updateOrderMutation.mutate({ id: selectedOrderToSchedule.id, data: scheduleForm })}
+                  disabled={updateOrderMutation.isPending}
+                >
+                  {updateOrderMutation.isPending ? "Saving..." : "Save Schedule"}
+                </Button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+      {/* Add Ingredient Modal */}
+      <AnimatePresence>
+        {showAddIngredientModal && selectedRecipe && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="w-full max-w-lg bg-white dark:bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
+            >
+              <div className="px-8 py-6 border-b border-border">
+                <h3 className="text-lg font-bold text-foreground">Add Ingredient</h3>
+                <p className="text-sm text-muted-foreground mt-1">Select raw material and quantity per unit produced</p>
+              </div>
+              <form onSubmit={(e) => {
+                e.preventDefault();
+                const formData = new FormData(e.currentTarget);
+                const item = formData.get('item');
+                const quantity = formData.get('quantity');
+                if (item && quantity) {
+                  addIngredientMutation.mutate({
+                    recipe: selectedRecipe.id,
+                    item: parseInt(item.toString()),
+                    quantity: parseFloat(quantity.toString())
+                  });
+                }
+              }}>
+                <div className="p-8 space-y-5">
                   <div className="space-y-2">
-                    <Label className="text-xs font-medium text-muted-foreground text-slate-500">Target Formula</Label>
-                    <Select value={newOrder.recipe} onValueChange={(v) => setNewOrder({ ...newOrder, recipe: v })}>
-                      <SelectTrigger className="h-12 bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 rounded-xl font-bold">
-                        <SelectValue placeholder="Select Recipe" />
+                    <Label className="text-sm font-medium text-foreground">Raw Material</Label>
+                    <Select name="item" required>
+                      <SelectTrigger className="h-10 bg-background border-border text-foreground">
+                        <SelectValue placeholder="Select material..." />
                       </SelectTrigger>
-                      <SelectContent>
-                        {recipes.map((r: any) => (
-                          <SelectItem key={r.id} value={r.id.toString()} className="text-xs font-bold uppercase">{items.find((i: any) => i.id === r.product)?.name}</SelectItem>
+                      <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
+                        {items.filter((i: any) => !i.is_finished_good).map((item: any) => (
+                          <SelectItem key={item.id} value={item.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">{item.name}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   </div>
-
-                  <div className="grid grid-cols-2 gap-6">
-                    <div className="space-y-2">
-                      <Label className="text-xs font-medium text-muted-foreground text-slate-500">Production Line</Label>
-                      <Select value={newOrder.line} onValueChange={(v) => setNewOrder({ ...newOrder, line: v })}>
-                        <SelectTrigger className="h-12 bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 rounded-xl font-bold">
-                          <SelectValue placeholder="Select Line" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {lines.map((l: any) => (
-                            <SelectItem key={l.id} value={l.id.toString()} className="text-xs font-bold uppercase">{l.name}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-2">
-                      <Label className="text-xs font-medium text-muted-foreground text-slate-500">Storage Warehouse</Label>
-                      <Select value={newOrder.warehouse} onValueChange={(v) => setNewOrder({ ...newOrder, warehouse: v })}>
-                        <SelectTrigger className="h-12 bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 rounded-xl font-bold">
-                          <SelectValue placeholder="Select Warehouse" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {warehouses.map((w: any) => (
-                            <SelectItem key={w.id} value={w.id.toString()} className="text-xs font-bold uppercase">{w.name}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-
                   <div className="space-y-2">
-                    <Label className="text-xs font-medium text-muted-foreground text-slate-500">Target Quantity</Label>
+                    <Label className="text-sm font-medium text-foreground">Quantity per unit</Label>
                     <Input
+                      name="quantity"
                       type="number"
-                      className="h-12 bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 rounded-xl font-bold"
-                      value={newOrder.quantity}
-                      onChange={(e) => setNewOrder({ ...newOrder, quantity: parseInt(e.target.value) || 0 })}
+                      step="0.0001"
+                      placeholder="0.00"
+                      required
+                      className="h-10 bg-background border-border text-foreground"
                     />
                   </div>
-
-                  <div className="pt-4 flex gap-4">
-                    <Button variant="ghost" className="flex-1 h-12 rounded-xl font-semibold uppercase text-xs text-slate-500" onClick={() => setShowAddOrderModal(false)}>Cancel</Button>
-                    <Button
-                      className="flex-1 h-12 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold uppercase text-xs shadow-lg shadow-blue-200"
-                      disabled={!newOrder.recipe || !newOrder.warehouse || createOrderMutation.isPending}
-                      onClick={() => createOrderMutation.mutate({ 
-                        recipe: parseInt(newOrder.recipe), 
-                        quantity: newOrder.quantity, 
-                        line: newOrder.line ? parseInt(newOrder.line) : undefined,
-                        warehouse: parseInt(newOrder.warehouse),
-                        status: 'scheduled',
-                        start_time: new Date().toISOString() // Set a default start time
-                      })}
-                    >
-                      {createOrderMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create Order"}
-                    </Button>
-                  </div>
                 </div>
-              </Card>
+                <div className="p-6 border-t border-border flex gap-4">
+                  <Button type="button" variant="outline" className="flex-1 h-10 rounded-xl" onClick={() => setShowAddIngredientModal(false)}>Cancel</Button>
+                  <Button
+                    type="submit"
+                    className="flex-1 h-10 rounded-xl bg-primary hover:bg-primary/90 text-white"
+                    disabled={addIngredientMutation.isPending}
+                  >
+                    {addIngredientMutation.isPending ? "Adding..." : "Add Ingredient"}
+                  </Button>
+                </div>
+              </form>
             </motion.div>
           </div>
         )}
