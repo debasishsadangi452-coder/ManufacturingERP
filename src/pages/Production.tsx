@@ -36,6 +36,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import {
@@ -99,7 +100,13 @@ export default function Production() {
   });
 
   const [newOrder, setNewOrder] = useState({ recipe: "", quantity: 5000, line: "", warehouse: "" });
-  const [newRecipe, setNewRecipe] = useState({ product: "" });
+  const [newRecipe, setNewRecipe] = useState({ 
+    product: "", 
+    name: "", 
+    batch_size: 1000, 
+    duration_hours: 4,
+    instructions: "" 
+  });
 
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [selectedOrderToSchedule, setSelectedOrderToSchedule] = useState<any>(null);
@@ -810,9 +817,19 @@ export default function Production() {
                 <h3 className="text-lg font-bold text-foreground">New Formula</h3>
                 <p className="text-sm text-muted-foreground mt-1">Select the finished product for this recipe</p>
               </div>
-              <div className="p-8 space-y-5">
+              <div className="p-8 space-y-5 max-h-[60vh] overflow-y-auto">
                 <div className="space-y-2">
-                  <Label className="text-sm font-medium text-foreground">Base Product</Label>
+                  <Label className="text-sm font-medium text-foreground">Formula Name / Version</Label>
+                  <Input 
+                    placeholder="e.g. Classic Lager v2.1" 
+                    value={newRecipe.name}
+                    onChange={(e) => setNewRecipe({...newRecipe, name: e.target.value})}
+                    className="h-10 bg-background border-border text-foreground"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium text-foreground">Base Product (Finished Good)</Label>
                   <Select onValueChange={(v) => setNewRecipe({...newRecipe, product: v})}>
                     <SelectTrigger className="h-10 bg-background border-border text-foreground">
                       <SelectValue placeholder="Select finished good..." />
@@ -823,6 +840,37 @@ export default function Production() {
                       ))}
                     </SelectContent>
                   </Select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium text-foreground">Std Batch Size (L)</Label>
+                    <Input 
+                      type="number"
+                      value={newRecipe.batch_size}
+                      onChange={(e) => setNewRecipe({...newRecipe, batch_size: parseInt(e.target.value)})}
+                      className="h-10 bg-background border-border text-foreground"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium text-foreground">Est. Duration (Hrs)</Label>
+                    <Input 
+                      type="number"
+                      value={newRecipe.duration_hours}
+                      onChange={(e) => setNewRecipe({...newRecipe, duration_hours: parseInt(e.target.value)})}
+                      className="h-10 bg-background border-border text-foreground"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium text-foreground">Manufacturing Instructions</Label>
+                  <Textarea 
+                    placeholder="Describe the production steps, temperature requirements, etc."
+                    value={newRecipe.instructions}
+                    onChange={(e) => setNewRecipe({...newRecipe, instructions: e.target.value})}
+                    className="min-h-[100px] bg-background border-border text-foreground resize-none"
+                  />
                 </div>
               </div>
               <div className="p-6 border-t border-border flex gap-4">
