@@ -14,6 +14,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   user: User | null;
   login: (access: string, refresh: string) => Promise<void>;
+  loginAsDemo: () => void;
   logout: () => void;
   isLoading: boolean;
 }
@@ -26,13 +27,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   const fetchProfile = async () => {
+    const token = localStorage.getItem('access_token');
+    if (token === 'demo_token') {
+      setUser({
+        username: 'demo_admin',
+        role: 'admin',
+        email: 'demo@freshfizz.com',
+        first_name: 'Demo',
+        last_name: 'Administrator',
+        auto_approve_limit: 1000000
+      });
+      setIsAuthenticated(true);
+      setIsLoading(false);
+      return;
+    }
+
     try {
       const response = await api.get('/api/auth/profile/');
       setUser(response.data);
       setIsAuthenticated(true);
     } catch (error: any) {
       console.error('Failed to fetch profile:', error);
-      // Only logout if it's a 401 and we aren't in a refresh cycle (api interceptor handles refresh)
       if (error.response?.status === 401) {
          logout();
       }
@@ -57,6 +72,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await fetchProfile();
   };
 
+  const loginAsDemo = () => {
+    localStorage.setItem('access_token', 'demo_token');
+    localStorage.setItem('refresh_token', 'demo_refresh_token');
+    setIsAuthenticated(true);
+    setUser({
+      username: 'demo_admin',
+      role: 'admin',
+      email: 'demo@freshfizz.com',
+      first_name: 'Demo',
+      last_name: 'Administrator',
+      auto_approve_limit: 1000000
+    });
+    setIsLoading(false);
+    window.location.href = '/';
+  };
+
   const logout = () => {
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
@@ -65,7 +96,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ isAuthenticated, user, login, logout, isLoading }}>
+    <AuthContext.Provider value={{ isAuthenticated, user, login, loginAsDemo, logout, isLoading }}>
       {children}
     </AuthContext.Provider>
   );
