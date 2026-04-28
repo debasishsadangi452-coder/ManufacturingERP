@@ -98,18 +98,26 @@ export default function Quality() {
 
   // Mutations
   const approveMutation = useMutation({
-    mutationFn: approveQualityCheck,
+    mutationFn: (id: number) => approveQualityCheck(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['quality-checks'] });
       toast.success("Check Approved & Sealed");
+    },
+    onError: (error: any) => {
+      const msg = error.response?.data?.detail || error.response?.data?.error || "Failed to approve check.";
+      toast.error("Seal failed", { description: msg });
     }
   });
 
   const rejectMutation = useMutation({
-    mutationFn: rejectQualityCheck,
+    mutationFn: (id: number) => rejectQualityCheck(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['quality-checks'] });
       toast.error("Check Flagged as Non-Compliant");
+    },
+    onError: (error: any) => {
+      const msg = error.response?.data?.detail || error.response?.data?.error || "Failed to reject check.";
+      toast.error("Flag failed", { description: msg });
     }
   });
 
@@ -315,19 +323,21 @@ export default function Quality() {
                                   <div className="flex items-center justify-end gap-2">
                                      {test.status === 'pending' && (
                                        <>
-                                         <Button 
-                                          variant="ghost" 
-                                          size="sm" 
+                                         <Button
+                                          variant="ghost"
+                                          size="sm"
                                           className="h-8 rounded-lg text-emerald-600 hover:bg-emerald-50 font-semibold text-[9px] uppercase tracking-widest"
-                                          onClick={() => approveMutation.mutate(test.id)}
+                                          disabled={approveMutation.isPending}
+                                          onClick={() => approveMutation.mutate(Number(test.id))}
                                          >
                                            Seal
                                          </Button>
-                                         <Button 
-                                          variant="ghost" 
-                                          size="sm" 
+                                         <Button
+                                          variant="ghost"
+                                          size="sm"
                                           className="h-8 rounded-lg text-rose-600 hover:bg-rose-50 font-semibold text-[9px] uppercase tracking-widest"
-                                          onClick={() => rejectMutation.mutate(test.id)}
+                                          disabled={rejectMutation.isPending}
+                                          onClick={() => rejectMutation.mutate(Number(test.id))}
                                          >
                                            Flag
                                          </Button>
