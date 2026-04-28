@@ -633,8 +633,12 @@ export default function Production() {
                  </h3>
               </div>
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {orders.filter((o: any) => o.status !== 'completed').map((order: any) => {
+                {orders
+                  .filter((o: any) => o.status !== 'completed')
+                  .sort((a: any, b: any) => b.id - a.id)
+                  .map((order: any) => {
                   const product = items.find((i: any) => i.id === order.recipe_info?.product);
+                  const productName = product?.name || order.product_name || order.recipe_info?.name || "Production Batch";
                   return (
                     <Card key={order.id} variant="glass" className="flex flex-col border-none shadow-xl bg-white dark:bg-slate-900/50">
                       <CardHeader className="p-5 border-b border-blue-50 dark:border-blue-900/10">
@@ -645,7 +649,7 @@ export default function Production() {
                           <span className="text-[10px] font-black text-blue-600">ID: PRD-{order.id}</span>
                         </div>
                         <CardTitle className="text-base font-black uppercase tracking-tight text-slate-900 dark:text-white mt-3">
-                          {product?.name || order.product_name}
+                          {productName}
                         </CardTitle>
                       </CardHeader>
                       <CardContent className="p-5 flex-1 space-y-6">
