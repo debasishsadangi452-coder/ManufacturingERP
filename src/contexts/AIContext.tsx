@@ -265,8 +265,25 @@ export function AIProvider({ children }: { children: ReactNode }) {
       case "cancel_action":
         sendChatMessage("No, cancel that action.");
         break;
+      case "edit_action_details":
+        toast.info("Please type the changes or missing details into the chat input below.");
+        break;
+      case "select_warehouse":
+        sendChatMessage(`Use the warehouse: ${data?.warehouseName}`);
+        break;
+      case "adjust_stock_flow":
+        sendChatMessage(`Adjust stock for item: ${data?.itemName}`);
+        break;
+      case "check_stock":
+        sendChatMessage("Check current inventory status.");
+        break;
       default:
-        toast.info(`Action: ${action}`, { description: "Action triggered on backend." });
+        // For any dynamically generated action label that we want to just pass as text to the AI
+        if (action && !action.includes("_")) {
+            sendChatMessage(`I select: ${action}`);
+        } else {
+            toast.info(`Action: ${action}`, { description: "Please type your request in the chat." });
+        }
     }
   }, [sendChatMessage]);
 
