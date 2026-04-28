@@ -836,7 +836,7 @@ export default function Production() {
             >
               <div className="px-8 py-6 border-b border-border">
                 <h3 className="text-lg font-bold text-foreground">New Formula</h3>
-                <p className="text-sm text-muted-foreground mt-1">Select the finished product for this recipe</p>
+                <p className="text-sm text-muted-foreground mt-1">Select a finished product — products with existing recipes are hidden.</p>
               </div>
               <div className="p-8 space-y-5">
                 <div className="space-y-2">
@@ -846,7 +846,11 @@ export default function Production() {
                       <SelectValue placeholder="Select finished good..." />
                     </SelectTrigger>
                     <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
-                      {items.filter((i: any) => i.category === "finished_good").map((item: any) => (
+                      {items.filter((i: any) => {
+                        if (i.category !== "finished_good") return false;
+                        const alreadyHasRecipe = recipes.some((r: any) => r.product === i.id);
+                        return !alreadyHasRecipe;
+                      }).map((item: any) => (
                         <SelectItem key={item.id} value={item.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">{item.name}</SelectItem>
                       ))}
                     </SelectContent>
