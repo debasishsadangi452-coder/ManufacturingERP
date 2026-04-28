@@ -97,8 +97,8 @@ export function Sidebar() {
       )}>
         {!collapsed && (
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary shadow-lg shadow-primary/30">
-              <Droplets className="h-5 w-5 text-white" />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white shadow-lg shadow-black/10">
+              <Droplets className="h-5 w-5 text-[hsl(var(--sidebar-background))]" />
             </div>
             <div className="min-w-0">
               <p className="text-base font-bold text-white leading-none truncate">FreshFizz</p>
@@ -107,8 +107,8 @@ export function Sidebar() {
           </div>
         )}
         {collapsed && (
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary shadow-lg shadow-primary/30">
-            <Droplets className="h-5 w-5 text-white" />
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-white shadow-lg shadow-black/10">
+            <Droplets className="h-5 w-5 text-[hsl(var(--sidebar-background))]" />
           </div>
         )}
         <button
@@ -160,7 +160,7 @@ export function Sidebar() {
                         className={cn(
                           "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all group",
                           isActive
-                            ? "bg-primary text-white shadow-md shadow-primary/25"
+                            ? "bg-white text-[hsl(var(--sidebar-background))] shadow-md shadow-black/10"
                             : "text-[hsl(var(--sidebar-foreground))] hover:bg-[hsl(var(--sidebar-accent))] hover:text-[hsl(var(--sidebar-accent-foreground))]",
                           collapsed && "justify-center px-2"
                         )}
@@ -173,7 +173,7 @@ export function Sidebar() {
                           <span className="truncate flex-1 text-[0.875rem]">{item.title}</span>
                         )}
                         {!collapsed && item.badge && (
-                          <span className="ml-auto text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-400">
+                          <span className="ml-auto text-[11px] font-bold px-2 py-0.5 rounded-full bg-white/20 text-white">
                             {item.badge}
                           </span>
                         )}
@@ -191,7 +191,7 @@ export function Sidebar() {
       <div className="border-t border-[hsl(var(--sidebar-border))] p-3 space-y-1">
         {!collapsed && user && (
           <div className="flex items-center gap-3 px-2 py-2.5 rounded-lg hover:bg-[hsl(var(--sidebar-accent))] transition-colors">
-            <div className="h-8 w-8 shrink-0 rounded-lg bg-primary flex items-center justify-center text-white text-sm font-bold">
+            <div className="h-8 w-8 shrink-0 rounded-lg bg-white flex items-center justify-center text-[hsl(var(--sidebar-background))] text-sm font-bold">
               {user.username.substring(0, 2).toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
