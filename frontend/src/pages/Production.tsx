@@ -201,7 +201,10 @@ export default function Production() {
     },
     onError: (error: any) => {
       const data = error.response?.data;
-      const msg = data?.detail || data?.product?.[0] || data?.non_field_errors?.[0] || JSON.stringify(data) || "Something went wrong.";
+      const isHtml = typeof data === "string" && data.includes("<!doctype");
+      const msg = isHtml
+        ? "Server error — this product may already have a recipe, or the backend rejected the request."
+        : data?.detail || data?.product?.[0] || data?.non_field_errors?.[0] || "Something went wrong.";
       toast.error("Failed to create formula", { description: msg });
     }
   });
