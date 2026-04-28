@@ -4,6 +4,7 @@ import { Download, BarChart2, TrendingUp, Users } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getPayrollRecords, generatePayroll, exportPayroll, getWorkforceAvailability, getEmployeesByDept } from "@/lib/api";
