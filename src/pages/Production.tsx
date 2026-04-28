@@ -99,7 +99,13 @@ export default function Production() {
     description: "",
   });
 
-  const [newOrder, setNewOrder] = useState({ recipe: "", quantity: 5000, line: "", warehouse: "" });
+  const [newOrder, setNewOrder] = useState({ 
+    recipe: "", 
+    quantity: 5000, 
+    line: "", 
+    warehouse: "",
+    start_time: format(new Date(), "yyyy-MM-dd'T'HH:mm")
+  });
   const [newRecipe, setNewRecipe] = useState({ 
     product: "", 
     name: "", 
@@ -777,18 +783,27 @@ export default function Production() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-sm font-medium text-foreground">Warehouse</Label>
-                    <Select onValueChange={(v) => setNewOrder({...newOrder, warehouse: v})}>
-                      <SelectTrigger className="h-10 bg-background border-border text-foreground">
-                        <SelectValue placeholder="Select warehouse..." />
-                      </SelectTrigger>
-                      <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
-                        {warehouses.map((w: any) => (
-                          <SelectItem key={w.id} value={w.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">{w.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <Label className="text-sm font-medium text-foreground">Scheduled Start Time</Label>
+                    <Input
+                      type="datetime-local"
+                      value={newOrder.start_time}
+                      onChange={(e) => setNewOrder({...newOrder, start_time: e.target.value})}
+                      className="h-10 bg-background border-border text-foreground"
+                    />
                   </div>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium text-foreground">Warehouse</Label>
+                  <Select onValueChange={(v) => setNewOrder({...newOrder, warehouse: v})}>
+                    <SelectTrigger className="h-10 bg-background border-border text-foreground">
+                      <SelectValue placeholder="Select warehouse..." />
+                    </SelectTrigger>
+                    <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
+                      {warehouses.map((w: any) => (
+                        <SelectItem key={w.id} value={w.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">{w.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
               <div className="p-6 border-t border-border flex gap-4">
