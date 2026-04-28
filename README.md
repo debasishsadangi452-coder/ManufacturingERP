@@ -17,7 +17,7 @@ FreshFizz is a state-of-the-art Enterprise Resource Planning (ERP) and Manufactu
 - Node.js (v18 or higher)
 - npm
 
-### Installation
+### Installatio
 
 1. Clone the repository:
    ```bash
