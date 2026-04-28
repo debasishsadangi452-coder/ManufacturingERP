@@ -203,6 +203,10 @@ export default function Production() {
       queryClient.invalidateQueries({ queryKey: ['recipes'] });
       toast.success("New Formula Created");
       setShowAddRecipeModal(false);
+      setNewRecipe({ product: "", name: "", batch_size: 1000, duration_hours: 4, instructions: "" });
+    },
+    onError: (error: any) => {
+      toast.error("Failed to create formula", { description: error.response?.data?.detail || "Please select a product and try again." });
     }
   });
 
@@ -896,7 +900,7 @@ export default function Production() {
                 <Button
                   className="flex-1 h-10 rounded-xl bg-primary hover:bg-primary/90 text-white"
                   onClick={() => createRecipeMutation.mutate({ product: parseInt(newRecipe.product) })}
-                  disabled={createRecipeMutation.isPending}
+                  disabled={createRecipeMutation.isPending || !newRecipe.product}
                 >
                   {createRecipeMutation.isPending ? "Creating..." : "Create Formula"}
                 </Button>
