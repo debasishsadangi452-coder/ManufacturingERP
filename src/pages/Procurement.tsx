@@ -47,6 +47,7 @@ import api, {
   getPurchaseOrders,
   createVendor,
   createPurchaseOrder,
+  approvePurchaseOrder,
   getItems,
   getWarehouses,
   getVendorPrices,
@@ -161,11 +162,25 @@ export default function Procurement() {
     } catch { toast.error("Failed to receive goods"); }
   };
 
+  const approveOrderMutation = useMutation({
+    mutationFn: (id: number) => approvePurchaseOrder(id),
+    onSuccess: (_, id) => {
+      queryClient.setQueryData(["purchase-orders"], (old: any[] = []) =>
+        old.map((o) => o.id === id ? { ...o, status: "ordered" } : o)
+      );
+      queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
+      toast.success("Purchase Order Approved", { description: "Status updated to Ordered." });
+    },
+    onError: () => toast.error("Failed to approve order"),
+  });
+
   const createVendorMutation = useMutation({
     mutationFn: (data: any) => createVendor(data),
-    onSuccess: () => {
+    onSuccess: (response, variables) => {
+      const newVendorData = response?.data || { id: Date.now(), ...variables, rating: 4.5, orders_count: 0 };
+      queryClient.setQueryData(["vendors"], (old: any[] = []) => [...old, newVendorData]);
       queryClient.invalidateQueries({ queryKey: ["vendors"] });
-      toast.success("Vendor added successfully");
+      toast.success("Vendor added", { description: `${variables.name} is now registered as a supplier.` });
       setShowAddVendorModal(false);
       setNewVendor({ name: "", category: "raw_materials", contact_name: "", email: "", phone: "", address: "", payment_terms: "net30" });
     },
@@ -336,6 +351,13 @@ export default function Procurement() {
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-end gap-2">
+                            {(order.status === "pending" || order.status === "draft") && (
+                              <Button size="sm" className="h-7 px-2 text-xs bg-primary hover:bg-primary/90 text-white"
+                                disabled={approveOrderMutation.isPending}
+                                onClick={() => approveOrderMutation.mutate(order.id)}>
+                                <CheckCircle className="h-3 w-3 mr-1" /> Approve
+                              </Button>
+                            )}
                             {order.status === "ordered" && (
                               <Button size="sm" className="h-7 px-2 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
                                 onClick={() => { setSelectedOrder(order); setShowReceiveModal(true); }}>
@@ -496,13 +518,13 @@ export default function Procurement() {
                   <Label className="text-xs font-medium">Destination Warehouse</Label>
                   <Select onValueChange={setSelectedWarehouse} value={selectedWarehouse}>
                     <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Select warehouse" /></SelectTrigger>
-                    <SelectContent>
-                      {warehouses.map((w: any) => <SelectItem key={w.id} value={w.id.toString()}>{w.name}</SelectItem>)}
+                    <SelectContent className="bg-slate-900 border-blue-900/30 text-white">
+                      {warehouses.map((w: any) => <SelectItem key={w.id} value={w.id.toString()} className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">{w.name}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="flex gap-2 pt-2">
-                  <Button variant="outline" className="flex-1 h-9 text-sm" onClick={() => setShowReceiveModal(false)}>Cancel</Button>
+                  <Button variant="outline" className="flex-1 h-9 text-sm text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white" onClick={() => setShowReceiveModal(false)}>Cancel</Button>
                   <Button className="flex-1 h-9 text-sm bg-emerald-600 hover:bg-emerald-700 text-white" onClick={handleReceiveOrder}>Confirm Receipt</Button>
                 </div>
               </div>
@@ -553,7 +575,7 @@ export default function Procurement() {
                 )}
               </div>
               <div className="p-5 border-t border-border">
-                <Button variant="outline" className="w-full h-9 text-sm" onClick={() => setShowViewOrderModal(false)}>Close</Button>
+                <Button variant="outline" className="w-full h-9 text-sm text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white" onClick={() => setShowViewOrderModal(false)}>Close</Button>
               </div>
             </motion.div>
           </div>
@@ -581,8 +603,8 @@ export default function Procurement() {
                     <Label className="text-xs font-medium">Vendor *</Label>
                     <Select onValueChange={(val) => setNewOrder({ ...newOrder, vendor: val })} value={newOrder.vendor}>
                       <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Select vendor" /></SelectTrigger>
-                      <SelectContent>
-                        {vendors.map((v: any) => <SelectItem key={v.id} value={v.id.toString()}>{v.name}</SelectItem>)}
+                      <SelectContent className="bg-slate-900 border-blue-900/30 text-white">
+                        {vendors.map((v: any) => <SelectItem key={v.id} value={v.id.toString()} className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">{v.name}</SelectItem>)}
                       </SelectContent>
                     </Select>
                   </div>
@@ -590,10 +612,10 @@ export default function Procurement() {
                     <Label className="text-xs font-medium">Priority</Label>
                     <Select onValueChange={(val: any) => setNewOrder({ ...newOrder, priority: val })} value={newOrder.priority}>
                       <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="normal">Normal</SelectItem>
-                        <SelectItem value="high">High</SelectItem>
-                        <SelectItem value="urgent">Urgent</SelectItem>
+                      <SelectContent className="bg-slate-900 border-blue-900/30 text-white">
+                        <SelectItem value="normal" className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">Normal</SelectItem>
+                        <SelectItem value="high" className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">High</SelectItem>
+                        <SelectItem value="urgent" className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">Urgent</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -610,8 +632,8 @@ export default function Procurement() {
                         setNewItem({ ...newItem, item: val, unit_price: price });
                       }} value={newItem.item}>
                         <SelectTrigger className="h-9 text-sm flex-1"><SelectValue placeholder="Item" /></SelectTrigger>
-                        <SelectContent>
-                          {items.map((i: any) => <SelectItem key={i.id} value={i.id.toString()}>{i.name}</SelectItem>)}
+                        <SelectContent className="bg-slate-900 border-blue-900/30 text-white">
+                          {items.map((i: any) => <SelectItem key={i.id} value={i.id.toString()} className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">{i.name}</SelectItem>)}
                         </SelectContent>
                       </Select>
                       <Input type="number" placeholder="Qty" className="h-9 text-sm w-20"
@@ -693,13 +715,13 @@ export default function Procurement() {
                     <Label className="text-xs font-medium">Category *</Label>
                     <Select value={newVendor.category} onValueChange={(val) => setNewVendor({ ...newVendor, category: val })}>
                       <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="raw_materials">Raw Materials</SelectItem>
-                        <SelectItem value="packaging">Packaging</SelectItem>
-                        <SelectItem value="chemicals">Chemicals</SelectItem>
-                        <SelectItem value="equipment">Equipment</SelectItem>
-                        <SelectItem value="logistics">Logistics</SelectItem>
-                        <SelectItem value="other">Other</SelectItem>
+                      <SelectContent className="bg-slate-900 border-blue-900/30 text-white">
+                        <SelectItem value="raw_materials" className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">Raw Materials</SelectItem>
+                        <SelectItem value="packaging" className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">Packaging</SelectItem>
+                        <SelectItem value="chemicals" className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">Chemicals</SelectItem>
+                        <SelectItem value="equipment" className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">Equipment</SelectItem>
+                        <SelectItem value="logistics" className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">Logistics</SelectItem>
+                        <SelectItem value="other" className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">Other</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -707,11 +729,11 @@ export default function Procurement() {
                     <Label className="text-xs font-medium">Payment Terms</Label>
                     <Select value={newVendor.payment_terms} onValueChange={(val) => setNewVendor({ ...newVendor, payment_terms: val })}>
                       <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="immediate">Immediate</SelectItem>
-                        <SelectItem value="net15">Net 15</SelectItem>
-                        <SelectItem value="net30">Net 30</SelectItem>
-                        <SelectItem value="net60">Net 60</SelectItem>
+                      <SelectContent className="bg-slate-900 border-blue-900/30 text-white">
+                        <SelectItem value="immediate" className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">Immediate</SelectItem>
+                        <SelectItem value="net15" className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">Net 15</SelectItem>
+                        <SelectItem value="net30" className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">Net 30</SelectItem>
+                        <SelectItem value="net60" className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">Net 60</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -739,7 +761,7 @@ export default function Procurement() {
               </div>
 
               <div className="flex gap-2 p-5 border-t border-border">
-                <Button variant="outline" className="flex-1 h-9 text-sm" onClick={() => setShowAddVendorModal(false)}>Cancel</Button>
+                <Button variant="outline" className="flex-1 h-9 text-sm text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white" onClick={() => setShowAddVendorModal(false)}>Cancel</Button>
                 <Button className="flex-1 h-9 text-sm bg-primary hover:bg-primary/90 text-white"
                   disabled={!newVendor.name || createVendorMutation.isPending}
                   onClick={() => createVendorMutation.mutate(newVendor)}>

@@ -95,6 +95,9 @@ export default function Inventory() {
   const [showTransferModal, setShowTransferModal] = useState(false);
   const [transferData, setTransferData] = useState({ item: "", from: "", to: "", qty: 1 });
   const [transferDestination, setTransferDestination] = useState("");
+  const [newItem, setNewItem] = useState({ name: "", category: "raw_material", unit: "Units" });
+  const [newWarehouse, setNewWarehouse] = useState({ name: "", location: "", capacity: "" });
+  const [fulfilledRequests, setFulfilledRequests] = useState<Set<number>>(new Set());
 
   // Queries
   const { data: items = [], isLoading: itemsLoading } = useQuery({
@@ -139,8 +142,12 @@ export default function Inventory() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['items'] });
       queryClient.invalidateQueries({ queryKey: ['stock'] });
-      toast.success("Inventory Updated", { description: "New item added to the register" });
+      toast.success("Item Added", { description: "New SKU is now registered in inventory" });
       setShowAddModal(false);
+      setNewItem({ name: "", category: "raw_material", unit: "Units" });
+    },
+    onError: () => {
+      toast.error("Failed to add item", { description: "Please check the details and try again." });
     }
   });
 
@@ -150,6 +157,7 @@ export default function Inventory() {
       queryClient.invalidateQueries({ queryKey: ['warehouses'] });
       toast.success("Facility Created", { description: "New warehouse location is active" });
       setShowAddWarehouseModal(false);
+      setNewWarehouse({ name: "", location: "", capacity: "" });
     }
   });
 
@@ -521,18 +529,38 @@ export default function Inventory() {
                               </div>
                             </td>
                             <td className="px-6 py-5">
-                              <div className={cn(
-                                "inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider",
-                                request.status === 'pending' ? "bg-amber-500/10 text-amber-500" : "bg-emerald-500/10 text-emerald-500"
-                              )}>
-                                <div className={cn("h-1.5 w-1.5 rounded-full mr-2", request.status === 'pending' ? "bg-amber-500" : "bg-emerald-500")} />
-                                {request.status}
-                              </div>
+                              {fulfilledRequests.has(request.id) ? (
+                                <div className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-500">
+                                  <div className="h-1.5 w-1.5 rounded-full mr-2 bg-emerald-500" />
+                                  fulfilled
+                                </div>
+                              ) : (
+                                <div className={cn(
+                                  "inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider",
+                                  request.status === 'pending' ? "bg-amber-500/10 text-amber-500" : "bg-emerald-500/10 text-emerald-500"
+                                )}>
+                                  <div className={cn("h-1.5 w-1.5 rounded-full mr-2", request.status === 'pending' ? "bg-amber-500" : "bg-emerald-500")} />
+                                  {request.status}
+                                </div>
+                              )}
                             </td>
                             <td className="px-6 py-5 text-right">
-                               <Button size="sm" className="h-8 rounded-lg text-xs" onClick={() => toast.success("Request Fulfilled", { description: `Stock request #${request.id} has been approved and queued for dispatch.` })}>
-                                 Fulfill Request
-                               </Button>
+                              {fulfilledRequests.has(request.id) ? (
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200">
+                                  <CheckCircle className="h-3.5 w-3.5" /> Fulfilled
+                                </span>
+                              ) : (
+                                <Button
+                                  size="sm"
+                                  className="h-8 rounded-lg text-xs bg-primary hover:bg-primary/90"
+                                  onClick={() => {
+                                    setFulfilledRequests(prev => new Set(prev).add(request.id));
+                                    toast.success("Request Fulfilled", { description: `Stock request #${request.id} approved and queued for dispatch.` });
+                                  }}
+                                >
+                                  Fulfill Request
+                                </Button>
+                              )}
                             </td>
                           </motion.tr>
                         ))}
@@ -658,17 +686,22 @@ export default function Inventory() {
                   <div className="space-y-6">
                     <div className="space-y-2">
                       <Label className="text-xs font-medium text-muted-foreground text-slate-500">Resource Name</Label>
-                      <Input className="h-12 bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 rounded-xl font-bold" placeholder="e.g. Aluminum Cans 500ml" />
+                      <Input
+                        className="h-12 bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 rounded-xl font-bold"
+                        placeholder="e.g. Aluminum Cans 500ml"
+                        value={newItem.name}
+                        onChange={(e) => setNewItem({ ...newItem, name: e.target.value })}
+                      />
                     </div>
-                    
+
                     <div className="grid grid-cols-2 gap-6">
                       <div className="space-y-2">
                         <Label className="text-xs font-medium text-muted-foreground text-slate-500">Category</Label>
-                        <Select defaultValue="raw_material">
+                        <Select value={newItem.category} onValueChange={(v) => setNewItem({ ...newItem, category: v })}>
                           <SelectTrigger className="h-12 bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 rounded-xl font-bold">
                             <SelectValue />
                           </SelectTrigger>
-                          <SelectContent className="industrial-card">
+                          <SelectContent>
                             <SelectItem value="raw_material" className="text-xs font-bold uppercase">Raw Material</SelectItem>
                             <SelectItem value="finished_good" className="text-xs font-bold uppercase">Finished Good</SelectItem>
                           </SelectContent>
@@ -676,13 +709,24 @@ export default function Inventory() {
                       </div>
                       <div className="space-y-2">
                         <Label className="text-xs font-medium text-muted-foreground text-slate-500">Unit of Measure</Label>
-                        <Input className="h-12 bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 rounded-xl font-bold" defaultValue="Units" />
+                        <Input
+                          className="h-12 bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 rounded-xl font-bold"
+                          value={newItem.unit}
+                          onChange={(e) => setNewItem({ ...newItem, unit: e.target.value })}
+                        />
                       </div>
                     </div>
 
                     <div className="pt-4 flex gap-4">
                       <Button variant="ghost" className="flex-1 h-12 rounded-xl font-semibold uppercase text-xs text-slate-500" onClick={() => setShowAddModal(false)}>Cancel</Button>
-                      <Button className="flex-1 h-12 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold uppercase text-xs shadow-lg shadow-blue-200">Finalize Entry</Button>
+                      <Button
+                        className="flex-1 h-12 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold uppercase text-xs shadow-lg shadow-blue-200"
+                        disabled={!newItem.name.trim() || addItemMutation.isPending}
+                        onClick={() => addItemMutation.mutate({ name: newItem.name.trim(), category: newItem.category, unit: newItem.unit })}
+                      >
+                        {addItemMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                        Finalize Entry
+                      </Button>
                     </div>
                   </div>
                 </Card>
@@ -765,6 +809,65 @@ export default function Inventory() {
                   }}
                 >
                   Confirm Transfer
+                </Button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+
+        {showAddWarehouseModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="w-full max-w-md bg-white dark:bg-slate-900 rounded-xl border border-border shadow-2xl"
+            >
+              <div className="flex items-center justify-between px-6 py-4 border-b border-border">
+                <div>
+                  <h3 className="text-sm font-semibold text-foreground">New Facility</h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">Register a new warehouse or storage location</p>
+                </div>
+                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setShowAddWarehouseModal(false)}>
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+              <div className="p-6 space-y-4">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium">Facility Name *</Label>
+                  <Input
+                    placeholder="e.g. Bangalore Main Store"
+                    value={newWarehouse.name}
+                    onChange={(e) => setNewWarehouse({ ...newWarehouse, name: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium">Location</Label>
+                  <Input
+                    placeholder="e.g. Industrial Zone, Peenya"
+                    value={newWarehouse.location}
+                    onChange={(e) => setNewWarehouse({ ...newWarehouse, location: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium">Capacity (units)</Label>
+                  <Input
+                    type="number"
+                    placeholder="e.g. 50000"
+                    value={newWarehouse.capacity}
+                    onChange={(e) => setNewWarehouse({ ...newWarehouse, capacity: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div className="flex gap-2 px-6 py-4 border-t border-border">
+                <Button variant="outline" className="flex-1" onClick={() => setShowAddWarehouseModal(false)}>Cancel</Button>
+                <Button
+                  className="flex-1"
+                  disabled={!newWarehouse.name.trim() || addWarehouseMutation.isPending}
+                  onClick={() => addWarehouseMutation.mutate({ name: newWarehouse.name.trim(), location: newWarehouse.location, capacity: parseInt(newWarehouse.capacity) || 0 })}
+                >
+                  {addWarehouseMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                  Create Facility
                 </Button>
               </div>
             </motion.div>

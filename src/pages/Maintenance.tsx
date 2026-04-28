@@ -35,6 +35,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+  DropdownMenuLabel,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
@@ -46,7 +54,8 @@ import {
   startMaintenanceTask, 
   completeMaintenanceTask, 
   approveMaintenanceTask, 
-  rejectMaintenanceTask 
+  rejectMaintenanceTask,
+  deleteMaintenanceTask
 } from "@/lib/api";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -132,6 +141,23 @@ export default function Maintenance() {
     }
   });
 
+  const rejectTaskMutation = useMutation({
+    mutationFn: ({ id, reason }: { id: number; reason: string }) => rejectMaintenanceTask(id, reason),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["maintenance-tasks"] });
+      toast.success("Intervention rejected");
+    },
+  });
+
+  const deleteTaskMutation = useMutation({
+    mutationFn: (id: number) => deleteMaintenanceTask(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["maintenance-tasks"] });
+      toast.success("Sequence terminated");
+    },
+    onError: () => toast.error("Deployment protected - cannot delete"),
+  });
+
   const approveTaskMutation = useMutation({
     mutationFn: (data: any) => approveMaintenanceTask(data.id, data),
     onSuccess: () => {
@@ -162,6 +188,11 @@ export default function Maintenance() {
     const a = document.createElement("a"); a.href = url; a.download = "asset_telemetry_export.csv"; a.click();
     toast.success("Asset Telemetry Exported");
   };
+
+  const filteredEquipment = equipment.filter((eq: any) =>
+    eq.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    (eq.line_name || "").toLowerCase().includes(searchQuery.toLowerCase())
+  );
 
   return (
     <MainLayout title="Maintenance" subtitle="Equipment health, service schedules, and work orders">
@@ -421,9 +452,34 @@ export default function Maintenance() {
                                              Finish
                                            </Button>
                                          )}
-                                         <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-blue-600">
-                                           <MoreVertical className="h-4 w-4" />
-                                         </Button>
+                                         <DropdownMenu>
+                                           <DropdownMenuTrigger asChild>
+                                             <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-blue-600 transition-colors">
+                                               <MoreVertical className="h-4 w-4" />
+                                             </Button>
+                                           </DropdownMenuTrigger>
+                                           <DropdownMenuContent align="end" className="w-48 bg-slate-900 border-blue-900/20 text-white">
+                                             <DropdownMenuLabel className="text-[10px] font-bold uppercase tracking-widest text-blue-400">Sequence Controls</DropdownMenuLabel>
+                                             <DropdownMenuSeparator className="bg-blue-900/20" />
+                                             <DropdownMenuItem className="text-xs font-semibold uppercase hover:bg-white/5 transition-colors cursor-pointer" onClick={() => toast.info("Full technical history coming soon")}>
+                                               View History
+                                             </DropdownMenuItem>
+                                             <DropdownMenuItem className="text-xs font-semibold uppercase hover:bg-white/5 transition-colors cursor-pointer" onClick={() => toast.info("Diagnostic report pending")}>
+                                               Technical Specs
+                                             </DropdownMenuItem>
+                                             <DropdownMenuSeparator className="bg-blue-900/20" />
+                                             <DropdownMenuItem 
+                                               className="text-xs font-bold uppercase text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                                               onClick={() => {
+                                                 if (confirm("Terminate this sequence permanently?")) {
+                                                   deleteTaskMutation.mutate(task.id);
+                                                 }
+                                               }}
+                                             >
+                                               Terminate Sequence
+                                             </DropdownMenuItem>
+                                           </DropdownMenuContent>
+                                         </DropdownMenu>
                                       </div>
                                    </td>
                                 </motion.tr>
@@ -443,26 +499,26 @@ export default function Maintenance() {
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="sm:max-w-[425px] bg-slate-900/95 backdrop-blur-xl border-blue-900/20 text-white">
           <DialogHeader>
-            <DialogTitle className="text-xl font-semibold uppercase tracking-tight">Intervention Requisition</DialogTitle>
-            <DialogDescription className="text-[10px] font-bold text-blue-400 uppercase tracking-widest">Initialize technical maintenance sequence</DialogDescription>
+            <DialogTitle className="text-xl font-semibold uppercase tracking-tight text-foreground">Intervention Requisition</DialogTitle>
+            <DialogDescription className="text-[10px] font-bold text-blue-600 uppercase tracking-widest">Initialize technical maintenance sequence</DialogDescription>
           </DialogHeader>
           <div className="grid gap-6 py-6">
              <div className="space-y-2">
-                <Label className="text-xs font-medium text-muted-foreground text-slate-400">Target Asset</Label>
+                <Label className="text-xs font-semibold text-slate-500 dark:text-slate-200 uppercase tracking-wider">Target Asset</Label>
                 <Select onValueChange={(v) => setNewTask({...newTask, equipment: v})}>
                   <SelectTrigger className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold">
                     <SelectValue placeholder="Select Critical Equipment" />
                   </SelectTrigger>
-                  <SelectContent className="bg-slate-900 border-blue-900/30">
+                  <SelectContent className="bg-slate-900 border-blue-900/30 text-white">
                     {equipment.map((e: any) => (
-                      <SelectItem key={e.id} value={e.id.toString()} className="text-xs font-bold uppercase">{e.name} ({e.line_name})</SelectItem>
+                      <SelectItem key={e.id} value={e.id.toString()} className="text-xs font-bold uppercase text-slate-200 hover:text-white focus:text-slate-900">{e.name} ({e.line_name})</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
              </div>
              <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label className="text-xs font-medium text-muted-foreground text-slate-400">Intervention Type</Label>
+                  <Label className="text-xs font-semibold text-slate-500 dark:text-slate-200 uppercase tracking-wider">Intervention Type</Label>
                   <Select value={newTask.task_type} onValueChange={(v) => setNewTask({...newTask, task_type: v})}>
                     <SelectTrigger className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold">
                       <SelectValue />
@@ -475,7 +531,7 @@ export default function Maintenance() {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-xs font-medium text-muted-foreground text-slate-400">Operational Priority</Label>
+                  <Label className="text-xs font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider">Operational Priority</Label>
                   <Select value={newTask.priority} onValueChange={(v) => setNewTask({...newTask, priority: v})}>
                     <SelectTrigger className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold">
                       <SelectValue />
@@ -490,7 +546,7 @@ export default function Maintenance() {
              </div>
           </div>
           <DialogFooter className="gap-2">
-            <Button variant="ghost" onClick={() => setIsDialogOpen(false)} className="h-12 rounded-xl font-semibold uppercase text-xs text-slate-400">Abort</Button>
+            <Button variant="ghost" onClick={() => setIsDialogOpen(false)} className="h-12 rounded-xl font-semibold uppercase text-xs text-slate-600 dark:text-slate-300 hover:text-foreground dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 transition-colors">Abort</Button>
             <Button 
               className="h-12 flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold uppercase text-xs"
               onClick={() => addTaskMutation.mutate(newTask)}
@@ -504,8 +560,8 @@ export default function Maintenance() {
       <Dialog open={!!approvingTask} onOpenChange={(open) => !open && setApprovingTask(null)}>
         <DialogContent className="sm:max-w-[500px] bg-slate-900/95 backdrop-blur-xl border-blue-900/20 text-white">
           <DialogHeader>
-            <DialogTitle className="text-xl font-semibold uppercase tracking-tight">Technical Authorization</DialogTitle>
-            <DialogDescription className="text-[10px] font-bold text-blue-400 uppercase tracking-widest">Assign deployment parameters for intervention</DialogDescription>
+            <DialogTitle className="text-xl font-semibold uppercase tracking-tight text-foreground">Technical Authorization</DialogTitle>
+            <DialogDescription className="text-[10px] font-bold text-blue-600 uppercase tracking-widest">Assign deployment parameters for intervention</DialogDescription>
           </DialogHeader>
           <div className="grid gap-6 py-6">
              <div className="p-4 rounded-2xl bg-blue-600/10 border border-blue-500/20 flex items-center justify-between">
@@ -518,7 +574,7 @@ export default function Maintenance() {
 
              <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label className="text-xs font-medium text-muted-foreground text-slate-400">Scheduled Start</Label>
+                  <Label className="text-xs font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider">Scheduled Start</Label>
                   <Input 
                     type="datetime-local" 
                     className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold"
@@ -527,7 +583,7 @@ export default function Maintenance() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-xs font-medium text-muted-foreground text-slate-400">Est. Duration</Label>
+                  <Label className="text-xs font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider">Est. Duration</Label>
                   <Input 
                     placeholder="e.g. 2h" 
                     className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold"
@@ -548,7 +604,7 @@ export default function Maintenance() {
              </div>
           </div>
           <DialogFooter className="gap-2">
-            <Button variant="ghost" onClick={() => setApprovingTask(null)} className="h-12 rounded-xl font-semibold uppercase text-xs text-slate-400">Abort</Button>
+            <Button variant="ghost" onClick={() => setApprovingTask(null)} className="h-12 rounded-xl font-semibold uppercase text-xs text-slate-600 dark:text-slate-300 hover:text-foreground dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 transition-colors">Abort</Button>
             <Button 
               className="h-12 flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold uppercase text-xs"
               onClick={() => approveTaskMutation.mutate({ id: approvingTask.id, ...approvalData })}

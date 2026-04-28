@@ -94,6 +94,7 @@ export const getVendors = () => api.get('/api/procurement/vendors/');
 export const createVendor = (data: any) => api.post('/api/procurement/vendors/', data);
 export const getPurchaseOrders = () => api.get('/api/procurement/purchase-orders/');
 export const createPurchaseOrder = (data: any) => api.post('/api/procurement/purchase-orders/', data);
+export const approvePurchaseOrder = (id: number) => api.patch(`/api/procurement/purchase-orders/${id}/`, { status: 'ordered' });
 export const getPurchaseOrderItems = () => api.get('/api/procurement/purchase-order-items/');
 export const createPurchaseOrderItem = (data: any) => api.post('/api/procurement/purchase-order-items/', data);
 export const getGoodsReceipts = () => api.get('/api/procurement/goods-receipts/');
@@ -117,10 +118,10 @@ export const getSalesOrders = () => api.get('/api/sales/sales-orders/');
 export const createSalesOrder = (data: any) => api.post('/api/sales/sales-orders/', data);
 export const getSalesOrderItems = () => api.get('/api/sales/sales-order-items/');
 export const createSalesOrderItem = (data: any) => api.post('/api/sales/sales-order-items/', data);
-export const getShipments = () => api.get('/api/sales/shipments/');
-export const createShipment = (data: any) => api.post('/api/sales/shipments/', data);
-export const updateShipment = (id: number, data: any) => api.patch(`/api/sales/shipments/${id}/`, data);
-export const updateShipmentStatus = (id: number, status: string) => api.patch(`/api/sales/shipments/${id}/`, { status });
+export const getSalesShipments = () => api.get('/api/sales/shipments/');
+export const createSalesShipment = (data: any) => api.post('/api/sales/shipments/', data);
+export const updateSalesShipment = (id: number, data: any) => api.patch(`/api/sales/shipments/${id}/`, data);
+export const updateSalesShipmentStatus = (id: number, status: string) => api.patch(`/api/sales/shipments/${id}/`, { status });
 export const getAvailableInventory = () => api.get('/api/sales/sales-orders/available_inventory/');
 export const updateSalesOrderStatus = (id: number, status: string) => api.patch(`/api/sales/sales-orders/${id}/`, { status });
 export const markOrderReadyForProduction = (id: number) => api.post(`/api/sales/sales-orders/${id}/mark_ready_for_production/`);
@@ -138,6 +139,7 @@ export const startMaintenanceTask = (id: number) => api.post(`/api/maintenance/t
 export const completeMaintenanceTask = (id: number) => api.post(`/api/maintenance/tasks/${id}/complete/`);
 export const approveMaintenanceTask = (id: number, data?: any) => api.post(`/api/maintenance/tasks/${id}/approve/`, data);
 export const rejectMaintenanceTask = (id: number, reason: string) => api.post(`/api/maintenance/tasks/${id}/reject/`, { rejection_reason: reason });
+export const deleteMaintenanceTask = (id: number) => api.delete(`/api/maintenance/tasks/${id}/`);
 
 // Workforce
 export const getEmployees = (params?: any) => api.get('/api/workforce/employees/', { params });
@@ -213,6 +215,8 @@ export const dispatchVehicle = (id: number) => api.post(`/api/logistics/vehicles
 export const getRoutes = () => api.get('/api/logistics/routes/');
 export const createRoute = (data: any) => api.post('/api/logistics/routes/', data);
 export const startRoute = (id: number) => api.post(`/api/logistics/routes/${id}/start/`);
+export const getShipments = () => api.get('/api/logistics/shipments/');
+export const updateShipmentStatus = (id: number, status: string) => api.post(`/api/logistics/shipments/${id}/update_status/`, { status });
 
 // Core / Workflow
 export const getInventoryRequests = () => api.get('/api/inventory/requests/');
