@@ -106,13 +106,7 @@ export default function Production() {
     warehouse: "",
     start_time: format(new Date(), "yyyy-MM-dd'T'HH:mm")
   });
-  const [newRecipe, setNewRecipe] = useState({ 
-    product: "", 
-    name: "", 
-    batch_size: 1000, 
-    duration_hours: 4,
-    instructions: "" 
-  });
+  const [newRecipe, setNewRecipe] = useState({ product: "" });
 
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [selectedOrderToSchedule, setSelectedOrderToSchedule] = useState<any>(null);
@@ -203,7 +197,7 @@ export default function Production() {
       queryClient.invalidateQueries({ queryKey: ['recipes'] });
       toast.success("New Formula Created");
       setShowAddRecipeModal(false);
-      setNewRecipe({ product: "", name: "", batch_size: 1000, duration_hours: 4, instructions: "" });
+      setNewRecipe({ product: "" });
     },
     onError: (error: any) => {
       toast.error("Failed to create formula", { description: error.response?.data?.detail || "Please select a product and try again." });
@@ -839,17 +833,7 @@ export default function Production() {
                 <h3 className="text-lg font-bold text-foreground">New Formula</h3>
                 <p className="text-sm text-muted-foreground mt-1">Select the finished product for this recipe</p>
               </div>
-              <div className="p-8 space-y-5 max-h-[60vh] overflow-y-auto">
-                <div className="space-y-2">
-                  <Label className="text-sm font-medium text-foreground">Formula Name / Version</Label>
-                  <Input 
-                    placeholder="e.g. Classic Lager v2.1" 
-                    value={newRecipe.name}
-                    onChange={(e) => setNewRecipe({...newRecipe, name: e.target.value})}
-                    className="h-10 bg-background border-border text-foreground"
-                  />
-                </div>
-
+              <div className="p-8 space-y-5">
                 <div className="space-y-2">
                   <Label className="text-sm font-medium text-foreground">Base Product (Finished Good)</Label>
                   <Select onValueChange={(v) => setNewRecipe({...newRecipe, product: v})}>
@@ -862,37 +846,6 @@ export default function Production() {
                       ))}
                     </SelectContent>
                   </Select>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label className="text-sm font-medium text-foreground">Std Batch Size (L)</Label>
-                    <Input 
-                      type="number"
-                      value={newRecipe.batch_size}
-                      onChange={(e) => setNewRecipe({...newRecipe, batch_size: parseInt(e.target.value)})}
-                      className="h-10 bg-background border-border text-foreground"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="text-sm font-medium text-foreground">Est. Duration (Hrs)</Label>
-                    <Input 
-                      type="number"
-                      value={newRecipe.duration_hours}
-                      onChange={(e) => setNewRecipe({...newRecipe, duration_hours: parseInt(e.target.value)})}
-                      className="h-10 bg-background border-border text-foreground"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label className="text-sm font-medium text-foreground">Manufacturing Instructions</Label>
-                  <Textarea 
-                    placeholder="Describe the production steps, temperature requirements, etc."
-                    value={newRecipe.instructions}
-                    onChange={(e) => setNewRecipe({...newRecipe, instructions: e.target.value})}
-                    className="min-h-[100px] bg-background border-border text-foreground resize-none"
-                  />
                 </div>
               </div>
               <div className="p-6 border-t border-border flex gap-4">
