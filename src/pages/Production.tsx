@@ -730,6 +730,21 @@ export default function Production() {
                     </SelectContent>
                   </Select>
                 </div>
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium text-foreground">Production Line</Label>
+                  <Select onValueChange={(v) => setNewOrder({...newOrder, line: v})}>
+                    <SelectTrigger className="h-10 bg-background border-border text-foreground">
+                      <SelectValue placeholder="Select production line..." />
+                    </SelectTrigger>
+                    <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
+                      {lines.map((l: any) => (
+                        <SelectItem key={l.id} value={l.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">
+                          {l.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label className="text-sm font-medium text-foreground">Quantity</Label>
