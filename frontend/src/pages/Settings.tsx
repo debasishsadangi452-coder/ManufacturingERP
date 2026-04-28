@@ -125,9 +125,9 @@ export default function Settings() {
                          </Field>
                          <Field label="Fiscal Units">
                             <select className={inputCls}>
-                               <option>USD — Credit Credits</option>
-                               <option>INR — Local Node</option>
-                               <option>EUR — Sector 7</option>
+                               <option>USD — US Dollar</option>
+                               <option>EUR — Euro</option>
+                               <option>GBP — British Pound</option>
                             </select>
                          </Field>
                          <Field label="Temporal Format">
@@ -295,12 +295,12 @@ export default function Settings() {
                       </div>
                       <div className="grid gap-6 md:grid-cols-2">
                          <Field label="Organization Denomination">
-                            <input className={inputCls} defaultValue="FreshFizz Beverages Ltd." />
+                            <input className={inputCls} defaultValue="ClearWave Beverages Ltd." />
                          </Field>
                          <Field label="Communication Node (Email)">
                             <div className="relative">
                                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                               <input className={cn(inputCls, "pl-12")} defaultValue="admin@freshfizz.com" />
+                               <input className={cn(inputCls, "pl-12")} defaultValue="admin@clearwave.com" />
                             </div>
                          </Field>
                          <Field label="System (Phone)">

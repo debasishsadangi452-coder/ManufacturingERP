@@ -854,7 +854,7 @@ export default function Inventory() {
                 <div className="space-y-1.5">
                   <Label className="text-xs font-medium">Facility Name *</Label>
                   <Input
-                    placeholder="e.g. Bangalore Main Store"
+                    placeholder="e.g. Chicago Main Store"
                     value={newWarehouse.name}
                     onChange={(e) => setNewWarehouse({ ...newWarehouse, name: e.target.value })}
                   />
@@ -862,7 +862,7 @@ export default function Inventory() {
                 <div className="space-y-1.5">
                   <Label className="text-xs font-medium">Location</Label>
                   <Input
-                    placeholder="e.g. Industrial Zone, Peenya"
+                    placeholder="e.g. 450 Commerce Drive, Chicago"
                     value={newWarehouse.location}
                     onChange={(e) => setNewWarehouse({ ...newWarehouse, location: e.target.value })}
                   />

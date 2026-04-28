@@ -632,7 +632,7 @@ export default function Logistics() {
                   </div>
                   <div className="col-span-2 space-y-1.5">
                     <Label className="text-xs font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider">Driver Name</Label>
-                    <Input placeholder="e.g. Suresh Kumar" />
+                    <Input placeholder="e.g. John Mitchell" />
                   </div>
                 </div>
               </div>

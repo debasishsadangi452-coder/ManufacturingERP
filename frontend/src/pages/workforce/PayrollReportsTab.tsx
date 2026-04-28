@@ -225,7 +225,7 @@ export default function PayrollReportsTab({ canEdit }: { canEdit: boolean }) {
                     </td>
                     <td className="px-6 py-4 text-right">
                       {p.overtime_pay > 0 ? (
-                        <span className="text-sm font-bold text-amber-600">₹{parseFloat(p.overtime_pay).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                        <span className="text-sm font-bold text-amber-600">${parseFloat(p.overtime_pay).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
                       ) : (
                         <span className="text-xs text-slate-400">—</span>
                       )}
@@ -238,7 +238,7 @@ export default function PayrollReportsTab({ canEdit }: { canEdit: boolean }) {
                       )}
                     </td>
                     <td className="px-6 py-4 text-right">
-                      <span className="text-sm font-black text-blue-600 dark:text-blue-400">₹{parseFloat(p.net_pay).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                      <span className="text-sm font-black text-blue-600 dark:text-blue-400">${parseFloat(p.net_pay).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
                     </td>
                   </motion.tr>
                 ))}

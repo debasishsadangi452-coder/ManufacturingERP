@@ -101,7 +101,7 @@ export function Sidebar() {
               <Droplets className="h-5 w-5 text-[hsl(var(--sidebar-background))]" />
             </div>
             <div className="min-w-0">
-              <p className="text-base font-bold text-white leading-none truncate">FreshFizz</p>
+              <p className="text-base font-bold text-white leading-none truncate">ClearWave</p>
               <p className="text-xs text-[hsl(var(--sidebar-foreground))] opacity-60 leading-none mt-0.5 truncate">Beverage ERP</p>
             </div>
           </div>

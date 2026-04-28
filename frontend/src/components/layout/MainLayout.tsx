@@ -24,7 +24,7 @@ export function MainLayout({ children, title, subtitle }: MainLayoutProps) {
 
         <footer className="px-7 py-3.5 border-t border-border">
           <p className="text-sm text-muted-foreground">
-            FreshFizz Beverage ERP &nbsp;·&nbsp; v4.0
+            ClearWave Beverage ERP &nbsp;·&nbsp; v4.0
           </p>
         </footer>
       </div>

@@ -32,7 +32,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser({
         username: 'demo_admin',
         role: 'admin',
-        email: 'demo@freshfizz.com',
+        email: 'demo@clearwave.com',
         first_name: 'Demo',
         last_name: 'Administrator',
         auto_approve_limit: 1000000
@@ -79,7 +79,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser({
       username: 'demo_admin',
       role: 'admin',
-      email: 'demo@freshfizz.com',
+      email: 'demo@clearwave.com',
       first_name: 'Demo',
       last_name: 'Administrator',
       auto_approve_limit: 1000000

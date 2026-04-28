@@ -43,7 +43,7 @@ export default function Login() {
             <Droplets className="h-5 w-5 text-white" />
           </div>
           <div>
-            <p className="text-sm font-semibold text-white leading-none">FreshFizz</p>
+            <p className="text-sm font-semibold text-white leading-none">ClearWave</p>
             <p className="text-[10px] text-white/60 leading-none mt-0.5">Beverage ERP</p>
           </div>
         </div>
@@ -75,7 +75,7 @@ export default function Login() {
         </div>
 
         <p className="text-[10px] text-white/30">
-          &copy; {new Date().getFullYear()} FreshFizz. All rights reserved.
+          &copy; {new Date().getFullYear()} ClearWave. All rights reserved.
         </p>
       </div>
 
@@ -88,7 +88,7 @@ export default function Login() {
               <Droplets className="h-4.5 w-4.5 text-white" />
             </div>
             <div>
-              <p className="text-sm font-semibold text-foreground">FreshFizz</p>
+              <p className="text-sm font-semibold text-foreground">ClearWave</p>
               <p className="text-[10px] text-muted-foreground">Beverage ERP</p>
             </div>
           </div>
@@ -175,7 +175,7 @@ export default function Login() {
 
 
           <p className="text-center text-[11px] text-muted-foreground mt-8">
-            By signing in, you agree to FreshFizz's{" "}
+            By signing in, you agree to ClearWave's{" "}
             <a href="#" className="text-primary hover:underline">Terms of Use</a>{" "}
             and{" "}
             <a href="#" className="text-primary hover:underline">Privacy Policy</a>.
