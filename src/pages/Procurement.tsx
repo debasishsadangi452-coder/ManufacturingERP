@@ -47,6 +47,7 @@ import api, {
   getPurchaseOrders,
   createVendor,
   createPurchaseOrder,
+  approvePurchaseOrder,
   getItems,
   getWarehouses,
   getVendorPrices,
@@ -160,6 +161,18 @@ export default function Procurement() {
       setSelectedWarehouse("");
     } catch { toast.error("Failed to receive goods"); }
   };
+
+  const approveOrderMutation = useMutation({
+    mutationFn: (id: number) => approvePurchaseOrder(id),
+    onSuccess: (_, id) => {
+      queryClient.setQueryData(["purchase-orders"], (old: any[] = []) =>
+        old.map((o) => o.id === id ? { ...o, status: "ordered" } : o)
+      );
+      queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
+      toast.success("Purchase Order Approved", { description: "Status updated to Ordered." });
+    },
+    onError: () => toast.error("Failed to approve order"),
+  });
 
   const createVendorMutation = useMutation({
     mutationFn: (data: any) => createVendor(data),
@@ -338,6 +351,13 @@ export default function Procurement() {
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-end gap-2">
+                            {(order.status === "pending" || order.status === "draft") && (
+                              <Button size="sm" className="h-7 px-2 text-xs bg-primary hover:bg-primary/90 text-white"
+                                disabled={approveOrderMutation.isPending}
+                                onClick={() => approveOrderMutation.mutate(order.id)}>
+                                <CheckCircle className="h-3 w-3 mr-1" /> Approve
+                              </Button>
+                            )}
                             {order.status === "ordered" && (
                               <Button size="sm" className="h-7 px-2 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
                                 onClick={() => { setSelectedOrder(order); setShowReceiveModal(true); }}>

@@ -268,7 +268,11 @@ export default function Quality() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-blue-50 dark:divide-blue-900/10">
-                        {qualityChecks.map((test: any) => {
+                        {qualityChecks.filter((q: any) => 
+                          q.production_order?.toString().includes(searchQuery) ||
+                          q.parameter?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          q.remarks?.toLowerCase().includes(searchQuery.toLowerCase())
+                        ).map((test: any) => {
                           const status = test.status === 'approved' ? 'pass' : test.status === 'rejected' ? 'fail' : 'pending';
                           const config = statusConfig[status as keyof typeof statusConfig];
                           const StatusIcon = config.icon;
@@ -422,61 +426,68 @@ export default function Quality() {
 
       {/* Re-styled Modals */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="sm:max-w-[425px] bg-slate-900/95 backdrop-blur-xl border-blue-900/20 text-white">
+        <DialogContent className="sm:max-w-[440px] bg-white dark:bg-card border border-border shadow-xl">
           <DialogHeader>
-            <DialogTitle className="text-xl font-semibold uppercase tracking-tight">Technical Inspection</DialogTitle>
-            <DialogDescription className="text-[10px] font-bold text-blue-400 uppercase tracking-widest">Initialize quality verification sequence</DialogDescription>
+            <DialogTitle className="text-lg font-semibold text-foreground">New Quality Check</DialogTitle>
+            <DialogDescription className="text-sm text-muted-foreground">Record a quality inspection for a production batch</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-6 py-6">
-             <div className="space-y-2">
-                <Label className="text-xs font-medium text-muted-foreground text-slate-400">Target Batch</Label>
-                <Select onValueChange={(v) => setNewCheck({...newCheck, production_order: v})}>
-                  <SelectTrigger className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold">
-                    <SelectValue placeholder="Select Production Run" />
-                  </SelectTrigger>
-                  <SelectContent className="bg-slate-900 border-blue-900/30">
-                    {productionOrders.map((po: any) => (
-                      <SelectItem key={po.id} value={po.id.toString()} className="text-xs font-bold uppercase">PO #{po.id} - {po.recipe_name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-             </div>
-             <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label className="text-xs font-medium text-muted-foreground text-slate-400">Measured Value</Label>
-                  <Input 
-                    placeholder="e.g. 11.2%" 
-                    className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold"
-                    value={newCheck.result}
-                    onChange={(e) => setNewCheck({...newCheck, result: e.target.value})}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-xs font-medium text-muted-foreground text-slate-400">Target Spec</Label>
-                  <Input 
-                    className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold"
-                    value={newCheck.target}
-                    onChange={(e) => setNewCheck({...newCheck, target: e.target.value})}
-                  />
-                </div>
-             </div>
-             <div className="space-y-2">
-                <Label className="text-xs font-medium text-muted-foreground text-slate-400">Operational Observations</Label>
-                <Textarea 
-                  className="bg-slate-950 border-blue-900/30 rounded-xl font-bold min-h-[100px]"
-                  placeholder="Record deviations or sensory notes..."
-                  value={newCheck.remarks}
-                  onChange={(e) => setNewCheck({...newCheck, remarks: e.target.value})}
+          <div className="grid gap-5 py-4">
+            <div className="space-y-1.5">
+              <Label className="text-sm font-medium text-foreground">Target Batch</Label>
+              <Select value={newCheck.production_order} onValueChange={(v) => setNewCheck({ ...newCheck, production_order: v })}>
+                <SelectTrigger className="h-10 bg-background border-border text-foreground">
+                  <SelectValue placeholder="Select production order..." />
+                </SelectTrigger>
+                <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
+                  {productionOrders.map((po: any) => (
+                    <SelectItem
+                      key={po.id}
+                      value={po.id.toString()}
+                      className="text-sm text-foreground hover:bg-muted focus:bg-muted"
+                    >
+                      PO #{po.id} — {po.recipe_name || "Unnamed"}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-foreground">Measured Value</Label>
+                <Input
+                  placeholder="e.g. 11.2%"
+                  className="h-10 bg-background border-border text-foreground"
+                  value={newCheck.result}
+                  onChange={(e) => setNewCheck({ ...newCheck, result: e.target.value })}
                 />
-             </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-foreground">Target Spec</Label>
+                <Input
+                  className="h-10 bg-background border-border text-foreground"
+                  value={newCheck.target}
+                  onChange={(e) => setNewCheck({ ...newCheck, target: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-sm font-medium text-foreground">Observations / Notes</Label>
+              <Textarea
+                className="bg-background border-border text-foreground min-h-[90px] resize-none"
+                placeholder="Record deviations or inspection notes..."
+                value={newCheck.remarks}
+                onChange={(e) => setNewCheck({ ...newCheck, remarks: e.target.value })}
+              />
+            </div>
           </div>
           <DialogFooter className="gap-2">
-            <Button variant="ghost" onClick={() => setIsDialogOpen(false)} className="h-12 rounded-xl font-semibold uppercase text-xs text-slate-400">Cancel</Button>
-            <Button 
-              className="h-12 flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold uppercase text-xs"
+            <Button variant="outline" onClick={() => setIsDialogOpen(false)} className="h-10 text-sm">Cancel</Button>
+            <Button
+              className="h-10 flex-1 text-sm bg-primary hover:bg-primary/90 text-white"
+              disabled={!newCheck.production_order || createMutation.isPending}
               onClick={() => createMutation.mutate(newCheck)}
             >
-              Submit Sequence
+              {createMutation.isPending ? "Submitting..." : "Submit Check"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -490,7 +501,7 @@ export default function Quality() {
           </DialogHeader>
           <div className="grid gap-6 py-6">
              <div className="space-y-2">
-                <Label className="text-xs font-medium text-muted-foreground text-slate-400">Intervention Window</Label>
+                <Label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Intervention Window</Label>
                 <Input 
                   type="datetime-local" 
                   className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold"
@@ -499,7 +510,7 @@ export default function Quality() {
                 />
              </div>
              <div className="space-y-2">
-                <Label className="text-xs font-medium text-muted-foreground text-slate-400">Field Engineer</Label>
+                <Label className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Field Engineer</Label>
                 <Input 
                   placeholder="Technician Assignment" 
                   className="h-12 bg-slate-950 border-blue-900/30 rounded-xl font-bold"
@@ -509,7 +520,7 @@ export default function Quality() {
              </div>
           </div>
           <DialogFooter className="gap-2">
-             <Button variant="ghost" onClick={() => setSchedulingTask(null)} className="h-12 rounded-xl font-semibold uppercase text-xs text-slate-400">Abort</Button>
+             <Button variant="ghost" onClick={() => setSchedulingTask(null)} className="h-12 rounded-xl font-semibold uppercase text-xs text-slate-300 hover:text-white hover:bg-white/5 transition-colors">Abort</Button>
              <Button 
               className="h-12 flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold uppercase text-xs"
               onClick={() => approveMaintenanceMutation.mutate({ id: schedulingTask.id, ...scheduleData })}
