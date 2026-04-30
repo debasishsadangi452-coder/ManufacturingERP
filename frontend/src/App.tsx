@@ -22,6 +22,7 @@ import NotFound from "./pages/NotFound";
 import Login from "./pages/Login";
 import AuditLogs from "./pages/AuditLogs";
 import Settings from "./pages/Settings";
+import Finance from "./pages/Finance";
 
 
 const queryClient = new QueryClient();
@@ -108,6 +109,7 @@ const AuthWrapper = () => {
         <Route path="/workforce" element={<ProtectedRoute><Workforce /></ProtectedRoute>} />
         <Route path="/ai" element={<ProtectedRoute roles={["admin", "production"]}><AIAutomation /></ProtectedRoute>} />
         <Route path="/settings" element={<ProtectedRoute roles={["admin"]}><Settings /></ProtectedRoute>} />
+        <Route path="/finance" element={<ProtectedRoute roles={["admin", "finance"]}><Finance /></ProtectedRoute>} />
         <Route path="/help" element={<ProtectedRoute><Placeholder title="Help & Support" subtitle="Get help and documentation" /></ProtectedRoute>} />
         <Route path="*" element={<NotFound />} />
       </Routes>

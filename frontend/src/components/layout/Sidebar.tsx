@@ -17,6 +17,7 @@ import {
   Truck,
   ChevronDown,
   Droplets,
+  DollarSign,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
@@ -67,6 +68,7 @@ const navGroups: NavGroup[] = [
     label: "Administration",
     items: [
       { title: "Workforce", icon: Users, path: "/workforce" },
+      { title: "Finance", icon: DollarSign, path: "/finance", roles: ["admin", "finance"] },
       { title: "Audit Logs", icon: ShieldCheck, path: "/audit-logs", roles: ["admin"] },
     ]
   }
