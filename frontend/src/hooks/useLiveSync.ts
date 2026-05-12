@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { BASE_URL } from '../lib/api';
 
 // Maps backend model names to React Query cache keys
 const MODEL_TO_QUERIES: Record<string, string[]> = {
@@ -28,7 +29,7 @@ export function useLiveSync() {
 
     async function connect() {
       try {
-        const res = await fetch('http://localhost:8000/api/core/stream/', {
+        const res = await fetch(`${BASE_URL}/api/core/stream/`, {
           headers: { Authorization: `Bearer ${token}` },
           signal: controller.signal,
         });
