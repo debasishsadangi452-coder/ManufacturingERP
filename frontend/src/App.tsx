@@ -23,9 +23,19 @@ import Login from "./pages/Login";
 import AuditLogs from "./pages/AuditLogs";
 import Settings from "./pages/Settings";
 import Finance from "./pages/Finance";
+import Sales from "./pages/Sales";
 
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false,  // prevents refetch storm on tab switch
+      refetchOnReconnect: true,
+      retry: 1,
+      staleTime: 30_000,           // data is fresh for 30s — no needless refetches
+    },
+  },
+});
 
 const ProtectedRoute = ({ children, roles }: { children: React.ReactNode; roles?: string[] }) => {
   const { isAuthenticated, user, isLoading } = useAuth();
@@ -105,6 +115,7 @@ const AuthWrapper = () => {
         <Route path="/quality" element={<ProtectedRoute roles={["admin", "quality"]}><Quality /></ProtectedRoute>} />
         <Route path="/maintenance" element={<ProtectedRoute roles={["admin", "production", "quality"]}><Maintenance /></ProtectedRoute>} />
         <Route path="/audit-logs" element={<ProtectedRoute roles={["admin"]}><AuditLogs /></ProtectedRoute>} />
+        <Route path="/sales" element={<ProtectedRoute roles={["admin", "sales", "store"]}><Sales /></ProtectedRoute>} />
         <Route path="/logistics" element={<ProtectedRoute roles={["admin", "sales", "store"]}><Logistics /></ProtectedRoute>} />
         <Route path="/workforce" element={<ProtectedRoute><Workforce /></ProtectedRoute>} />
         <Route path="/ai" element={<ProtectedRoute roles={["admin", "production"]}><AIAutomation /></ProtectedRoute>} />

@@ -18,6 +18,7 @@ import {
   ChevronDown,
   Droplets,
   DollarSign,
+  BarChart3,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
@@ -55,7 +56,8 @@ const navGroups: NavGroup[] = [
   {
     label: "Commerce",
     items: [
-      { title: "Logistics", icon: Truck, path: "/logistics" },
+      { title: "Sales", icon: BarChart3, path: "/sales", roles: ["admin", "sales", "store"] },
+      { title: "Logistics", icon: Truck, path: "/logistics", roles: ["admin", "sales", "store"] },
     ]
   },
   {

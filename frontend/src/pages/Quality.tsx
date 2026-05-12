@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAuth } from "@/contexts/AuthContext";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Search,
@@ -60,10 +61,14 @@ const statusConfig = {
 };
 
 export default function Quality() {
+  const { user } = useAuth();
+  const isQualityOrAdmin = user?.role === "admin" || user?.role === "quality";
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState("tests");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [approvingCheckId, setApprovingCheckId] = useState<number | null>(null);
+  const [rejectingCheckId, setRejectingCheckId] = useState<number | null>(null);
   const [schedulingTask, setSchedulingTask] = useState<any>(null);
   const [scheduleData, setScheduleData] = useState({
     scheduled_date: new Date().toISOString().slice(0, 16),
@@ -99,6 +104,7 @@ export default function Quality() {
   // Mutations
   const approveMutation = useMutation({
     mutationFn: (id: number) => approveQualityCheck(id),
+    onMutate: (id) => { setApprovingCheckId(id); },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['quality-checks'] });
       toast.success("Check Approved & Sealed");
@@ -110,11 +116,13 @@ export default function Quality() {
         : data?.detail || data?.error || "Failed to approve check.";
       toast.error("Seal failed", { description: msg });
       console.error("Approve error:", data);
-    }
+    },
+    onSettled: () => { setApprovingCheckId(null); },
   });
 
   const rejectMutation = useMutation({
     mutationFn: (id: number) => rejectQualityCheck(id),
+    onMutate: (id) => { setRejectingCheckId(id); },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['quality-checks'] });
       toast.error("Check Flagged as Non-Compliant");
@@ -126,7 +134,8 @@ export default function Quality() {
         : data?.detail || data?.error || "Failed to reject check.";
       toast.error("Flag failed", { description: msg });
       console.error("Reject error:", data);
-    }
+    },
+    onSettled: () => { setRejectingCheckId(null); },
   });
 
   const createMutation = useMutation({
@@ -170,7 +179,11 @@ export default function Quality() {
   };
 
   return (
-    <MainLayout title="Quality Control" subtitle="QC tests, batch inspections, and compliance records">
+    <MainLayout 
+      title="Quality Matrix" 
+      subtitle="Neural quality assurance and compliance telemetry"
+      isLoading={checksLoading}
+    >
       <div className="space-y-8 pb-20">
         
         {/* Quality Stats */}
@@ -252,8 +265,9 @@ export default function Quality() {
                 <Download className="mr-2 h-4 w-4" /> Ledger
              </Button>
              <Button 
-              className="h-11 px-8 rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-sm font-semibold text-[10px] uppercase tracking-[0.2em]"
+              className="h-11 px-8 rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-sm font-semibold text-[10px] uppercase tracking-[0.2em] disabled:opacity-50"
               onClick={() => setIsDialogOpen(true)}
+              disabled={!isQualityOrAdmin}
              >
                 <Plus className="mr-2 h-4 w-4" /> New Test
              </Button>
@@ -339,7 +353,7 @@ export default function Quality() {
                                           size="sm"
                                           title={!poCompleted ? "Production order must be completed first" : "Approve this check"}
                                           className="h-8 rounded-lg text-emerald-600 hover:bg-emerald-50 font-semibold text-[9px] uppercase tracking-widest disabled:opacity-40 disabled:cursor-not-allowed"
-                                          disabled={approveMutation.isPending || !poCompleted}
+                                          disabled={approvingCheckId === test.id || !poCompleted || !isQualityOrAdmin}
                                           onClick={() => approveMutation.mutate(Number(test.id))}
                                          >
                                            Seal
@@ -349,7 +363,7 @@ export default function Quality() {
                                           size="sm"
                                           title={!poCompleted ? "Production order must be completed first" : "Reject this check"}
                                           className="h-8 rounded-lg text-rose-600 hover:bg-rose-50 font-semibold text-[9px] uppercase tracking-widest disabled:opacity-40 disabled:cursor-not-allowed"
-                                          disabled={rejectMutation.isPending || !poCompleted}
+                                          disabled={rejectingCheckId === test.id || !poCompleted || !isQualityOrAdmin}
                                           onClick={() => rejectMutation.mutate(Number(test.id))}
                                          >
                                            Flag

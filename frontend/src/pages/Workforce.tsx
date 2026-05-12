@@ -60,11 +60,11 @@ export default function Workforce() {
   const isHRorAdmin = user?.role === "admin" || user?.role === "hr";
   const [activeTab, setActiveTab] = useState<TabId>(isHRorAdmin ? "overview" : "self");
 
-  const { data: dash } = useQuery({
+  const { data: dash, isLoading } = useQuery({
     queryKey: ["workforce-dashboard"],
     queryFn: async () => (await getWorkforceDashboard()).data,
     enabled: isHRorAdmin,
-  }) as { data: DashData | undefined };
+  }) as { data: DashData | undefined; isLoading: boolean };
 
   const hrTabs = [
     { id: "overview", label: "Overview", icon: BarChart2 },
@@ -86,6 +86,7 @@ export default function Workforce() {
     <MainLayout
       title="Human Intelligence"
       subtitle={isHRorAdmin ? "Enterprise workforce coordination and operational deployment" : "Personal employment records and self-service portal"}
+      isLoading={isLoading}
     >
       <div className="space-y-8 pb-20">
         
@@ -269,8 +270,7 @@ export default function Workforce() {
                           </div>
                           <Progress value={pct} className={cn("h-2", isShort ? "[&>div]:bg-amber-500" : "[&>div]:bg-emerald-500")} />
                           <div className="mt-6 pt-6 border-t border-blue-50 dark:border-blue-900/10 flex justify-between">
-                             <Button variant="ghost" size="sm" className="h-8 rounded-lg text-xs text-muted-foreground text-blue-600 hover:bg-blue-50">Logbook</Button>
-                             <Button variant="ghost" size="sm" className="h-8 rounded-lg text-xs text-muted-foreground text-slate-400 hover:text-blue-600">Optimize</Button>
+                             <Button variant="ghost" size="sm" className="h-8 rounded-lg text-[10px] font-bold uppercase tracking-widest text-slate-400 hover:text-blue-600">Shift Details</Button>
                           </div>
                         </Card>
                       </motion.div>

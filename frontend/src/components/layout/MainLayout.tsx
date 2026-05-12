@@ -1,16 +1,25 @@
 import { ReactNode } from "react";
 import { Sidebar } from "./Sidebar";
 import { Header } from "./Header";
+import { useLiveSync } from "@/hooks/useLiveSync";
+
+import { LoadingScreen } from "../ui/loading-screen";
+import { AnimatePresence } from "framer-motion";
 
 interface MainLayoutProps {
   children: ReactNode;
   title: string;
   subtitle?: string;
+  isLoading?: boolean;
 }
 
-export function MainLayout({ children, title, subtitle }: MainLayoutProps) {
+export function MainLayout({ children, title, subtitle, isLoading }: MainLayoutProps) {
+  useLiveSync();
   return (
     <div className="flex min-h-screen w-full bg-background">
+      <AnimatePresence>
+        {isLoading && <LoadingScreen />}
+      </AnimatePresence>
       <Sidebar />
 
       <div className="flex flex-1 flex-col pl-[260px] transition-[padding] duration-200 min-w-0">

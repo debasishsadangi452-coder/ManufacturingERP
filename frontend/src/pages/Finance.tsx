@@ -17,7 +17,13 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import api from "@/lib/api";
+import { 
+  getBudgets, createBudget, updateBudget,
+  getExpenseRequests, approveExpenseRequest,
+  getFinancePayrollRecords, processPayroll, markPayrollPaid,
+  getFinanceDashboard, getOperationalCosts,
+  getUsers, updateUserAutoApproveLimit
+} from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 
@@ -50,6 +56,7 @@ export default function Finance() {
   const [users, setUsers] = useState<any[]>([]);
   const [summary, setSummary] = useState<any>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [loading, setLoading] = useState(false);
   
   const [isBudgetModalOpen, setIsBudgetModalOpen] = useState(false);
   const [isAuthorityModalOpen, setIsAuthorityModalOpen] = useState(false);
@@ -67,23 +74,26 @@ export default function Finance() {
 
   const load = async () => {
     try {
-      const [summaryRes, budgetsRes, expensesRes, costsRes, payrollRes, usersRes] = await Promise.all([
-        api.get('/api/finance/summaries/dashboard/'),
-        api.get('/api/finance/budgets/'),
-        api.get('/api/finance/expenses/'),
-        api.get('/api/finance/operational-costs/'),
-        api.get('/api/finance/payroll/'),
-        api.get('/api/auth/users/')
+      setLoading(true);
+      const [summaryRes, budgetsRes, expensesRes, payrollRes, usersRes, costsRes] = await Promise.all([
+        getFinanceDashboard(),
+        getBudgets(),
+        getExpenseRequests(),
+        getFinancePayrollRecords(),
+        getUsers(),
+        getOperationalCosts()
       ]);
       
       setSummary(summaryRes.data);
       setBudgets(budgetsRes.data);
       setExpenses(expensesRes.data);
-      setCosts(costsRes.data);
       setPayroll(payrollRes.data);
       setUsers(usersRes.data);
+      setCosts(costsRes.data);
     } catch (e) {
       toast.error("Telemetry Link Failure: Unable to synchronize financial data");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -92,9 +102,9 @@ export default function Finance() {
   const handleSaveBudget = async () => {
     try {
       if (selectedItem?.id) {
-        await api.put(`/api/finance/budgets/${selectedItem.id}/`, budgetForm);
+        await updateBudget(selectedItem.id, budgetForm);
       } else {
-        await api.post(`/api/finance/budgets/`, budgetForm);
+        await createBudget(budgetForm);
       }
       toast.success("Budget Allocation Authorized");
       load();
@@ -106,7 +116,7 @@ export default function Finance() {
 
   const handleUpdateAuthority = async () => {
     try {
-      await api.patch(`/api/auth/users/${selectedItem.id}/`, { auto_approve_limit: authorityLimit });
+      await updateUserAutoApproveLimit(selectedItem.id, parseFloat(authorityLimit));
       toast.success("Procurement Authority Updated");
       load();
       setIsAuthorityModalOpen(false);
@@ -142,7 +152,11 @@ export default function Finance() {
   };
 
   return (
-    <MainLayout title="Finance" subtitle="Budget, expenditure, P&amp;L, and procurement spend">
+    <MainLayout 
+      title="Finance" 
+      subtitle="Budget, expenditure, P&L, and procurement spend"
+      isLoading={loading}
+    >
       <div className="space-y-8 pb-20">
         
         {/* Operational Banner */}
@@ -405,8 +419,8 @@ export default function Finance() {
                           <td className="px-6 py-5 text-right">
                             {e.status === "pending" && (
                               <div className="flex justify-end gap-2">
-                                <Button size="sm" className="h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[9px] uppercase tracking-widest" onClick={async () => { await api.post(`/api/finance/expenses/${e.id}/approve/`, { status: "approved" }); load(); }}>Authorize</Button>
-                                <Button size="sm" className="h-8 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[9px] uppercase tracking-widest" onClick={async () => { await api.post(`/api/finance/expenses/${e.id}/approve/`, { status: "rejected" }); load(); }}>Reject</Button>
+                                <Button size="sm" className="h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[9px] uppercase tracking-widest" onClick={async () => { await approveExpenseRequest(e.id, { status: "approved" }); load(); }}>Authorize</Button>
+                                <Button size="sm" className="h-8 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[9px] uppercase tracking-widest" onClick={async () => { await approveExpenseRequest(e.id, { status: "rejected" }); load(); }}>Reject</Button>
                               </div>
                             )}
                           </td>

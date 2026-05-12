@@ -83,6 +83,8 @@ export default function Maintenance() {
   const [searchQuery, setSearchQuery] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [approvingTask, setApprovingTask] = useState<any>(null);
+  const [startingTaskId, setStartingTaskId] = useState<number | null>(null);
+  const [completingTaskId, setCompletingTaskId] = useState<number | null>(null);
   
   const [approvalData, setApprovalData] = useState({
     scheduled_date: new Date().toISOString().slice(0, 16),
@@ -125,20 +127,24 @@ export default function Maintenance() {
 
   const startTaskMutation = useMutation({
     mutationFn: startMaintenanceTask,
+    onMutate: (id) => { setStartingTaskId(id); },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['maintenance-tasks'] });
       queryClient.invalidateQueries({ queryKey: ['equipment'] });
       toast.success("Intervention Cycle Started");
-    }
+    },
+    onSettled: () => { setStartingTaskId(null); },
   });
 
   const completeTaskMutation = useMutation({
     mutationFn: completeMaintenanceTask,
+    onMutate: (id) => { setCompletingTaskId(id); },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['maintenance-tasks'] });
       queryClient.invalidateQueries({ queryKey: ['equipment'] });
       toast.success("Work Logged. Awaiting Verification.");
-    }
+    },
+    onSettled: () => { setCompletingTaskId(null); },
   });
 
   const rejectTaskMutation = useMutation({
@@ -195,7 +201,11 @@ export default function Maintenance() {
   );
 
   return (
-    <MainLayout title="Maintenance" subtitle="Equipment health, service schedules, and work orders">
+    <MainLayout 
+      title="Maintenance" 
+      subtitle="Equipment health, service schedules, and work orders"
+      isLoading={equipmentLoading || tasksLoading}
+    >
       <div className="space-y-8 pb-20">
         
         {/* Asset Stats */}
@@ -282,8 +292,9 @@ export default function Maintenance() {
                 <Download className="mr-2 h-4 w-4" /> Export
              </Button>
              <Button 
-              className="h-11 px-8 rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-sm font-semibold text-[10px] uppercase tracking-[0.2em]"
+              className="h-11 px-8 rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-sm font-semibold text-[10px] uppercase tracking-[0.2em] disabled:opacity-50"
               onClick={() => setIsDialogOpen(true)}
+              disabled={user?.role !== 'admin' && user?.role !== 'production'}
              >
                 <Plus className="mr-2 h-4 w-4" /> Requisition
              </Button>
@@ -435,21 +446,23 @@ export default function Maintenance() {
                                            </Button>
                                          )}
                                          {task.status === 'scheduled' && (
-                                           <Button 
-                                            size="sm" 
+                                           <Button
+                                            size="sm"
                                             className="h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[9px] uppercase tracking-widest"
+                                            disabled={startingTaskId === task.id || (user?.role !== 'admin' && user?.role !== 'production')}
                                             onClick={() => startTaskMutation.mutate(task.id)}
                                            >
-                                             Initiate
+                                             {startingTaskId === task.id ? "Starting..." : "Initiate"}
                                            </Button>
                                          )}
                                          {task.status === 'in-progress' && (
-                                           <Button 
-                                            size="sm" 
+                                           <Button
+                                            size="sm"
                                             className="h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[9px] uppercase tracking-widest"
+                                            disabled={completingTaskId === task.id || (user?.role !== 'admin' && user?.role !== 'production')}
                                             onClick={() => completeTaskMutation.mutate(task.id)}
                                            >
-                                             Finish
+                                             {completingTaskId === task.id ? "Finishing..." : "Finish"}
                                            </Button>
                                          )}
                                          <DropdownMenu>
@@ -461,15 +474,9 @@ export default function Maintenance() {
                                            <DropdownMenuContent align="end" className="w-48 bg-slate-900 border-blue-900/20 text-white">
                                              <DropdownMenuLabel className="text-[10px] font-bold uppercase tracking-widest text-blue-400">Sequence Controls</DropdownMenuLabel>
                                              <DropdownMenuSeparator className="bg-blue-900/20" />
-                                             <DropdownMenuItem className="text-xs font-semibold uppercase hover:bg-white/5 transition-colors cursor-pointer" onClick={() => toast.info("Full technical history coming soon")}>
-                                               View History
-                                             </DropdownMenuItem>
-                                             <DropdownMenuItem className="text-xs font-semibold uppercase hover:bg-white/5 transition-colors cursor-pointer" onClick={() => toast.info("Diagnostic report pending")}>
-                                               Technical Specs
-                                             </DropdownMenuItem>
-                                             <DropdownMenuSeparator className="bg-blue-900/20" />
                                              <DropdownMenuItem 
-                                               className="text-xs font-bold uppercase text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                                               className="text-xs font-bold uppercase text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer disabled:opacity-50"
+                                               disabled={user?.role !== 'admin'}
                                                onClick={() => {
                                                  if (confirm("Terminate this sequence permanently?")) {
                                                    deleteTaskMutation.mutate(task.id);

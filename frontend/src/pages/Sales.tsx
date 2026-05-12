@@ -27,6 +27,7 @@ import {
   CreditCard,
   Briefcase,
   Filter,
+  Download,
 } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -58,6 +59,7 @@ const Sales = () => {
   const [showCreateOrder, setShowCreateOrder] = useState(false);
   const [showAddCustomer, setShowAddCustomer] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [fulfillingOrderId, setFulfillingOrderId] = useState<number | null>(null);
   
   // Form State for Sales Order
   const [newOrder, setNewOrder] = useState({
@@ -101,16 +103,19 @@ const Sales = () => {
       toast.success("Operational Order Authorized", { description: "Inventory and Production have been notified." });
       setShowCreateOrder(false);
       setNewOrder({ customer: "", items: [{ item: "", quantity: 0 }] });
+      setActiveTab('orders');
     }
   });
 
   const fulfillOrderMutation = useMutation({
     mutationFn: (id: number) => fulfillOrder(id),
+    onMutate: (id) => { setFulfillingOrderId(id); },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['sales-orders'] });
       queryClient.invalidateQueries({ queryKey: ['available-inventory'] });
       toast.success("Order Cycle Finalized", { description: "Logistics hand-off confirmed." });
-    }
+    },
+    onSettled: () => { setFulfillingOrderId(null); },
   });
 
   const statusColors: any = {
@@ -304,7 +309,11 @@ const Sales = () => {
                             </td>
                             <td className="px-6 py-5 text-right">
                                {o.status === 'confirmed' && (
-                                 <Button size="sm" className="h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[9px] uppercase tracking-widest" onClick={() => fulfillOrderMutation.mutate(o.id)}>Initialize Shipment</Button>
+                                 <Button size="sm" className="h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[9px] uppercase tracking-widest"
+                                   disabled={fulfillingOrderId === o.id}
+                                   onClick={() => fulfillOrderMutation.mutate(o.id)}>
+                                   {fulfillingOrderId === o.id ? "Shipping..." : "Initialize Shipment"}
+                                 </Button>
                                )}
                                {o.status === 'delivered' && (
                                  <Badge variant="glass" className="text-emerald-500 border-emerald-500/20 font-semibold text-[9px] h-5 uppercase">Cycle Complete</Badge>

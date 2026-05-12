@@ -51,6 +51,10 @@ import api, {
   getItems,
   getWarehouses,
   getVendorPrices,
+  createPurchaseOrderItem,
+  requestPurchaseOrderApproval,
+  createGoodsReceipt,
+  createVendorPrice,
 } from "@/lib/api";
 
 const statusConfig: Record<string, { label: string; color: string }> = {
@@ -107,10 +111,11 @@ export default function Procurement() {
   // Price modal
   const [showAddPriceModal, setShowAddPriceModal] = useState(false);
   const [newPrice, setNewPrice] = useState({ vendor: "", item: "", unit_price: "", lead_time: "7" });
+  const [approvingOrderId, setApprovingOrderId] = useState<number | null>(null);
 
   // Queries
-  const { data: vendors = [] } = useQuery({ queryKey: ["vendors"], queryFn: async () => (await getVendors()).data });
-  const { data: purchaseOrders = [] } = useQuery({ queryKey: ["purchase-orders"], queryFn: async () => (await getPurchaseOrders()).data });
+  const { data: vendors = [], isLoading: vendorsLoading } = useQuery({ queryKey: ["vendors"], queryFn: async () => (await getVendors()).data });
+  const { data: purchaseOrders = [], isLoading: ordersLoading } = useQuery({ queryKey: ["purchase-orders"], queryFn: async () => (await getPurchaseOrders()).data });
   const { data: items = [] } = useQuery({ queryKey: ["items"], queryFn: async () => (await getItems()).data });
   const { data: warehouses = [] } = useQuery({ queryKey: ["warehouses"], queryFn: async () => (await getWarehouses()).data });
   const { data: vendorPrices = [] } = useQuery({ queryKey: ["vendor-prices"], queryFn: async () => (await getVendorPrices()).data });
@@ -131,11 +136,11 @@ export default function Procurement() {
       const poRes = await createPurchaseOrder(payload);
       const poId = poRes.data.id;
       for (const it of orderItems) {
-        await api.post("/api/procurement/purchase-order-items/", {
+        await createPurchaseOrderItem({
           purchase_order: poId, item: parseInt(it.item), quantity: it.quantity, unit_price: it.unit_price,
         });
       }
-      await api.post(`/api/procurement/purchase-orders/${poId}/request_approval/`);
+      await requestPurchaseOrderApproval(poId);
       return poRes.data;
     },
     onSuccess: () => {
@@ -150,7 +155,7 @@ export default function Procurement() {
   const handleReceiveOrder = async () => {
     if (!selectedWarehouse || !selectedOrder) { toast.error("Please select a destination warehouse"); return; }
     try {
-      await api.post("/api/procurement/goods-receipts/", {
+      await createGoodsReceipt({
         purchase_order: selectedOrder.id, warehouse: parseInt(selectedWarehouse),
       });
       queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
@@ -164,6 +169,7 @@ export default function Procurement() {
 
   const approveOrderMutation = useMutation({
     mutationFn: (id: number) => approvePurchaseOrder(id),
+    onMutate: (id) => { setApprovingOrderId(id); },
     onSuccess: (_, id) => {
       queryClient.setQueryData(["purchase-orders"], (old: any[] = []) =>
         old.map((o) => o.id === id ? { ...o, status: "ordered" } : o)
@@ -172,6 +178,7 @@ export default function Procurement() {
       toast.success("Purchase Order Approved", { description: "Status updated to Ordered." });
     },
     onError: () => toast.error("Failed to approve order"),
+    onSettled: () => { setApprovingOrderId(null); },
   });
 
   const createVendorMutation = useMutation({
@@ -188,7 +195,7 @@ export default function Procurement() {
   });
 
   const createPriceMutation = useMutation({
-    mutationFn: (data: any) => api.post("/api/procurement/vendor-prices/", data),
+    mutationFn: (data: any) => createVendorPrice(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["vendor-prices"] });
       toast.success("Price entry added");
@@ -227,7 +234,11 @@ export default function Procurement() {
   }, {});
 
   return (
-    <MainLayout title="Procurement" subtitle="Purchase orders, supplier management, and approvals">
+    <MainLayout 
+      title="Procurement" 
+      subtitle="Purchase orders, supplier management, and approvals"
+      isLoading={vendorsLoading || ordersLoading}
+    >
       <div className="space-y-6 pb-10">
 
         {/* KPI Row */}
@@ -353,9 +364,9 @@ export default function Procurement() {
                           <div className="flex items-center justify-end gap-2">
                             {(order.status === "pending" || order.status === "draft") && (
                               <Button size="sm" className="h-7 px-2 text-xs bg-primary hover:bg-primary/90 text-white"
-                                disabled={approveOrderMutation.isPending}
+                                disabled={approvingOrderId === order.id}
                                 onClick={() => approveOrderMutation.mutate(order.id)}>
-                                <CheckCircle className="h-3 w-3 mr-1" /> Approve
+                                <CheckCircle className="h-3 w-3 mr-1" /> {approvingOrderId === order.id ? "Approving..." : "Approve"}
                               </Button>
                             )}
                             {order.status === "ordered" && (

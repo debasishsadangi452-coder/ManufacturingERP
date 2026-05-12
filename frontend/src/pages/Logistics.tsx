@@ -78,15 +78,16 @@ const vehicleStatusConfig = {
 };
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getShipments, updateShipmentStatus, getVehicles, dispatchVehicle, getRoutes, startRoute } from "@/lib/api";
+import { getShipments, createShipment, updateShipmentStatus, getVehicles, dispatchVehicle, getRoutes, updateRoute, startRoute, getDrivers } from "@/lib/api";
 
 export default function Logistics() {
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState<"shipments" | "fleet" | "routes">("shipments");
-  const [selectedShipment, setSelectedShipment] = useState<Shipment | null>(null);
+  const [selectedShipment, setSelectedShipment] = useState<any | null>(null);
   const [selectedRoute, setSelectedRoute] = useState<any | null>(null);
-  
+  const [newShipmentForm, setNewShipmentForm] = useState({ customer: "", destination: "", priority: "normal", vehicle: "", driver: "", route: "", departure_time: "" });
+
   // Queries
   const { data: shipments = [] } = useQuery({
     queryKey: ['shipments'],
@@ -101,6 +102,11 @@ export default function Logistics() {
   const { data: routes = [] } = useQuery({
     queryKey: ['routes'],
     queryFn: async () => (await getRoutes()).data
+  });
+
+  const { data: drivers = [] } = useQuery({
+    queryKey: ['drivers'],
+    queryFn: async () => (await getDrivers()).data
   });
 
   const [isNewShipmentOpen, setIsNewShipmentOpen] = useState(false);
@@ -123,11 +129,28 @@ export default function Logistics() {
   });
 
   const updateRouteMutation = useMutation({
-    mutationFn: ({ id, data }: { id: number, data: any }) => api.patch(`/api/logistics/routes/${id}/`, data),
+    mutationFn: ({ id, data }: { id: number, data: any }) => updateRoute(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['routes'] });
       toast.success("Route Parameters Updated");
       setSelectedRoute(null);
+    }
+  });
+
+  const createShipmentMutation = useMutation({
+    mutationFn: (data: any) => createShipment(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['shipments'] });
+      toast.success("Shipment Created", { description: "The shipment has been initialized." });
+      setIsNewShipmentOpen(false);
+      setNewShipmentForm({ customer: "", destination: "", priority: "normal", vehicle: "", driver: "", route: "", departure_time: "" });
+    },
+    onError: (err: any) => {
+      const errData = err.response?.data;
+      const msg = errData
+        ? (typeof errData === 'string' ? errData : Object.entries(errData).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : v}`).join(' | '))
+        : "Check required fields.";
+      toast.error("Failed to create shipment", { description: msg });
     }
   });
 
@@ -286,9 +309,17 @@ export default function Logistics() {
                        </div>
 
                        <div className="flex justify-between items-center pt-4 border-t border-blue-50 dark:border-blue-900/10">
-                          <div className="flex items-center gap-2">
-                             <Truck className="h-3.5 w-3.5 text-slate-400" />
-                             <span className="text-[10px] font-semibold uppercase text-slate-500 tracking-widest">{shipment.vehicle}</span>
+                          <div className="flex flex-col gap-1">
+                             <div className="flex items-center gap-2">
+                                <Truck className="h-3.5 w-3.5 text-slate-400" />
+                                <span className="text-[10px] font-semibold uppercase text-slate-500 tracking-widest">{shipment.vehicle_name || "No vehicle"}</span>
+                             </div>
+                             {shipment.route_name && (
+                               <div className="flex items-center gap-2">
+                                  <Route className="h-3.5 w-3.5 text-slate-400" />
+                                  <span className="text-[10px] font-semibold uppercase text-slate-500 tracking-widest">{shipment.route_name}</span>
+                               </div>
+                             )}
                           </div>
                           <div className="flex items-center gap-2">
                              <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-slate-400 hover:text-blue-600" onClick={() => setSelectedShipment(shipment)}>
@@ -335,9 +366,9 @@ export default function Logistics() {
                                </p>
                                <div className="flex items-center gap-3">
                                   <div className="flex-1 h-1.5 bg-slate-100 dark:bg-slate-950 rounded-full overflow-hidden">
-                                     <div className={cn("h-full rounded-full", vehicle.fuelLevel < 30 ? "bg-rose-500" : "bg-blue-600")} style={{ width: `${vehicle.fuelLevel}%` }} />
+                                     <div className={cn("h-full rounded-full", vehicle.fuel_level < 30 ? "bg-rose-500" : "bg-blue-600")} style={{ width: `${vehicle.fuel_level ?? 0}%` }} />
                                   </div>
-                                  <span className="text-[10px] font-semibold">{vehicle.fuelLevel}%</span>
+                                  <span className="text-[10px] font-semibold">{vehicle.fuel_level ?? 0}%</span>
                                </div>
                             </div>
                             <div className="space-y-1">
@@ -346,9 +377,9 @@ export default function Logistics() {
                                </p>
                                <div className="flex items-center gap-3">
                                   <div className="flex-1 h-1.5 bg-slate-100 dark:bg-slate-950 rounded-full overflow-hidden">
-                                     <div className="h-full bg-indigo-500 rounded-full" style={{ width: `${(vehicle.currentLoad / vehicle.capacity) * 100}%` }} />
+                                     <div className="h-full bg-indigo-500 rounded-full" style={{ width: `${vehicle.capacity > 0 ? Math.round((vehicle.current_load / vehicle.capacity) * 100) : 0}%` }} />
                                   </div>
-                                  <span className="text-[10px] font-semibold">{Math.round((vehicle.currentLoad / vehicle.capacity) * 100)}%</span>
+                                  <span className="text-[10px] font-semibold">{vehicle.capacity > 0 ? Math.round((vehicle.current_load / vehicle.capacity) * 100) : 0}%</span>
                                </div>
                             </div>
                          </div>
@@ -495,21 +526,32 @@ export default function Logistics() {
                      <User className="h-4 w-4 text-primary" />
                      <div className="space-y-0.5">
                         <p className="text-xs font-medium text-muted-foreground">Driver</p>
-                        <p className="text-sm font-semibold text-foreground">{selectedShipment.driver}</p>
+                        <p className="text-sm font-semibold text-foreground">{selectedShipment.driver_name || "Unassigned"}</p>
                      </div>
                   </div>
-               </div>
-
-               <div className="space-y-3">
-                  <p className="text-sm font-medium text-foreground">Cargo</p>
-                  <div className="space-y-2 max-h-[120px] overflow-y-auto pr-2">
-                     {selectedShipment.items.map((item, i) => (
-                        <div key={i} className="flex justify-between items-center p-3 rounded-lg bg-muted border border-border">
-                           <span className="text-sm font-medium text-foreground">{item.name}</span>
-                           <span className="text-xs font-semibold text-primary">{item.quantity} Units</span>
-                        </div>
-                     ))}
+                  <div className="flex items-center gap-3">
+                     <Truck className="h-4 w-4 text-primary" />
+                     <div className="space-y-0.5">
+                        <p className="text-xs font-medium text-muted-foreground">Vehicle</p>
+                        <p className="text-sm font-semibold text-foreground">{selectedShipment.vehicle_name || "Unassigned"}</p>
+                     </div>
                   </div>
+                  <div className="flex items-center gap-3">
+                     <Route className="h-4 w-4 text-primary" />
+                     <div className="space-y-0.5">
+                        <p className="text-xs font-medium text-muted-foreground">Route</p>
+                        <p className="text-sm font-semibold text-foreground">{selectedShipment.route_name || "No route assigned"}</p>
+                     </div>
+                  </div>
+                  {selectedShipment.notes && (
+                  <div className="flex items-start gap-3">
+                     <Package className="h-4 w-4 text-primary mt-0.5" />
+                     <div className="space-y-0.5">
+                        <p className="text-xs font-medium text-muted-foreground">Notes</p>
+                        <p className="text-sm text-foreground">{selectedShipment.notes}</p>
+                     </div>
+                  </div>
+                  )}
                </div>
 
                <div className="space-y-2">
@@ -598,15 +640,15 @@ export default function Logistics() {
                 <div className="grid grid-cols-2 gap-4">
                   <div className="col-span-2 space-y-1.5">
                     <Label className="text-xs font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider">Customer / Consignee</Label>
-                    <Input placeholder="e.g. Rajesh Beverages Pvt Ltd" />
+                    <Input placeholder="e.g. Rajesh Beverages Pvt Ltd" value={newShipmentForm.customer} onChange={e => setNewShipmentForm(f => ({ ...f, customer: e.target.value }))} />
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-xs font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider">Destination</Label>
-                    <Input placeholder="City, State" />
+                    <Input placeholder="City, State" value={newShipmentForm.destination} onChange={e => setNewShipmentForm(f => ({ ...f, destination: e.target.value }))} />
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-xs font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider">Priority</Label>
-                    <Select>
+                    <Select value={newShipmentForm.priority} onValueChange={v => setNewShipmentForm(f => ({ ...f, priority: v }))}>
                       <SelectTrigger><SelectValue placeholder="Select priority" /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="normal">Normal</SelectItem>
@@ -617,7 +659,7 @@ export default function Logistics() {
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-xs font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider">Vehicle</Label>
-                    <Select>
+                    <Select value={newShipmentForm.vehicle} onValueChange={v => setNewShipmentForm(f => ({ ...f, vehicle: v }))}>
                       <SelectTrigger><SelectValue placeholder="Assign vehicle" /></SelectTrigger>
                       <SelectContent>
                         {vehicles.map((v: any) => (
@@ -627,12 +669,30 @@ export default function Logistics() {
                     </Select>
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider">Expected Departure</Label>
-                    <Input type="datetime-local" />
+                    <Label className="text-xs font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider">Driver</Label>
+                    <Select value={newShipmentForm.driver} onValueChange={v => setNewShipmentForm(f => ({ ...f, driver: v }))}>
+                      <SelectTrigger><SelectValue placeholder="Assign driver" /></SelectTrigger>
+                      <SelectContent>
+                        {drivers.map((d: any) => (
+                          <SelectItem key={d.id} value={d.id.toString()}>{d.name} ({d.license_number})</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
-                  <div className="col-span-2 space-y-1.5">
-                    <Label className="text-xs font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider">Driver Name</Label>
-                    <Input placeholder="e.g. John Mitchell" />
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider">Delivery Route</Label>
+                    <Select value={newShipmentForm.route} onValueChange={v => setNewShipmentForm(f => ({ ...f, route: v }))}>
+                      <SelectTrigger><SelectValue placeholder="Assign route" /></SelectTrigger>
+                      <SelectContent>
+                        {routes.map((r: any) => (
+                          <SelectItem key={r.id} value={r.id.toString()}>{r.name} ({r.distance})</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider">Expected Departure</Label>
+                    <Input type="datetime-local" value={newShipmentForm.departure_time} onChange={e => setNewShipmentForm(f => ({ ...f, departure_time: e.target.value }))} />
                   </div>
                 </div>
               </div>
@@ -640,12 +700,22 @@ export default function Logistics() {
                 <Button variant="ghost" className="flex-1 h-12 rounded-xl font-semibold uppercase text-xs text-slate-600 dark:text-slate-300 hover:text-foreground dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/5 transition-colors" onClick={() => setIsNewShipmentOpen(false)}>Cancel</Button>
                 <Button
                   className="flex-1"
+                  disabled={!newShipmentForm.customer || !newShipmentForm.destination || createShipmentMutation.isPending}
                   onClick={() => {
-                    toast.success("Shipment Created", { description: "The shipment has been initialized and is pending dispatch." });
-                    setIsNewShipmentOpen(false);
+                    createShipmentMutation.mutate({
+                      customer: newShipmentForm.customer,
+                      destination: newShipmentForm.destination,
+                      priority: newShipmentForm.priority,
+                      notes: "",
+                      vehicle: newShipmentForm.vehicle ? parseInt(newShipmentForm.vehicle) : null,
+                      driver: newShipmentForm.driver ? parseInt(newShipmentForm.driver) : null,
+                      route: newShipmentForm.route ? parseInt(newShipmentForm.route) : null,
+                      departure_time: newShipmentForm.departure_time || null,
+                      estimated_arrival: null,
+                    });
                   }}
                 >
-                  Create Shipment
+                  {createShipmentMutation.isPending ? "Creating..." : "Create Shipment"}
                 </Button>
               </div>
             </motion.div>

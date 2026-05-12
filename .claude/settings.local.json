@@ -1,7 +1,8 @@
 {
   "permissions": {
     "allow": [
-      "Bash(npm run *)"
+      "Bash(npm run *)",
+      "Bash(curl -s \"https://raw.githubusercontent.com/debasishsadangi452-coder/ManufacturingERP/main/production/serializers.py\")"
     ]
   }
 }

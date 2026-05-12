@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const BASE_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV 
-    ? 'http://localhost:8000' 
+    ? 'http://127.0.0.1:8000' 
     : 'https://manufacturingerp-production.up.railway.app');
 
 const api = axios.create({
@@ -61,6 +61,9 @@ export default api;
 // Auth
 export const login = (data: any) => api.post('/api/token/', data);
 export const register = (data: any) => api.post('/api/auth/register/', data);
+export const getUsers = () => api.get('/api/auth/users/');
+export const updateUser = (id: number, data: any) => api.patch(`/api/auth/users/${id}/`, data);
+export const updateUserAutoApproveLimit = (id: number, limit: number) => api.patch(`/api/auth/users/${id}/`, { auto_approve_limit: limit });
 
 // Inventory
 export const getItems = () => api.get('/api/inventory/items/');
@@ -70,6 +73,13 @@ export const createWarehouse = (data: any) => api.post('/api/inventory/warehouse
 export const getStock = () => api.get('/api/inventory/stock/');
 export const adjustStock = (data: { item: number; warehouse: number; quantity: number }) =>
     api.post('/api/inventory/stock/adjust/', data);
+export const getStockMovements = (itemId: number) => api.get('/api/inventory/movements/', { params: { item: itemId } });
+export const transferStock = (data: { item: number; from_warehouse: number; to_warehouse: number; quantity: number }) =>
+    api.post('/api/inventory/stock/transfer/', data);
+export const deleteWarehouse = (id: number) => api.delete(`/api/inventory/warehouses/${id}/`);
+export const transferDeleteWarehouse = (id: number, destinationId: number) =>
+    api.post(`/api/inventory/warehouses/${id}/transfer_delete/`, { destination_warehouse: destinationId });
+export const procureRequest = (id: number) => api.post(`/api/inventory/requests/${id}/procure/`);
 
 // Production
 export const getRecipes = () => api.get('/api/production/recipes/');
@@ -98,6 +108,7 @@ export const approvePurchaseOrder = (id: number) => api.patch(`/api/procurement/
 export const getPurchaseOrderItems = () => api.get('/api/procurement/purchase-order-items/');
 export const createPurchaseOrderItem = (data: any) => api.post('/api/procurement/purchase-order-items/', data);
 export const getGoodsReceipts = () => api.get('/api/procurement/goods-receipts/');
+export const requestPurchaseOrderApproval = (id: number) => api.post(`/api/procurement/purchase-orders/${id}/request_approval/`);
 export const createGoodsReceipt = (data: any) => api.post('/api/procurement/goods-receipts/', data);
 export const getVendorPrices = (params?: { vendor?: number; item?: number }) =>
     api.get('/api/procurement/vendor-prices/', { params });
@@ -209,13 +220,17 @@ export const getMyShift = () => api.get('/api/workforce/me/shift/');
 export const getMyNotifications = () => api.get('/api/workforce/me/notifications/');
 
 // Logistics
+export const getDrivers = () => api.get('/api/logistics/drivers/');
+export const createDriver = (data: any) => api.post('/api/logistics/drivers/', data);
 export const getVehicles = () => api.get('/api/logistics/vehicles/');
 export const createVehicle = (data: any) => api.post('/api/logistics/vehicles/', data);
 export const dispatchVehicle = (id: number) => api.post(`/api/logistics/vehicles/${id}/dispatch/`);
 export const getRoutes = () => api.get('/api/logistics/routes/');
 export const createRoute = (data: any) => api.post('/api/logistics/routes/', data);
+export const updateRoute = (id: number, data: any) => api.patch(`/api/logistics/routes/${id}/`, data);
 export const startRoute = (id: number) => api.post(`/api/logistics/routes/${id}/start/`);
 export const getShipments = () => api.get('/api/logistics/shipments/');
+export const createShipment = (data: any) => api.post('/api/logistics/shipments/', data);
 export const updateShipmentStatus = (id: number, status: string) => api.post(`/api/logistics/shipments/${id}/update_status/`, { status });
 
 // Core / Workflow
@@ -223,12 +238,17 @@ export const getInventoryRequests = () => api.get('/api/inventory/requests/');
 
 // Finance
 export const getBudgets = (params?: any) => api.get('/api/finance/budgets/', { params });
+export const createBudget = (data: any) => api.post('/api/finance/budgets/', data);
+export const updateBudget = (id: number, data: any) => api.put(`/api/finance/budgets/${id}/`, data);
 export const getExpenseRequests = (params?: any) => api.get('/api/finance/expenses/', { params });
 export const createExpenseRequest = (data: any) => api.post('/api/finance/expenses/', data);
 export const approveExpenseRequest = (id: number, data: any) => api.post(`/api/finance/expenses/${id}/approve/`, data);
 export const getFinancePayrollRecords = (params?: any) => api.get('/api/finance/payroll/', { params });
+export const processPayroll = (id: number) => api.post(`/api/finance/payroll/${id}/process_payroll/`);
+export const markPayrollPaid = (id: number) => api.post(`/api/finance/payroll/${id}/mark_paid/`);
 export const getFinancialSummary = () => api.get('/api/finance/summaries/');
 export const getFinanceDashboard = () => api.get('/api/finance/summaries/dashboard/');
+export const getOperationalCosts = () => api.get('/api/finance/operational-costs/');
 
 // Core
 export const getNotifications = (role: string) => api.get(`/api/core/notifications/?role=${role}`);
