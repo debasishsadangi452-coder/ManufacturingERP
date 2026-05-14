@@ -13,25 +13,21 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [serverStatus, setServerStatus] = useState<"warming" | "ready" | null>(null);
+  const [serverStatus, setServerStatus] = useState<"warming" | "ready" | null>("warming");
   const { login, loginAsDemo } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
     let cancelled = false;
-    // Ping backend immediately so Railway wakes up while user fills the form
     const warmUp = async () => {
-      const slowTimer = setTimeout(() => {
-        if (!cancelled) setServerStatus("warming");
-      }, 800);
       try {
         await fetch(`${BASE_URL}/api/health/`);
-        clearTimeout(slowTimer);
-        if (!cancelled) setServerStatus("ready");
-        // Hide "ready" badge after 2s
-        setTimeout(() => { if (!cancelled) setServerStatus(null); }, 2000);
+        if (!cancelled) {
+          setServerStatus("ready");
+          setTimeout(() => { if (!cancelled) setServerStatus(null); }, 2000);
+        }
       } catch {
-        clearTimeout(slowTimer);
+        // Can't reach server — don't block the form
         if (!cancelled) setServerStatus(null);
       }
     };
@@ -122,7 +118,7 @@ export default function Login() {
             {serverStatus === "warming" && (
               <div className="mt-3 flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 px-3 py-2">
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-600 dark:text-amber-400 shrink-0" />
-                <p className="text-xs text-amber-700 dark:text-amber-300">Connecting to server, please wait…</p>
+                <p className="text-xs text-amber-700 dark:text-amber-300">Server is starting up — fill in your credentials, it'll be ready shortly.</p>
               </div>
             )}
             {serverStatus === "ready" && (
@@ -179,11 +175,13 @@ export default function Login() {
 
             <Button
               type="submit"
-              disabled={isLoading}
+              disabled={isLoading || serverStatus === "warming"}
               className="w-full h-10 bg-primary hover:bg-primary/90 text-white font-medium"
             >
               {isLoading ? (
                 <><Loader2 className="h-4 w-4 animate-spin mr-2" />Signing in...</>
+              ) : serverStatus === "warming" ? (
+                <><Loader2 className="h-4 w-4 animate-spin mr-2" />Starting server...</>
               ) : (
                 "Sign In"
               )}
