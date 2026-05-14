@@ -1,8 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { BASE_URL } from '../lib/api';
+import api from '../lib/api';
 
-// Maps backend model names to React Query cache keys
 const MODEL_TO_QUERIES: Record<string, string[]> = {
   InventoryRequest: ['inventory-requests'],
   Stock:            ['stock'],
@@ -17,69 +16,44 @@ const MODEL_TO_QUERIES: Record<string, string[]> = {
   Equipment:        ['equipment'],
 };
 
+const POLL_INTERVAL = 10_000; // 10 seconds
+
 export function useLiveSync() {
   const queryClient = useQueryClient();
+  const lastChangeId = useRef(0);
+  const lastNotifId  = useRef(0);
 
   useEffect(() => {
     const token = localStorage.getItem('access_token');
     if (!token) return;
 
-    const controller = new AbortController();
-    let retryTimeout: ReturnType<typeof setTimeout>;
+    let active = true;
 
-    async function connect() {
+    const poll = async () => {
+      if (!active) return;
       try {
-        const res = await fetch(`${BASE_URL}/api/core/stream/`, {
-          headers: { Authorization: `Bearer ${token}` },
-          signal: controller.signal,
+        const { data } = await api.get('/api/core/changes/', {
+          params: { since: lastChangeId.current, nonce: lastNotifId.current },
         });
 
-        if (!res.ok || !res.body) return;
+        if (!active) return;
 
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = '';
-
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          buffer += decoder.decode(value, { stream: true });
-          // SSE blocks are separated by double newline
-          const blocks = buffer.split('\n\n');
-          buffer = blocks.pop() ?? '';
-
-          for (const block of blocks) {
-            if (!block.trim()) continue;
-            let eventType = 'message';
-            let dataStr = '';
-
-            for (const line of block.split('\n')) {
-              if (line.startsWith('event: ')) eventType = line.slice(7).trim();
-              if (line.startsWith('data: '))  dataStr  = line.slice(6).trim();
-            }
-
-            if (eventType === 'change' && dataStr) {
-              try {
-                const evt = JSON.parse(dataStr) as { model: string; id: number; action: string };
-                const keys = MODEL_TO_QUERIES[evt.model] ?? [];
-                keys.forEach(key => queryClient.invalidateQueries({ queryKey: [key] }));
-              } catch { /* ignore parse errors */ }
-            }
-          }
+        for (const evt of data.changes ?? []) {
+          if (evt.change_id > lastChangeId.current) lastChangeId.current = evt.change_id;
+          const keys = MODEL_TO_QUERIES[evt.model] ?? [];
+          keys.forEach(key => queryClient.invalidateQueries({ queryKey: [key] }));
         }
-      } catch (err: unknown) {
-        if ((err as { name?: string }).name === 'AbortError') return;
-        // Reconnect after 5 s on any other error
-        retryTimeout = setTimeout(connect, 5000);
+
+        for (const n of data.notifications ?? []) {
+          if (n.id > lastNotifId.current) lastNotifId.current = n.id;
+        }
+      } catch {
+        // silent — network hiccup, next poll will retry
       }
-    }
-
-    connect();
-
-    return () => {
-      controller.abort();
-      clearTimeout(retryTimeout);
     };
+
+    poll(); // immediate first poll
+    const interval = setInterval(poll, POLL_INTERVAL);
+    return () => { active = false; clearInterval(interval); };
   }, [queryClient]);
 }
