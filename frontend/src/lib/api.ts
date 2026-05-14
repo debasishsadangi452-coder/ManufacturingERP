@@ -48,6 +48,12 @@ api.interceptors.response.use(
                     }
                     return Promise.reject(refreshError);
                 }
+            } else {
+                // No refresh token at all — session never started or was cleared
+                localStorage.removeItem('access_token');
+                if (window.location.pathname !== '/login') {
+                    window.location.href = '/login';
+                }
             }
         }
         return Promise.reject(error);
@@ -255,6 +261,6 @@ export const getNotifications = (role: string) => api.get(`/api/core/notificatio
 export const markNotificationRead = (id: number) => api.post(`/api/core/notifications/${id}/mark_as_read/`);
 
 // AI Assistant
-export const sendAIChat = (message: string, history: {role: string; content: string}[] = []) =>
-    api.post('/api/ai/chat/', { message, history });
+export const sendAIChat = (message: string, history: {role: string; content: string}[] = [], imageBase64?: string) =>
+    api.post('/api/ai/chat/', { message, history, ...(imageBase64 ? { image: imageBase64 } : {}) });
 export const getAIInsights = () => api.get('/api/ai/insights/');

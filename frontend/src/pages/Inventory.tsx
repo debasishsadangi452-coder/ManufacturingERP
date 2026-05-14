@@ -230,7 +230,8 @@ export default function Inventory() {
       toast.success("Request Fulfilled", { description: "Materials supplied successfully." });
     },
     onError: (err: any) => {
-      toast.error("Failed to fulfill", { description: err?.response?.data?.error || "Could not fulfill request." });
+      const msg = err?.response?.data?.error || err?.response?.data?.detail || "Could not fulfill request.";
+      toast.error("Failed to fulfill", { description: msg });
     },
     onSettled: () => { setFulfillingId(null); },
   });
@@ -616,7 +617,7 @@ export default function Inventory() {
                       <div className="space-y-2">
                         {wh.items && wh.items.length > 0 ? (
                           wh.items.map((entry: any) => (
-                            <div key={entry.item_id} className="flex items-center justify-between p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-slate-800 group-hover:border-blue-500/20 transition-colors">
+                            <div key={entry.item} className="flex items-center justify-between p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-slate-800 group-hover:border-blue-500/20 transition-colors">
                               <div className="flex items-center gap-3">
                                 <div className="h-1.5 w-1.5 rounded-full bg-blue-500" />
                                 <span className="text-xs font-bold text-slate-700 dark:text-slate-300">{entry.item_name}</span>

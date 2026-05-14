@@ -202,7 +202,12 @@ export default function Production() {
       toast.success("Production Completed", { description: "Finished goods added to inventory." });
     },
     onError: (error: any) => {
-      toast.error("Production Failed", { description: error.response?.data?.error || "Check stock and ingredients." });
+      if (error.response?.status === 401) {
+        toast.error("Session Expired", { description: "Please log in again." });
+        return;
+      }
+      const msg = error.response?.data?.error || error.response?.data?.detail || "Check stock and ingredients.";
+      toast.error("Production Failed", { description: msg });
     },
     onSettled: () => { setCompletingOrderId(null); },
   });

@@ -36,6 +36,7 @@ export interface ChatMessage {
   content: string;
   timestamp: Date;
   actions?: { label: string; action: string; data?: Record<string, unknown> }[];
+  imageUrl?: string;
 }
 
 export interface AIInsight {
@@ -67,7 +68,7 @@ interface AIContextType {
   isChatOpen: boolean;
   isProcessing: boolean;
   toggleChat: () => void;
-  sendChatMessage: (message: string) => void;
+  sendChatMessage: (message: string, imageBase64?: string) => void;
   executeChatAction: (action: string, data?: Record<string, unknown>) => void;
   clearChat: () => void;
 }
@@ -196,23 +197,24 @@ export function AIProvider({ children }: { children: ReactNode }) {
     setIsChatOpen((prev) => !prev);
   }, []);
 
-  const sendChatMessage = useCallback(async (message: string) => {
+  const sendChatMessage = useCallback(async (message: string, imageBase64?: string) => {
     const userMessage: ChatMessage = {
       id: `msg-${Date.now()}`,
       role: "user",
       content: message,
       timestamp: new Date(),
+      imageUrl: imageBase64,
     };
-    
+
     setChatMessages(prev => [...prev, userMessage]);
     setIsProcessing(true);
-    
+
     try {
       const historySnapshot = chatMessages
         .filter(m => m.role === 'user' || m.role === 'assistant')
         .map(m => ({ role: m.role, content: m.content }));
 
-      const response = await sendAIChat(message, historySnapshot);
+      const response = await sendAIChat(message, historySnapshot, imageBase64);
       const data = response.data;
       
       const assistantMessage: ChatMessage = {

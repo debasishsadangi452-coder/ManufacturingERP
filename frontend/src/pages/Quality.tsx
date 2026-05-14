@@ -389,6 +389,90 @@ export default function Quality() {
             </motion.div>
           )}
 
+          {activeTab === "compliance" && (
+            <motion.div
+              key="compliance-view"
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="space-y-6"
+            >
+              {/* Compliance Summary Cards */}
+              <div className="grid gap-4 sm:grid-cols-3">
+                {(() => {
+                  const decided = qualityChecks.filter((c: any) => c.status !== 'pending');
+                  const approved = qualityChecks.filter((c: any) => c.status === 'approved').length;
+                  const rejected = qualityChecks.filter((c: any) => c.status === 'rejected').length;
+                  const rate = decided.length > 0 ? ((approved / decided.length) * 100).toFixed(1) : '—';
+                  return [
+                    { label: "Batches Approved", value: approved, color: "text-emerald-500", bg: "bg-emerald-500/10" },
+                    { label: "Batches Rejected", value: rejected, color: "text-rose-500", bg: "bg-rose-500/10" },
+                    { label: "Compliance Rate", value: rate === '—' ? '—' : `${rate}%`, color: "text-blue-500", bg: "bg-blue-500/10" },
+                  ].map((s) => (
+                    <Card key={s.label} variant="glass" className="p-5">
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">{s.label}</p>
+                      <p className={cn("text-3xl font-black mt-2", s.color)}>{s.value}</p>
+                    </Card>
+                  ));
+                })()}
+              </div>
+
+              {/* Compliance History Table */}
+              <Card variant="glass" className="overflow-hidden border-none shadow-none">
+                <CardContent className="p-0 overflow-x-auto">
+                  <div className="min-w-[800px]">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-slate-50/50 dark:bg-slate-900/50 border-b border-blue-50 dark:border-blue-900/10">
+                          <th className="px-6 py-4 text-xs font-medium text-slate-400">Check ID</th>
+                          <th className="px-6 py-4 text-xs font-medium text-slate-400">Production Order</th>
+                          <th className="px-6 py-4 text-xs font-medium text-slate-400">Remarks</th>
+                          <th className="px-6 py-4 text-xs font-medium text-slate-400">Inspected At</th>
+                          <th className="px-6 py-4 text-xs font-medium text-slate-400 text-center">Verdict</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-blue-50 dark:divide-blue-900/10">
+                        {qualityChecks
+                          .filter((q: any) => q.status !== 'pending')
+                          .filter((q: any) =>
+                            q.production_order?.toString().includes(searchQuery) ||
+                            q.remarks?.toLowerCase().includes(searchQuery.toLowerCase())
+                          )
+                          .map((q: any) => (
+                            <tr key={q.id} className="hover:bg-blue-50/20 dark:hover:bg-blue-900/10 transition-colors">
+                              <td className="px-6 py-4 text-xs font-bold text-blue-600 uppercase">QTC-{q.id}</td>
+                              <td className="px-6 py-4 text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase">PO-{q.production_order}</td>
+                              <td className="px-6 py-4 text-xs text-slate-500 max-w-[240px] truncate">{q.remarks || '—'}</td>
+                              <td className="px-6 py-4 text-xs text-slate-400">
+                                {q.inspected_at ? format(new Date(q.inspected_at), "MMM d, yyyy HH:mm") : '—'}
+                              </td>
+                              <td className="px-6 py-4 text-center">
+                                <span className={cn(
+                                  "inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border",
+                                  q.status === 'approved'
+                                    ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
+                                    : "bg-rose-500/10 text-rose-500 border-rose-500/20"
+                                )}>
+                                  {q.status === 'approved' ? <CheckCircle className="mr-1 h-3 w-3" /> : <XCircle className="mr-1 h-3 w-3" />}
+                                  {q.status}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                    {qualityChecks.filter((q: any) => q.status !== 'pending').length === 0 && (
+                      <div className="py-20 text-center">
+                        <ShieldCheck className="h-10 w-10 mx-auto mb-4 text-slate-200 dark:text-slate-800" />
+                        <p className="text-xs font-bold uppercase tracking-widest text-slate-400">No compliance records yet</p>
+                        <p className="text-[10px] text-slate-400 mt-1">Approve or reject checks in the Inspections tab first</p>
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          )}
+
           {activeTab === "maintenance" && (
             <motion.div 
               key="maintenance-approvals"

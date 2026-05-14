@@ -1,10 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  MessageSquare, 
-  X, 
-  Send, 
-  Bot, 
+import {
+  MessageSquare,
+  X,
+  Send,
+  Bot,
   User,
   Sparkles,
   Bell,
@@ -15,7 +15,8 @@ import {
   MicOff,
   Volume2,
   VolumeX,
-  Trash2
+  Trash2,
+  Paperclip,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -38,8 +39,10 @@ export const AIChatbot: React.FC = () => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [useVoice, setUseVoice] = useState(false);
+  const [pendingImage, setPendingImage] = useState<{ base64: string; preview: string } | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<any>(null);
 
   const unreadCount = notifications.filter(n => !n.read).length;
@@ -101,11 +104,39 @@ export const AIChatbot: React.FC = () => {
     }
   };
 
+  const resizeImage = (dataUrl: string, maxWidth = 1024): Promise<string> =>
+    new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.src = dataUrl;
+    });
+
+  const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async (ev) => {
+      const raw = ev.target?.result as string;
+      const resized = await resizeImage(raw);
+      setPendingImage({ base64: resized, preview: resized });
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
   const handleSend = () => {
-    if (input.trim() && !isProcessing) {
-      sendChatMessage(input.trim());
-      setInput('');
-    }
+    if ((!input.trim() && !pendingImage) || isProcessing) return;
+    const message = input.trim() || 'I have uploaded a purchase order image. Please extract the details and prepare a sales order for confirmation.';
+    sendChatMessage(message, pendingImage?.base64);
+    setInput('');
+    setPendingImage(null);
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -240,7 +271,14 @@ export const AIChatbot: React.FC = () => {
                       ? "bg-primary text-primary-foreground" 
                       : "bg-secondary text-foreground"
                   )}>
-                    <div className="text-sm whitespace-pre-wrap leading-relaxed">
+                    {message.imageUrl && (
+                    <img
+                      src={message.imageUrl}
+                      alt="Uploaded PO"
+                      className="mb-2 rounded-lg max-h-40 w-full object-contain bg-black/10"
+                    />
+                  )}
+                  <div className="text-sm whitespace-pre-wrap leading-relaxed">
                       {message.content.split('\n').map((line, i) => {
                         // Render bullet lines
                         const isBullet = /^(\s*[-*•]\s)/.test(line);
@@ -322,17 +360,59 @@ export const AIChatbot: React.FC = () => {
 
             {/* Input */}
             <div className="p-4 border-t border-border bg-background/50">
+              {/* Image preview strip */}
+              {pendingImage && (
+                <div className="mb-2 flex items-center gap-2">
+                  <div className="relative inline-block">
+                    <img
+                      src={pendingImage.preview}
+                      alt="PO preview"
+                      className="h-16 w-16 rounded-lg object-cover border border-border"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setPendingImage(null)}
+                      className="absolute -top-1.5 -right-1.5 h-4 w-4 rounded-full bg-destructive text-destructive-foreground text-[10px] flex items-center justify-center leading-none"
+                    >
+                      ×
+                    </button>
+                  </div>
+                  <span className="text-xs text-muted-foreground">Purchase order image ready to send</span>
+                </div>
+              )}
               <div className="flex gap-2">
+                {/* Hidden file input */}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  aria-label="Upload purchase order image"
+                  className="hidden"
+                  onChange={handleImageSelect}
+                />
                 <input
                   ref={inputRef}
                   type="text"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyPress={handleKeyPress}
-                  placeholder="Ask me anything..."
+                  placeholder={pendingImage ? 'Add a note or just hit send…' : 'Ask me anything…'}
                   className="flex-1 bg-secondary/50 border border-border rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
                   disabled={isProcessing}
                 />
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => fileInputRef.current?.click()}
+                  className={cn(
+                    "rounded-xl",
+                    pendingImage ? "text-primary bg-primary/10" : "text-muted-foreground hover:bg-secondary"
+                  )}
+                  disabled={isProcessing}
+                  title="Upload purchase order image"
+                >
+                  <Paperclip className="h-4 w-4" />
+                </Button>
                 <Button
                   variant="ghost"
                   size="icon"
@@ -347,7 +427,7 @@ export const AIChatbot: React.FC = () => {
                 </Button>
                 <Button
                   onClick={handleSend}
-                  disabled={!input.trim() || isProcessing}
+                  disabled={(!input.trim() && !pendingImage) || isProcessing}
                   className="rounded-xl"
                 >
                   <Send className="h-4 w-4" />
