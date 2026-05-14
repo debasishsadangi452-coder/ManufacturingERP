@@ -1,20 +1,43 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { login as loginApi } from "@/lib/api";
+import { login as loginApi, BASE_URL } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Lock, User, Loader2, Droplets, Eye, EyeOff } from "lucide-react";
+import { Lock, User, Loader2, Droplets, Eye, EyeOff, Wifi } from "lucide-react";
 
 export default function Login() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [serverStatus, setServerStatus] = useState<"warming" | "ready" | null>(null);
   const { login, loginAsDemo } = useAuth();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    let cancelled = false;
+    // Ping backend immediately so Railway wakes up while user fills the form
+    const warmUp = async () => {
+      const slowTimer = setTimeout(() => {
+        if (!cancelled) setServerStatus("warming");
+      }, 800);
+      try {
+        await fetch(`${BASE_URL}/api/health/`);
+        clearTimeout(slowTimer);
+        if (!cancelled) setServerStatus("ready");
+        // Hide "ready" badge after 2s
+        setTimeout(() => { if (!cancelled) setServerStatus(null); }, 2000);
+      } catch {
+        clearTimeout(slowTimer);
+        if (!cancelled) setServerStatus(null);
+      }
+    };
+    warmUp();
+    return () => { cancelled = true; };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -96,6 +119,18 @@ export default function Login() {
           <div className="mb-8">
             <h1 className="text-xl font-semibold text-foreground">Sign in to your account</h1>
             <p className="text-sm text-muted-foreground mt-1">Authorized personnel only.</p>
+            {serverStatus === "warming" && (
+              <div className="mt-3 flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 px-3 py-2">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-600 dark:text-amber-400 shrink-0" />
+                <p className="text-xs text-amber-700 dark:text-amber-300">Connecting to server, please wait…</p>
+              </div>
+            )}
+            {serverStatus === "ready" && (
+              <div className="mt-3 flex items-center gap-2 rounded-md border border-green-200 bg-green-50 dark:bg-green-950/30 dark:border-green-800 px-3 py-2">
+                <Wifi className="h-3.5 w-3.5 text-green-600 dark:text-green-400 shrink-0" />
+                <p className="text-xs text-green-700 dark:text-green-300">Server ready</p>
+              </div>
+            )}
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
