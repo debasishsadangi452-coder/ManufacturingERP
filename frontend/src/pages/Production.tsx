@@ -478,38 +478,51 @@ export default function Production() {
                               const start = parseISO(order.start_time);
                               const hoursFromStart = start.getHours() + (start.getMinutes() / 60);
                               const durationHours = order.quantity / (line.capacity || 1000);
+                              // Pixel width at 2640px total timeline width
+                              const pxWidth = (durationHours / 24) * 2640;
+                              const isNarrow = pxWidth < 120;
                               return (
                                 <motion.div
                                   key={order.id}
                                   initial={{ opacity: 0, scale: 0.9 }}
                                   animate={{ opacity: 1, scale: 1 }}
                                   className={cn(
-                                    "absolute h-[64px] rounded-xl border p-3 flex flex-col justify-between cursor-pointer group/block shadow-sm hover:shadow-lg hover:z-10 transition-all",
+                                    "absolute h-[64px] rounded-xl border cursor-pointer group/block shadow-sm hover:shadow-lg hover:z-10 transition-all overflow-hidden",
+                                    isNarrow ? "p-1.5 flex items-center justify-center" : "p-3 flex flex-col justify-between",
                                     getStatusStyle(order.status)
                                   )}
                                   style={{
                                     left: `${(hoursFromStart / 24) * 100}%`,
-                                    width: `${(durationHours / 24) * 100}%`,
+                                    width: `max(${(durationHours / 24) * 100}%, 36px)`,
                                     top: `${order.level * 80 + 20}px`
                                   }}
                                   onClick={() => setSelectedOrderToSchedule(order)}
+                                  title={`${order.recipe_name || 'Production Batch'} — ${order.quantity} U — ${format(start, 'HH:mm')} → ${format(addHours(start, durationHours), 'HH:mm')}`}
                                 >
-                                  <div className="flex items-start justify-between gap-2 overflow-hidden">
-                                    <div className="flex flex-col gap-0.5 overflow-hidden">
-                                      <span className="text-[11px] font-black uppercase truncate">
-                                        {order.recipe_name || "Production Batch"}
-                                      </span>
-                                      <span className="text-[9px] font-bold opacity-60 uppercase tracking-tighter">ID: PRD-{order.id}</span>
-                                    </div>
-                                    <Badge variant="glass" className="h-5 px-2 text-[9px] font-bold border-none bg-white/20 shrink-0">
-                                      {order.quantity} U
-                                    </Badge>
-                                  </div>
-                                  <div className="flex items-center justify-between text-[9px] font-bold opacity-60">
-                                    <span>{format(start, "HH:mm")}</span>
-                                    <ArrowRight className="h-2 w-2" />
-                                    <span>{format(addHours(start, durationHours), "HH:mm")}</span>
-                                  </div>
+                                  {isNarrow ? (
+                                    <span className="text-[8px] font-black opacity-70 writing-mode-vertical rotate-0 text-center leading-tight">
+                                      {format(start, "HH:mm")}
+                                    </span>
+                                  ) : (
+                                    <>
+                                      <div className="flex items-start justify-between gap-2 overflow-hidden">
+                                        <div className="flex flex-col gap-0.5 overflow-hidden">
+                                          <span className="text-[11px] font-black uppercase truncate">
+                                            {order.recipe_name || "Production Batch"}
+                                          </span>
+                                          <span className="text-[9px] font-bold opacity-60 uppercase tracking-tighter">PRD-{order.id}</span>
+                                        </div>
+                                        <Badge variant="glass" className="h-5 px-2 text-[9px] font-bold border-none bg-white/20 shrink-0">
+                                          {order.quantity.toLocaleString()} U
+                                        </Badge>
+                                      </div>
+                                      <div className="flex items-center justify-between text-[9px] font-bold opacity-60">
+                                        <span>{format(start, "HH:mm")}</span>
+                                        <ArrowRight className="h-2 w-2" />
+                                        <span>{format(addHours(start, durationHours), "HH:mm")}</span>
+                                      </div>
+                                    </>
+                                  )}
                                 </motion.div>
                               );
                             })}
