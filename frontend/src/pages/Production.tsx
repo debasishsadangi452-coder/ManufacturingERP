@@ -148,11 +148,16 @@ export default function Production() {
   // Mutations
   const createOrderMutation = useMutation({
     mutationFn: (data: any) => createProductionOrder(data),
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['production-orders'] });
       queryClient.invalidateQueries({ queryKey: ['inventory-requests'] });
       toast.success("Production Order Created", { description: "Inventory requests auto-generated for any material shortages." });
       setShowAddOrderModal(false);
+      // Snap the timeline to the order's date so the box is immediately visible
+      if (variables.start_time) {
+        setSelectedDate(new Date(variables.start_time));
+      }
+      setActiveTab('schedule');
       setNewOrder({ recipe: "", quantity: 5000, line: "", warehouse: "", start_time: format(new Date(), "yyyy-MM-dd'T'HH:mm") });
     },
     onError: (err: any) => {
@@ -783,7 +788,7 @@ export default function Production() {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-sm font-medium text-foreground">Production Line</Label>
+                  <Label className="text-sm font-medium text-foreground">Production Line <span className="text-destructive">*</span></Label>
                   <Select onValueChange={(v) => setNewOrder({ ...newOrder, line: v })}>
                     <SelectTrigger className="h-10 bg-background border-border text-foreground">
                       <SelectValue placeholder="Select production line..." />
@@ -835,7 +840,7 @@ export default function Production() {
                 <Button variant="outline" className="flex-1 h-10 rounded-xl" onClick={() => setShowAddOrderModal(false)}>Cancel</Button>
                 <Button
                   className="flex-1 h-10 rounded-xl bg-primary hover:bg-primary/90 text-white"
-                  disabled={!newOrder.recipe || !newOrder.warehouse || createOrderMutation.isPending}
+                  disabled={!newOrder.recipe || !newOrder.line || !newOrder.warehouse || createOrderMutation.isPending}
                   onClick={() => createOrderMutation.mutate({
                     recipe: parseInt(newOrder.recipe),
                     quantity: newOrder.quantity,
