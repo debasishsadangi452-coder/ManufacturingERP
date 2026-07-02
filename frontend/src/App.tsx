@@ -6,7 +6,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AIProvider, useAI } from "@/contexts/AIContext";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import { SubscriptionProvider, useSubscription } from "@/contexts/SubscriptionContext";
 import { AIChatbot } from "@/components/ai/AIChatbot";
+import Onboarding from "./pages/Onboarding";
 import Index from "./pages/Index";
 import Production from "./pages/Production";
 import Projection from "./pages/Projection";
@@ -20,6 +22,7 @@ import AIAutomation from "./pages/AIAutomation";
 import Placeholder from "./pages/Placeholder";
 import NotFound from "./pages/NotFound";
 import Login from "./pages/Login";
+import RegisterCompany from "./pages/RegisterCompany";
 import AuditLogs from "./pages/AuditLogs";
 import Settings from "./pages/Settings";
 import Finance from "./pages/Finance";
@@ -39,7 +42,8 @@ const queryClient = new QueryClient({
 
 const ProtectedRoute = ({ children, roles }: { children: React.ReactNode; roles?: string[] }) => {
   const { isAuthenticated, user, isLoading } = useAuth();
-  
+  const { needsOnboarding, isLoading: subscriptionLoading } = useSubscription();
+
   if (isLoading) {
     return null; // The AuthWrapper already handles the main loading state
   }
@@ -48,10 +52,35 @@ const ProtectedRoute = ({ children, roles }: { children: React.ReactNode; roles?
     return <Navigate to="/login" replace />;
   }
 
+  if (subscriptionLoading) {
+    return null;
+  }
+
+  // The company hasn't picked a plan / finished setup yet — send the admin to the wizard.
+  if (needsOnboarding && user?.role === "admin") {
+    return <Navigate to="/onboarding" replace />;
+  }
+
   if (roles && user && !roles.includes(user.role)) {
     return <Navigate to="/" replace />;
   }
 
+  return <>{children}</>;
+};
+
+// Onboarding is admin-only and must not re-trigger the onboarding redirect above.
+const OnboardingRoute = ({ children }: { children: React.ReactNode }) => {
+  const { isAuthenticated, user, isLoading } = useAuth();
+
+  if (isLoading) {
+    return null;
+  }
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+  if (user && user.role !== "admin") {
+    return <Navigate to="/" replace />;
+  }
   return <>{children}</>;
 };
 
@@ -78,12 +107,14 @@ const App = () => {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <AIProvider>
-          <TooltipProvider>
-            <ToasterManager />
-            <AuthWrapper />
-          </TooltipProvider>
-        </AIProvider>
+        <SubscriptionProvider>
+          <AIProvider>
+            <TooltipProvider>
+              <ToasterManager />
+              <AuthWrapper />
+            </TooltipProvider>
+          </AIProvider>
+        </SubscriptionProvider>
       </AuthProvider>
     </QueryClientProvider>
   );
@@ -107,6 +138,8 @@ const AuthWrapper = () => {
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/register-company" element={<RegisterCompany />} />
+        <Route path="/onboarding" element={<OnboardingRoute><Onboarding /></OnboardingRoute>} />
         <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
         <Route path="/production" element={<ProtectedRoute roles={["admin", "production"]}><Production /></ProtectedRoute>} />
         <Route path="/projection" element={<ProtectedRoute roles={["admin", "production", "quality"]}><Projection /></ProtectedRoute>} />

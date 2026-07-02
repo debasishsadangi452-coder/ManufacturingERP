@@ -71,6 +71,21 @@ export const getUsers = () => api.get('/api/auth/users/');
 export const updateUser = (id: number, data: any) => api.patch(`/api/auth/users/${id}/`, data);
 export const updateUserAutoApproveLimit = (id: number, limit: number) => api.patch(`/api/auth/users/${id}/`, { auto_approve_limit: limit });
 
+// Company registration (public)
+export const registerCompany = (data: {
+    company_name: string;
+    first_name: string;
+    last_name?: string;
+    email: string;
+    password: string;
+}) => api.post('/api/auth/company/register/', data);
+
+// Subscription
+export const getSubscriptionStatus = () => api.get('/api/auth/subscription/');
+export const getSubscriptionPlans = () => api.get('/api/auth/subscription/plans/');
+export const selectSubscriptionPlan = (plan: string) => api.post('/api/auth/subscription/select/', { plan });
+export const completeOnboarding = () => api.post('/api/auth/subscription/complete-onboarding/');
+
 // Inventory
 export const getItems = () => api.get('/api/inventory/items/');
 export const createItem = (data: any) => api.post('/api/inventory/items/', data);

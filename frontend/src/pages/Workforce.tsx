@@ -38,8 +38,9 @@ import AttendanceTab from "./workforce/AttendanceTab";
 import TrainingSafetyTab from "./workforce/TrainingSafetyTab";
 import PayrollReportsTab from "./workforce/PayrollReportsTab";
 import SelfServiceTab from "./workforce/SelfServiceTab";
+import UserAccountsTab from "./workforce/UserAccountsTab";
 
-type TabId = "overview" | "employees" | "shifts" | "attendance" | "leave" | "training" | "payroll" | "self";
+type TabId = "overview" | "employees" | "shifts" | "attendance" | "leave" | "training" | "payroll" | "self" | "accounts";
 
 interface DashData {
   total_employees: number;
@@ -74,6 +75,7 @@ export default function Workforce() {
     { id: "leave", label: "Absence", icon: Calendar, badge: dash?.pending_leave_requests || 0 },
     { id: "training", label: "Safety & Compliance", icon: ShieldCheck, badge: dash?.open_incidents || 0, badgeColor: "bg-rose-500" },
     { id: "payroll", label: "Finance & Payroll", icon: TrendingUp },
+    ...(user?.role === "admin" ? ([{ id: "accounts", label: "User Accounts", icon: Shield }] as const) : []),
   ] as const;
 
   const employeeTabs = [
@@ -286,6 +288,7 @@ export default function Workforce() {
             {activeTab === "leave" && <LeaveTab canEdit={isHRorAdmin} />}
             {activeTab === "training" && <TrainingSafetyTab canEdit={isHRorAdmin} />}
             {activeTab === "payroll" && <PayrollReportsTab canEdit={isHRorAdmin} />}
+            {activeTab === "accounts" && user?.role === "admin" && <UserAccountsTab />}
             {activeTab === "self" && <SelfServiceTab />}
           </motion.div>
         </AnimatePresence>

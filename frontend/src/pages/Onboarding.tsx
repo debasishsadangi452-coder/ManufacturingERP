@@ -1,0 +1,458 @@
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
+import {
+  getSubscriptionPlans,
+  selectSubscriptionPlan,
+  completeOnboarding,
+  register as registerUser,
+  getUsers,
+} from "@/lib/api";
+import { useAuth } from "@/contexts/AuthContext";
+import { useSubscription } from "@/contexts/SubscriptionContext";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Droplets,
+  Check,
+  X,
+  Loader2,
+  Users,
+  Warehouse,
+  Factory,
+  Sparkles,
+  ShieldCheck,
+  UserPlus,
+  Crown,
+} from "lucide-react";
+
+interface PlanInfo {
+  id: string;
+  name: string;
+  tagline: string;
+  user_limit: number | null;
+  warehouse_limit: number | null;
+  production_line_limit: number | null;
+  ai_monthly_message_limit: number;
+  features: string[];
+  excluded: string[];
+}
+
+interface Member {
+  id: number;
+  username: string;
+  first_name: string;
+  last_name: string;
+  email: string;
+  role: string;
+}
+
+const ROLES = [
+  { value: "production", label: "Production" },
+  { value: "store", label: "Store" },
+  { value: "quality", label: "Quality" },
+  { value: "sales", label: "Sales" },
+  { value: "finance", label: "Finance" },
+  { value: "hr", label: "HR" },
+];
+
+const limitLabel = (n: number | null) => (n === null ? "Unlimited" : String(n));
+
+export default function Onboarding() {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const { subscription, refresh } = useSubscription();
+
+  // Wizard step: 1 = select plan, 2 = register members
+  const [step, setStep] = useState<1 | 2>(subscription && !subscription.onboarding_completed ? 2 : 1);
+
+  // Step 1 state
+  const [plans, setPlans] = useState<PlanInfo[]>([]);
+  const [plansLoading, setPlansLoading] = useState(true);
+  const [selectedPlan, setSelectedPlan] = useState<string>(subscription?.plan ?? "standard");
+  const [confirmingPlan, setConfirmingPlan] = useState(false);
+
+  // Step 2 state
+  const [members, setMembers] = useState<Member[]>([]);
+  const [form, setForm] = useState({
+    first_name: "",
+    last_name: "",
+    email: "",
+    password: "",
+    role: "production",
+  });
+  const [addingMember, setAddingMember] = useState(false);
+  const [finishing, setFinishing] = useState(false);
+
+  useEffect(() => {
+    getSubscriptionPlans()
+      .then((res) => setPlans(res.data.plans))
+      .catch(() => toast.error("Failed to load subscription plans"))
+      .finally(() => setPlansLoading(false));
+  }, []);
+
+  const loadMembers = () =>
+    getUsers()
+      .then((res) => setMembers(res.data))
+      .catch(() => toast.error("Failed to load team members"));
+
+  useEffect(() => {
+    if (step === 2) loadMembers();
+  }, [step]);
+
+  const activePlan = useMemo(
+    () => plans.find((p) => p.id === (subscription?.plan ?? selectedPlan)),
+    [plans, subscription, selectedPlan]
+  );
+
+  const userLimit = subscription?.user_limit ?? null;
+  const seatsUsed = members.length;
+  const seatsLeft = userLimit === null ? null : Math.max(0, userLimit - seatsUsed);
+  const atUserLimit = seatsLeft !== null && seatsLeft <= 0;
+
+  const companySlug = user?.company_slug ?? "company";
+  const usernamePreview = `${
+    form.first_name.toLowerCase().replace(/[^a-z0-9]/g, "") || "name"
+  }.${form.role}@${companySlug}`;
+
+  const handleConfirmPlan = async () => {
+    setConfirmingPlan(true);
+    try {
+      await selectSubscriptionPlan(selectedPlan);
+      await refresh();
+      toast.success(`${plans.find((p) => p.id === selectedPlan)?.name ?? "Plan"} plan activated`);
+      setStep(2);
+    } catch (error: any) {
+      toast.error("Could not select plan", {
+        description: error.response?.data?.detail || "Please try again.",
+      });
+    } finally {
+      setConfirmingPlan(false);
+    }
+  };
+
+  const handleAddMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (atUserLimit) {
+      toast.error("User limit reached for your plan");
+      return;
+    }
+    setAddingMember(true);
+    try {
+      const res = await registerUser(form);
+      toast.success(`${res.data.username} registered as ${form.role}`, {
+        description: "Share this username and password with them — they'll use it to sign in.",
+        duration: 8000,
+      });
+      setForm({ first_name: "", last_name: "", email: "", password: "", role: form.role });
+      await loadMembers();
+    } catch (error: any) {
+      const data = error.response?.data;
+      const description =
+        typeof data === "string"
+          ? data
+          : data
+            ? Object.entries(data)
+                .map(([field, msgs]) => `${field}: ${Array.isArray(msgs) ? msgs.join(" ") : msgs}`)
+                .join(" — ")
+            : "Please check the details and try again.";
+      toast.error("Could not register member", { description });
+    } finally {
+      setAddingMember(false);
+    }
+  };
+
+  const handleFinish = async () => {
+    setFinishing(true);
+    try {
+      await completeOnboarding();
+      await refresh();
+      toast.success("Company setup complete. Welcome to ClearWave ERP!");
+      navigate("/");
+    } catch (error: any) {
+      toast.error("Could not complete setup", {
+        description: error.response?.data?.detail || "Please try again.",
+      });
+    } finally {
+      setFinishing(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Header */}
+      <header className="border-b border-border bg-card">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded bg-primary">
+              <Droplets className="h-5 w-5 text-white" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold leading-none">ClearWave</p>
+              <p className="mt-0.5 text-[10px] leading-none text-muted-foreground">Company Setup</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span className={step === 1 ? "font-semibold text-foreground" : ""}>1. Select plan</span>
+            <span>→</span>
+            <span className={step === 2 ? "font-semibold text-foreground" : ""}>2. Register members</span>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-6 py-8">
+        {step === 1 ? (
+          <>
+            <div className="mb-8 text-center">
+              <h1 className="text-2xl font-semibold">Select a plan for your company</h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                The plan controls which modules and limits your company gets. User roles keep controlling daily access.
+              </p>
+            </div>
+
+            {plansLoading ? (
+              <div className="flex justify-center py-20">
+                <Loader2 className="h-6 w-6 animate-spin text-primary" />
+              </div>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                {plans.map((plan) => {
+                  const selected = selectedPlan === plan.id;
+                  const isAI = plan.id === "premium_ai";
+                  return (
+                    <button
+                      key={plan.id}
+                      type="button"
+                      onClick={() => setSelectedPlan(plan.id)}
+                      className={`flex flex-col rounded-lg border-2 bg-card p-5 text-left transition-all ${
+                        selected ? "border-primary shadow-md" : "border-border hover:border-primary/40"
+                      }`}
+                    >
+                      <div className="mb-1 flex items-center justify-between">
+                        <span className="flex items-center gap-1.5 text-sm font-semibold">
+                          {isAI && <Sparkles className="h-4 w-4 text-primary" />}
+                          {plan.name}
+                        </span>
+                        {selected && (
+                          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary">
+                            <Check className="h-3 w-3 text-white" />
+                          </span>
+                        )}
+                      </div>
+                      <p className="mb-4 min-h-8 text-xs text-muted-foreground">{plan.tagline}</p>
+
+                      <div className="mb-4 space-y-1.5 rounded bg-muted/50 p-2.5 text-xs">
+                        <div className="flex items-center gap-2">
+                          <Users className="h-3.5 w-3.5 text-muted-foreground" />
+                          <span>{limitLabel(plan.user_limit)} users</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Warehouse className="h-3.5 w-3.5 text-muted-foreground" />
+                          <span>{limitLabel(plan.warehouse_limit)} warehouse{plan.warehouse_limit === 1 ? "" : "s"}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Factory className="h-3.5 w-3.5 text-muted-foreground" />
+                          <span>{limitLabel(plan.production_line_limit)} production lines</span>
+                        </div>
+                      </div>
+
+                      <ul className="flex-1 space-y-1.5">
+                        {plan.features.map((f) => (
+                          <li key={f} className="flex items-start gap-1.5 text-xs">
+                            <Check className="mt-0.5 h-3 w-3 shrink-0 text-green-600" />
+                            <span>{f}</span>
+                          </li>
+                        ))}
+                        {plan.excluded.map((f) => (
+                          <li key={f} className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                            <X className="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground/60" />
+                            <span>{f}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="mt-8 flex justify-center">
+              <Button
+                size="lg"
+                disabled={plansLoading || confirmingPlan}
+                onClick={handleConfirmPlan}
+                className="min-w-56"
+              >
+                {confirmingPlan ? (
+                  <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Activating plan...</>
+                ) : (
+                  <>Continue with {plans.find((p) => p.id === selectedPlan)?.name ?? "selected plan"}</>
+                )}
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="mb-8 text-center">
+              <h1 className="text-2xl font-semibold">Register your team members</h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Add the people in your company. Only <strong>one admin</strong> is allowed — that's you
+                {user ? ` (${user.username})` : ""}. Everyone else gets a functional role.
+              </p>
+              <div className="mt-3 flex items-center justify-center gap-2">
+                {user?.company_name && <Badge>{user.company_name}</Badge>}
+                {activePlan && <Badge variant="secondary">{activePlan.name} plan</Badge>}
+                <Badge variant={atUserLimit ? "destructive" : "outline"}>
+                  <Users className="mr-1 h-3 w-3" />
+                  {seatsUsed}{userLimit !== null ? ` / ${userLimit}` : ""} users
+                  {seatsLeft !== null && !atUserLimit ? ` — ${seatsLeft} left` : ""}
+                  {userLimit === null ? " — unlimited" : ""}
+                </Badge>
+              </div>
+            </div>
+
+            <div className="grid gap-6 lg:grid-cols-2">
+              {/* Add member form */}
+              <div className="rounded-lg border border-border bg-card p-6">
+                <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold">
+                  <UserPlus className="h-4 w-4 text-primary" />
+                  Add a team member
+                </h2>
+                <form onSubmit={handleAddMember} className="space-y-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs">First name *</Label>
+                      <Input
+                        value={form.first_name}
+                        onChange={(e) => setForm({ ...form, first_name: e.target.value })}
+                        placeholder="First name"
+                        required
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">Last name</Label>
+                      <Input
+                        value={form.last_name}
+                        onChange={(e) => setForm({ ...form, last_name: e.target.value })}
+                        placeholder="Last name"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Email</Label>
+                    <Input
+                      type="email"
+                      value={form.email}
+                      onChange={(e) => setForm({ ...form, email: e.target.value })}
+                      placeholder="jsmith@company.com"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label className="text-xs">Password *</Label>
+                      <Input
+                        type="password"
+                        value={form.password}
+                        onChange={(e) => setForm({ ...form, password: e.target.value })}
+                        placeholder="••••••••"
+                        required
+                        minLength={6}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">Role *</Label>
+                      <Select value={form.role} onValueChange={(role) => setForm({ ...form, role })}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select role" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {ROLES.map((r) => (
+                            <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
+                          ))}
+                          <SelectItem value="admin" disabled>
+                            Admin — already taken
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <div className="rounded border border-border bg-muted/40 px-3 py-2">
+                    <p className="text-xs text-muted-foreground">
+                      Username (auto-generated):{" "}
+                      <span className="font-mono font-medium text-foreground">{usernamePreview}</span>
+                    </p>
+                  </div>
+                  <Button type="submit" className="w-full" disabled={addingMember || atUserLimit}>
+                    {addingMember ? (
+                      <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Registering...</>
+                    ) : atUserLimit ? (
+                      "User limit reached for your plan"
+                    ) : (
+                      <><UserPlus className="mr-2 h-4 w-4" />Register member</>
+                    )}
+                  </Button>
+                </form>
+              </div>
+
+              {/* Registered members */}
+              <div className="rounded-lg border border-border bg-card p-6">
+                <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold">
+                  <ShieldCheck className="h-4 w-4 text-primary" />
+                  Registered members
+                </h2>
+                {members.length === 0 ? (
+                  <p className="py-8 text-center text-sm text-muted-foreground">No members yet.</p>
+                ) : (
+                  <ul className="max-h-96 space-y-2 overflow-y-auto pr-1">
+                    {members.map((m) => (
+                      <li
+                        key={m.id}
+                        className="flex items-center justify-between rounded border border-border/60 px-3 py-2"
+                      >
+                        <div>
+                          <p className="text-sm font-medium">
+                            {m.first_name || m.last_name ? `${m.first_name} ${m.last_name}`.trim() : m.username}
+                          </p>
+                          <p className="text-xs text-muted-foreground">{m.username}{m.email ? ` · ${m.email}` : ""}</p>
+                        </div>
+                        <Badge variant={m.role === "admin" ? "default" : "secondary"} className="capitalize">
+                          {m.role === "admin" && <Crown className="mr-1 h-3 w-3" />}
+                          {m.role}
+                        </Badge>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-8 flex items-center justify-center gap-3">
+              <Button variant="outline" onClick={() => setStep(1)} disabled={finishing}>
+                Back to plans
+              </Button>
+              <Button size="lg" onClick={handleFinish} disabled={finishing} className="min-w-48">
+                {finishing ? (
+                  <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Finishing...</>
+                ) : (
+                  "Finish setup & enter ERP"
+                )}
+              </Button>
+            </div>
+            <p className="mt-3 text-center text-xs text-muted-foreground">
+              You can register more members later from Settings, as long as you stay within your plan's user limit.
+            </p>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}

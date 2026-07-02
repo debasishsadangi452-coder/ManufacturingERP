@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { login as loginApi, BASE_URL } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -131,12 +131,12 @@ export default function Login() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="username" className="text-xs font-medium text-foreground">Username</Label>
+              <Label htmlFor="username" className="text-xs font-medium text-foreground">Email or username</Label>
               <div className="relative">
                 <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   id="username"
-                  placeholder="Enter your username"
+                  placeholder="you@company.com or name.role@company"
                   className="pl-9 h-10 text-sm"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
@@ -205,6 +205,13 @@ export default function Login() {
               Demo Access
             </Button>
           </form>
+
+          <p className="text-center text-xs text-muted-foreground mt-6">
+            New to ClearWave?{" "}
+            <Link to="/register-company" className="text-primary hover:underline font-medium">
+              Register your company
+            </Link>
+          </p>
 
 
           <p className="text-center text-[11px] text-muted-foreground mt-8">

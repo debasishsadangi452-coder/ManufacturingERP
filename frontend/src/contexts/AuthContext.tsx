@@ -7,6 +7,8 @@ interface User {
   email: string;
   first_name: string;
   last_name: string;
+  company_name?: string;
+  company_slug?: string;
   auto_approve_limit: number;
 }
 
@@ -35,6 +37,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         email: 'demo@clearwave.com',
         first_name: 'Demo',
         last_name: 'Administrator',
+        company_name: 'ClearWave',
+        company_slug: 'clearwave',
         auto_approve_limit: 1000000
       });
       setIsAuthenticated(true);
@@ -82,6 +86,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       email: 'demo@clearwave.com',
       first_name: 'Demo',
       last_name: 'Administrator',
+      company_name: 'ClearWave',
+      company_slug: 'clearwave',
       auto_approve_limit: 1000000
     });
     setIsLoading(false);
