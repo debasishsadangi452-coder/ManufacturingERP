@@ -197,13 +197,13 @@ export const AIChatbot: React.FC = () => {
               "fixed z-50 bg-card border border-border rounded-2xl shadow-2xl overflow-hidden flex flex-col",
               isExpanded 
                 ? "bottom-4 right-4 left-4 top-4 md:left-auto md:w-[600px] md:h-[80vh]" 
-                : "bottom-6 right-6 w-[400px] h-[600px]"
+                : "bottom-6 right-6 w-[400px] max-w-[calc(100vw-1.5rem)] h-[600px] max-h-[calc(100vh-3rem)]"
             )}
           >
             {/* Header */}
             <div className="flex items-center justify-between px-4 py-3 bg-primary/10 border-b border-border">
-              <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-full bg-primary/20 flex items-center justify-center">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="h-10 w-10 shrink-0 rounded-full bg-primary/20 flex items-center justify-center">
                   <Sparkles className="h-5 w-5 text-primary" />
                 </div>
                 <div className="min-w-0">
@@ -211,7 +211,7 @@ export const AIChatbot: React.FC = () => {
                   <p className="text-xs text-muted-foreground truncate">{activeAgent?.outcome || 'Always here to help'}</p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <Button
                   variant="ghost"
                   size="icon"
