@@ -279,5 +279,7 @@ export const markNotificationRead = (id: number) => api.post(`/api/core/notifica
 export const sendAIChat = (message: string, history: {role: string; content: string}[] = [], imageBase64?: string, agent?: string) =>
     api.post('/api/ai/chat/', { message, history, ...(imageBase64 ? { image: imageBase64 } : {}), ...(agent ? { agent } : {}) });
 export const getAIInsights = () => api.get('/api/ai/insights/');
+export const quickProcure = (payload: { vendor_name: string; item: string; unit_price: number; quantity: number; lead_time_days?: number }) =>
+    api.post('/api/ai/quick-procure/', payload);
 export const getAIAgents = () => api.get('/api/ai/agents/');
 export const getDigitalTwin = () => api.get('/api/ai/digital-twin/');

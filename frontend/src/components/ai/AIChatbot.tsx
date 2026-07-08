@@ -36,6 +36,7 @@ export const AIChatbot: React.FC = () => {
     agents,
     activeAgent,
     selectAgent,
+    submitVendorPriceForm,
   } = useAI();
   
   const [input, setInput] = useState('');
@@ -340,6 +341,11 @@ export const AIChatbot: React.FC = () => {
                         ))}
                       </div>
                     )}
+
+                    {/* Inline vendor + coupon price form */}
+                    {message.form?.kind === "vendor_price" && (
+                      <VendorPriceForm form={message.form} onSubmit={submitVendorPriceForm} />
+                    )}
                   </div>
                 </motion.div>
               ))}
@@ -465,5 +471,73 @@ export const AIChatbot: React.FC = () => {
         )}
       </AnimatePresence>
     </>
+  );
+};
+
+// Inline "add vendor & coupon price" form shown when procurement has no price
+// on file. Submitting saves the price and places the order in one deterministic
+// step (no LLM), then appends the PO template to the chat.
+const VendorPriceForm: React.FC<{
+  form: { item: string; unit?: string; quantity: number };
+  onSubmit: (p: { vendor_name: string; item: string; unit_price: number; quantity: number; lead_time_days?: number }) => Promise<void>;
+}> = ({ form, onSubmit }) => {
+  const [vendor, setVendor] = useState("");
+  const [price, setPrice] = useState("");
+  const [lead, setLead] = useState("7");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+
+  const submit = async () => {
+    if (!vendor.trim() || !(parseFloat(price) > 0)) return;
+    setBusy(true);
+    await onSubmit({
+      vendor_name: vendor.trim(),
+      item: form.item,
+      unit_price: parseFloat(price),
+      quantity: form.quantity,
+      lead_time_days: parseInt(lead) || 7,
+    });
+    setBusy(false);
+    setDone(true);
+  };
+
+  if (done) return null;
+
+  return (
+    <div className="mt-3 rounded-xl border border-border bg-background/60 p-3 space-y-2">
+      <p className="text-xs font-semibold text-foreground">
+        Add vendor &amp; coupon price for {form.item}
+      </p>
+      <input
+        className="w-full h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground"
+        placeholder="Vendor name"
+        value={vendor}
+        onChange={(e) => setVendor(e.target.value)}
+      />
+      <div className="flex gap-2">
+        <input
+          type="number" min="0" step="0.01"
+          className="flex-1 h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground"
+          placeholder={`Coupon price / ${form.unit || "unit"}`}
+          value={price}
+          onChange={(e) => setPrice(e.target.value)}
+        />
+        <input
+          type="number" min="1"
+          className="w-20 h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground"
+          placeholder="Lead days"
+          value={lead}
+          onChange={(e) => setLead(e.target.value)}
+        />
+      </div>
+      <Button
+        size="sm"
+        className="w-full h-8 text-xs bg-primary hover:bg-primary/90 text-white"
+        disabled={busy || !vendor.trim() || !(parseFloat(price) > 0)}
+        onClick={submit}
+      >
+        {busy ? "Placing order…" : `Save price & order ${form.quantity} ${form.unit || ""}`.trim()}
+      </Button>
+    </div>
   );
 };

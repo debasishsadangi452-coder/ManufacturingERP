@@ -16,6 +16,8 @@ import { MainLayout } from "@/components/layout/MainLayout";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useAI } from "@/contexts/AIContext";
+import { useQuery } from "@tanstack/react-query";
+import { getFinanceDashboard } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 const iconMap: Record<string, LucideIcon> = {
@@ -43,6 +45,10 @@ const colorMap: Record<string, { icon: string; accent: string }> = {
 
 export default function AITeam() {
   const { agents, selectAgent, sendChatMessage } = useAI();
+  const { data: finSummary } = useQuery({
+    queryKey: ["finance-dashboard"],
+    queryFn: async () => (await getFinanceDashboard()).data,
+  });
 
   const askAgent = (slug: string, question?: string) => {
     selectAgent(slug);
@@ -86,6 +92,15 @@ export default function AITeam() {
                   </div>
 
                   <p className="text-sm text-muted-foreground mt-3 flex-1">{agent.description}</p>
+
+                  {agent.slug === "sales" && finSummary?.total_revenue != null && (
+                    <div className="mt-3 px-3 py-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between">
+                      <span className="text-xs text-muted-foreground">Revenue realized</span>
+                      <span className="text-sm font-semibold text-emerald-500">
+                        {Number(finSummary.total_revenue).toLocaleString()}
+                      </span>
+                    </div>
+                  )}
 
                   <div className="mt-4 space-y-1.5">
                     {agent.sample_questions.slice(0, 2).map((q) => (

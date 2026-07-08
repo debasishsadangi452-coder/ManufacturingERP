@@ -181,6 +181,10 @@ export default function Finance() {
                  </p>
               </div>
               <div className="flex items-center gap-4">
+                 <div className="px-6 py-3 rounded-2xl bg-emerald-600/10 border border-emerald-500/20 text-center min-w-[160px]">
+                    <p className="text-[10px] font-semibold uppercase text-emerald-400 tracking-widest mb-1">Revenue Realized</p>
+                    <p className="text-2xl font-semibold text-white">{fmt(summary?.total_revenue || 0)}</p>
+                 </div>
                  <div className="px-6 py-3 rounded-2xl bg-blue-600/10 border border-blue-500/20 text-center min-w-[160px]">
                     <p className="text-[10px] font-semibold uppercase text-blue-400 tracking-widest mb-1">Total Liquidity</p>
                     <p className="text-2xl font-semibold text-white">{fmt(summary?.budget_remaining || 0)}</p>
@@ -198,7 +202,7 @@ export default function Finance() {
             { label: "Payroll Commitment", value: fmt(summary?.total_payroll_paid), icon: Users, trend: "Static", trendColor: "text-blue-500" },
             { label: "Op-Cost Velocity", value: fmt(summary?.total_operational_costs), icon: Layers, trend: "+4.2%", trendUp: true, inverse: true },
             { label: "Pending Requisitions", value: summary?.pending_approvals || 0, icon: Clock, trend: "Attention Required", trendColor: "text-amber-500" },
-            { label: "Revenue Trajectory", value: "$4.2M", icon: Activity, trend: "+12.1%", trendUp: true },
+            { label: "Revenue Realized", value: fmt(summary?.total_revenue), icon: Activity, trend: "Fulfilled orders", trendColor: "text-emerald-500" },
           ].map((stat, index) => (
             <motion.div 
               key={stat.label} 

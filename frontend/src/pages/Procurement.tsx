@@ -462,7 +462,7 @@ export default function Procurement() {
                                 <CheckCircle className="h-3 w-3 mr-1" /> {approvingOrderId === order.id ? "Approving..." : "Approve"}
                               </Button>
                             )}
-                            {order.status === "ordered" && (
+                            {(order.status === "approved" || order.status === "ordered") && (
                               <Button size="sm" className="h-7 px-2 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
                                 onClick={() => { setSelectedOrder(order); setShowReceiveModal(true); }}>
                                 <Package className="h-3 w-3 mr-1" /> Receive

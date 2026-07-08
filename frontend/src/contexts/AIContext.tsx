@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from "react";
 import { toast } from "sonner";
-import { sendAIChat, getAIInsights, getNotifications, getAIAgents } from "@/lib/api";
+import { sendAIChat, getAIInsights, getNotifications, getAIAgents, quickProcure } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 
 export interface AINotification {
@@ -37,6 +37,7 @@ export interface ChatMessage {
   timestamp: Date;
   actions?: { label: string; action: string; data?: Record<string, unknown> }[];
   imageUrl?: string;
+  form?: { kind: string; item: string; unit?: string; quantity: number };
 }
 
 export interface AIInsight {
@@ -81,6 +82,7 @@ interface AIContextType {
   sendChatMessage: (message: string, imageBase64?: string) => void;
   executeChatAction: (action: string, data?: Record<string, unknown>) => void;
   clearChat: () => void;
+  submitVendorPriceForm: (payload: { vendor_name: string; item: string; unit_price: number; quantity: number; lead_time_days?: number }) => Promise<void>;
   // AI Team (named agents)
   agents: AIAgent[];
   activeAgent: AIAgent | null;
@@ -267,7 +269,8 @@ export function AIProvider({ children }: { children: ReactNode }) {
         role: "assistant",
         content: data.response,
         timestamp: new Date(),
-        actions: data.actions || []
+        actions: data.actions || [],
+        form: data.form || undefined,
       };
 
       setChatMessages(prev => [...prev, assistantMessage]);
@@ -357,6 +360,27 @@ export function AIProvider({ children }: { children: ReactNode }) {
     setChatMessages([]);
   }, []);
 
+  // Submit the inline "add vendor & coupon price" form (deterministic, no LLM):
+  // saves the price and places the order, then appends the PO template.
+  const submitVendorPriceForm = useCallback(async (
+    payload: { vendor_name: string; item: string; unit_price: number; quantity: number; lead_time_days?: number }
+  ) => {
+    setIsProcessing(true);
+    try {
+      const res = await quickProcure(payload);
+      setChatMessages(prev => [...prev, {
+        id: `msg-${Date.now()}`,
+        role: "assistant",
+        content: res.data.response,
+        timestamp: new Date(),
+      }]);
+    } catch (e: any) {
+      toast.error("Could not place order", { description: e?.response?.data?.error || "Please try again." });
+    } finally {
+      setIsProcessing(false);
+    }
+  }, []);
+
   return (
     <AIContext.Provider
       value={{
@@ -382,6 +406,7 @@ export function AIProvider({ children }: { children: ReactNode }) {
         sendChatMessage,
         executeChatAction,
         clearChat,
+        submitVendorPriceForm,
         agents,
         activeAgent,
         selectAgent,

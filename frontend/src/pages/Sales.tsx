@@ -36,17 +36,19 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Progress } from '@/components/ui/progress';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
   getCustomers, 
   getSalesOrders, 
-  createSalesOrder, 
+  createSalesOrder,
   getAvailableInventory,
   getSalesShipments,
   createCustomer,
   fulfillOrder,
+  markOrderReadyForProduction,
   partialFulfillOrder,
   updateSalesShipment
 } from "@/lib/api";
@@ -104,6 +106,11 @@ const Sales = () => {
       setShowCreateOrder(false);
       setNewOrder({ customer: "", items: [{ item: "", quantity: 0 }] });
       setActiveTab('orders');
+    },
+    onError: (e: any) => {
+      const d = e?.response?.data;
+      const msg = d?.items || d?.customer || d?.detail || d?.error || "Please pick a customer and valid products from this company.";
+      toast.error("Could not create order", { description: Array.isArray(msg) ? msg.join(" · ") : String(msg) });
     }
   });
 
@@ -113,7 +120,31 @@ const Sales = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['sales-orders'] });
       queryClient.invalidateQueries({ queryKey: ['available-inventory'] });
-      toast.success("Order Cycle Finalized", { description: "Logistics hand-off confirmed." });
+      toast.success("Shipment Initialized · Payment Received", { description: "Order delivered and its value added to revenue." });
+    },
+    onError: (e: any) => {
+      const msg = e?.response?.data?.details?.join(" · ") || e?.response?.data?.error || "Stock not available to ship yet.";
+      toast.error("Cannot initialize shipment", { description: msg });
+    },
+    onSettled: () => { setFulfillingOrderId(null); },
+  });
+
+  // One click for a pending order: allocate stock (confirm) then ship (deliver),
+  // so stock-available orders are completed without leaving the Sales tab.
+  const initializeDeliveryMutation = useMutation({
+    mutationFn: async (id: number) => {
+      await markOrderReadyForProduction(id);
+      return fulfillOrder(id);
+    },
+    onMutate: (id: number) => { setFulfillingOrderId(id); },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['sales-orders'] });
+      queryClient.invalidateQueries({ queryKey: ['available-inventory'] });
+      toast.success("Delivery Initialized · Payment Received", { description: "Order shipped and its value added to revenue." });
+    },
+    onError: (e: any) => {
+      const msg = e?.response?.data?.details?.join(" · ") || e?.response?.data?.error || "Stock not available to deliver yet.";
+      toast.error("Cannot initialize delivery", { description: msg });
     },
     onSettled: () => { setFulfillingOrderId(null); },
   });
@@ -127,7 +158,11 @@ const Sales = () => {
   };
 
   const stats = {
-    totalRevenue: salesOrders.reduce((acc: number, o: any) => acc + parseFloat(o.total_amount || 0), 0),
+    // Revenue = fulfilled orders (shipped/delivered); pipeline = still open
+    totalRevenue: salesOrders.filter((o: any) => ["shipped", "delivered"].includes(o.status))
+      .reduce((acc: number, o: any) => acc + parseFloat(o.total_amount || 0), 0),
+    pipelineValue: salesOrders.filter((o: any) => ["pending", "confirmed"].includes(o.status))
+      .reduce((acc: number, o: any) => acc + parseFloat(o.total_amount || 0), 0),
     activeOrders: salesOrders.filter((o: any) => o.status !== 'delivered' && o.status !== 'cancelled').length,
     vesselsAvailable: inventory.filter((i: any) => i.available_for_sales > 0).length,
     customersCount: customers.length,
@@ -140,7 +175,7 @@ const Sales = () => {
         {/* Market Stats */}
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { label: "Pipeline Yield", value: `$${(stats.totalRevenue / 1000).toFixed(1)}K`, icon: DollarSign, trend: "Target Achieved", trendColor: "text-emerald-500" },
+            { label: "Revenue Realized", value: `$${(stats.totalRevenue / 1000).toFixed(1)}K`, icon: DollarSign, trend: `Pipeline: $${(stats.pipelineValue / 1000).toFixed(1)}K open`, trendColor: "text-emerald-500" },
             { label: "Active Commitments", value: stats.activeOrders, icon: ShoppingCart, trend: "Operational Load", trendColor: "text-blue-500" },
             { label: "Approved Stock", value: stats.vesselsAvailable, icon: Box, trend: "Supply Ready", trendColor: "text-blue-500" },
             { label: "Global Clients", value: stats.customersCount, icon: Globe, trend: "+4 this month", trendUp: true },
@@ -256,12 +291,14 @@ const Sales = () => {
                          </div>
                          {item.available_for_sales <= 0 && <Badge variant="glass" className="text-[8px] uppercase">Awaiting Production</Badge>}
                       </div>
-                      <Button variant="ghost" className="w-full h-10 rounded-xl font-semibold uppercase text-[10px] tracking-widest text-blue-600 hover:bg-blue-50" onClick={() => {
-                         setNewOrder({ customer: "", items: [{ item: item.id.toString(), quantity: 1 }] });
-                         setShowCreateOrder(true);
-                      }}>
-                         Authorized Commercialization
-                      </Button>
+                      <div className={cn(
+                         "w-full h-10 rounded-xl flex items-center justify-center font-semibold uppercase text-[10px] tracking-widest",
+                         item.available_for_sales > 0
+                           ? "bg-emerald-500/10 text-emerald-600"
+                           : "bg-slate-100 dark:bg-slate-900 text-slate-400"
+                      )}>
+                         {item.available_for_sales > 0 ? "Available to Commercialize" : "Awaiting Production"}
+                      </div>
                    </div>
                 </Card>
               ))}
@@ -308,6 +345,13 @@ const Sales = () => {
                                </Badge>
                             </td>
                             <td className="px-6 py-5 text-right">
+                               {o.status === 'pending' && (
+                                 <Button size="sm" className="h-8 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[9px] uppercase tracking-widest"
+                                   disabled={fulfillingOrderId === o.id}
+                                   onClick={() => initializeDeliveryMutation.mutate(o.id)}>
+                                   {fulfillingOrderId === o.id ? "Processing..." : "Initialize Delivery"}
+                                 </Button>
+                               )}
                                {o.status === 'confirmed' && (
                                  <Button size="sm" className="h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[9px] uppercase tracking-widest"
                                    disabled={fulfillingOrderId === o.id}
