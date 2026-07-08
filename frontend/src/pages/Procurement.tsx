@@ -25,6 +25,7 @@ import {
   MapPin,
   User,
   Edit2,
+  Wallet,
 } from "lucide-react";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
@@ -120,6 +121,28 @@ export default function Procurement() {
   const { data: warehouses = [] } = useQuery({ queryKey: ["warehouses"], queryFn: async () => (await getWarehouses()).data });
   const { data: vendorPrices = [] } = useQuery({ queryKey: ["vendor-prices"], queryFn: async () => (await getVendorPrices()).data });
 
+  // Procurement department budget (top panel)
+  const { data: procurementBudgets = [] } = useQuery({
+    queryKey: ["procurement-budget"],
+    queryFn: async () => (await api.get("/api/finance/budgets/", { params: { department: "procurement", is_active: true } })).data,
+    // Catches receipts made outside this page too (e.g. via the AI chat)
+    refetchInterval: 30000,
+  });
+  const procBudget = procurementBudgets.find((b: any) => b.period === "monthly") || procurementBudgets[0];
+  const [budgetTopUp, setBudgetTopUp] = useState("");
+  const topUpBudget = useMutation({
+    mutationFn: async () =>
+      api.patch(`/api/finance/budgets/${procBudget.id}/`, {
+        total_budget: (parseFloat(procBudget.total_budget) + parseFloat(budgetTopUp)).toFixed(2),
+      }),
+    onSuccess: () => {
+      toast.success(`Budget increased by ${parseFloat(budgetTopUp).toLocaleString()}`);
+      setBudgetTopUp("");
+      queryClient.invalidateQueries({ queryKey: ["procurement-budget"] });
+    },
+    onError: () => toast.error("Failed to update budget"),
+  });
+
   const getCatalogPrice = (vendorId: string, itemId: string) => {
     const match = vendorPrices.find((p: any) => p.vendor?.toString() === vendorId && p.item?.toString() === itemId);
     return match ? parseFloat(match.unit_price || match.price || 0) : 0;
@@ -160,6 +183,7 @@ export default function Procurement() {
       });
       queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
       queryClient.invalidateQueries({ queryKey: ["stock"] });
+      queryClient.invalidateQueries({ queryKey: ["procurement-budget"] });
       toast.success("Goods received and added to inventory");
       setShowReceiveModal(false);
       setSelectedOrder(null);
@@ -240,6 +264,75 @@ export default function Procurement() {
       isLoading={vendorsLoading || ordersLoading}
     >
       <div className="space-y-6 pb-10">
+
+        {/* Department budget panel */}
+        {procBudget && (
+          <Card className="border-primary/20">
+            <CardContent className="p-4 sm:p-5">
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="h-10 w-10 shrink-0 rounded-lg bg-primary/10 flex items-center justify-center">
+                    <Wallet className="h-5 w-5 text-primary" />
+                  </div>
+                  <div>
+                    <p className="font-semibold leading-tight">Procurement Budget — {procBudget.period_label}</p>
+                    <p className="text-xs text-muted-foreground">
+                      Auto-approve limit: {parseFloat(procBudget.auto_approve_limit || 0).toLocaleString()}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                  <div>
+                    <p className="text-xs text-muted-foreground">Allocated</p>
+                    <p className="font-semibold">{parseFloat(procBudget.total_budget).toLocaleString()}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Spent</p>
+                    <p className="font-semibold text-amber-600">{parseFloat(procBudget.spent).toLocaleString()}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Remaining</p>
+                    <p className={cn("font-semibold", parseFloat(procBudget.remaining) < 0 ? "text-destructive" : "text-emerald-600")}>
+                      {parseFloat(procBudget.remaining).toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="w-40">
+                    <div className="flex justify-between text-xs text-muted-foreground mb-1">
+                      <span>Utilization</span>
+                      <span>{Math.round(procBudget.utilization_pct)}%</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-muted overflow-hidden">
+                      <div
+                        className={cn("h-full rounded-full transition-all",
+                          procBudget.utilization_pct > 90 ? "bg-destructive" : procBudget.utilization_pct > 70 ? "bg-amber-500" : "bg-primary")}
+                        style={{ width: `${Math.min(100, procBudget.utilization_pct)}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+                {user?.role === "admin" && (
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="number"
+                      min="0"
+                      placeholder="Add amount"
+                      value={budgetTopUp}
+                      onChange={(e) => setBudgetTopUp(e.target.value)}
+                      className="w-32 h-9"
+                    />
+                    <Button
+                      size="sm"
+                      disabled={!budgetTopUp || parseFloat(budgetTopUp) <= 0 || topUpBudget.isPending}
+                      onClick={() => topUpBudget.mutate()}
+                    >
+                      <Plus className="h-4 w-4 mr-1" /> Assign Budget
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* KPI Row */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
