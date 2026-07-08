@@ -116,6 +116,24 @@ export function AIProvider({ children }: { children: ReactNode }) {
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
+  // Reset all conversation state whenever the signed-in user changes, so one
+  // user's chat history is never shown to the next user on this browser.
+  useEffect(() => {
+    setChatMessages([
+      {
+        id: "welcome",
+        role: "assistant",
+        content: "👋 Hello! I'm your AI Plant Manager. I can see every department — production, inventory, sales, finance, machines and people. Ask me anything, or pick a specialist from the AI Team. How can I help?",
+        timestamp: new Date(),
+      },
+    ]);
+    setNotifications([]);
+    setAutoOrders([]);
+    setInsights([]);
+    setIsChatOpen(false);
+    setActiveAgentSlug("plant-manager");
+  }, [user?.username]);
+
   // Fetch notifications from backend
   const fetchNotifications = useCallback(async () => {
     if (!isAuthenticated || authLoading || !user?.role) return;
