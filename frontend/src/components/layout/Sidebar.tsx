@@ -19,9 +19,13 @@ import {
   Droplets,
   DollarSign,
   BarChart3,
+  Sparkles,
+  Gauge,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
+import { useSubscription } from "@/contexts/SubscriptionContext";
+import { useAI } from "@/contexts/AIContext";
 
 interface NavItem {
   title: string;
@@ -29,6 +33,8 @@ interface NavItem {
   path: string;
   badge?: string;
   roles?: string[];
+  /** Only shown when the company is on the Premium AI plan */
+  aiOnly?: boolean;
 }
 
 interface NavGroup {
@@ -63,7 +69,9 @@ const navGroups: NavGroup[] = [
   {
     label: "Intelligence",
     items: [
-      { title: "AI Automation", icon: Brain, path: "/ai", roles: ["admin", "production"] },
+      { title: "AI Team", icon: Sparkles, path: "/ai-team", aiOnly: true },
+      { title: "Digital Twin", icon: Gauge, path: "/digital-twin", badge: "Live", roles: ["admin", "finance", "production"] },
+      { title: "AI Automation", icon: Brain, path: "/ai", roles: ["admin", "production"], aiOnly: true },
     ]
   },
   {
@@ -76,11 +84,30 @@ const navGroups: NavGroup[] = [
   }
 ];
 
+// On the Premium AI plan the department links become the AI Team:
+// clicking one navigates as usual AND arms the chatbot with that specialist.
+const AI_NAV: Record<string, { title: string; agent?: string }> = {
+  "/": { title: "AI Plant Manager", agent: "plant-manager" },
+  "/production": { title: "AI Production Planner", agent: "production-planner" },
+  "/inventory": { title: "AI Inventory", agent: "procurement" },
+  "/procurement": { title: "AI Procurement", agent: "procurement" },
+  "/quality": { title: "AI Quality", agent: "quality" },
+  "/maintenance": { title: "AI Maintenance", agent: "maintenance" },
+  "/projection": { title: "AI Demand Projection", agent: "production-planner" },
+  "/sales": { title: "AI Sales Assistant", agent: "sales" },
+  "/logistics": { title: "AI Logistics" },
+  "/workforce": { title: "AI Workforce" },
+  "/finance": { title: "AI Finance", agent: "finance" },
+};
+
 export function Sidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const { logout, user } = useAuth();
+  const { subscription } = useSubscription();
+  const { selectAgent } = useAI();
+  const isAIPlan = subscription?.plan === "premium_ai";
 
   const handleLogout = () => {
     logout();
@@ -105,8 +132,8 @@ export function Sidebar() {
               <Droplets className="h-5 w-5 text-[hsl(var(--sidebar-background))]" />
             </div>
             <div className="min-w-0">
-              <p className="text-base font-bold text-white leading-none truncate">ClearWave</p>
-              <p className="text-xs text-[hsl(var(--sidebar-foreground))] opacity-60 leading-none mt-0.5 truncate">Beverage ERP</p>
+              <p className="text-base font-bold text-white leading-none truncate">{user?.company_name || "ClearWave"}</p>
+              <p className="text-xs text-[hsl(var(--sidebar-foreground))] opacity-60 leading-none mt-0.5 truncate">Manufacturing ERP</p>
             </div>
           </div>
         )}
@@ -138,9 +165,12 @@ export function Sidebar() {
       {/* Navigation */}
       <nav className="flex-1 overflow-y-auto py-4 scrollbar-hide">
         {navGroups.map((group, groupIdx) => {
-          const visibleItems = group.items.filter(item =>
-            !item.roles || (user && item.roles.includes(user.role))
-          );
+          const visibleItems = group.items.filter(item => {
+            if (item.roles && !(user && item.roles.includes(user.role))) return false;
+            // AI-only entries stay visible for legacy tenants without a subscription
+            if (item.aiOnly && subscription && !isAIPlan) return false;
+            return true;
+          });
           if (visibleItems.length === 0) return null;
 
           return (
@@ -156,11 +186,16 @@ export function Sidebar() {
               <ul className="space-y-1 px-2">
                 {visibleItems.map((item) => {
                   const isActive = location.pathname === item.path;
+                  const ai = isAIPlan ? AI_NAV[item.path] : undefined;
+                  const displayTitle = ai?.title ?? item.title;
                   return (
                     <li key={item.path}>
                       <NavLink
                         to={item.path}
-                        title={collapsed ? item.title : undefined}
+                        title={collapsed ? displayTitle : undefined}
+                        onClick={() => {
+                          if (ai?.agent) selectAgent(ai.agent, { openChat: false, announce: false });
+                        }}
                         className={cn(
                           "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all group",
                           isActive
@@ -174,7 +209,7 @@ export function Sidebar() {
                           isActive ? "text-white" : "opacity-70 group-hover:opacity-100"
                         )} />
                         {!collapsed && (
-                          <span className="truncate flex-1 text-[0.875rem]">{item.title}</span>
+                          <span className="truncate flex-1 text-[0.875rem]">{displayTitle}</span>
                         )}
                         {!collapsed && item.badge && (
                           <span className="ml-auto text-[11px] font-bold px-2 py-0.5 rounded-full bg-white/20 text-white">

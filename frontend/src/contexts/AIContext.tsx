@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from "react";
 import { toast } from "sonner";
-import { sendAIChat, getAIInsights, getNotifications } from "@/lib/api";
+import { sendAIChat, getAIInsights, getNotifications, getAIAgents } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 
 export interface AINotification {
@@ -47,6 +47,16 @@ export interface AIInsight {
   confidence: number;
 }
 
+export interface AIAgent {
+  slug: string;
+  name: string;
+  outcome: string;
+  description: string;
+  icon: string;
+  color: string;
+  sample_questions: string[];
+}
+
 interface AIContextType {
   notifications: AINotification[];
   autoOrders: AutoOrder[];
@@ -71,6 +81,10 @@ interface AIContextType {
   sendChatMessage: (message: string, imageBase64?: string) => void;
   executeChatAction: (action: string, data?: Record<string, unknown>) => void;
   clearChat: () => void;
+  // AI Team (named agents)
+  agents: AIAgent[];
+  activeAgent: AIAgent | null;
+  selectAgent: (slug: string, opts?: { openChat?: boolean; announce?: boolean }) => void;
 }
 
 const AIContext = createContext<AIContextType | undefined>(undefined);
@@ -90,10 +104,15 @@ export function AIProvider({ children }: { children: ReactNode }) {
     {
       id: "welcome",
       role: "assistant",
-      content: "👋 Hello! I'm Nova, your AI Assistant for the Fizz Manufacturing ERP system. I'm connected to the live backend and can help you with inventory, production, sales, and more. How can I assist you today?",
+      content: "👋 Hello! I'm your AI Plant Manager. I can see every department — production, inventory, sales, finance, machines and people. Ask me anything, or pick a specialist from the AI Team. How can I help?",
       timestamp: new Date(),
     },
   ]);
+
+  // AI Team state
+  const [agents, setAgents] = useState<AIAgent[]>([]);
+  const [activeAgentSlug, setActiveAgentSlug] = useState<string>("plant-manager");
+  const activeAgent = agents.find((a) => a.slug === activeAgentSlug) || null;
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
@@ -131,6 +150,14 @@ export function AIProvider({ children }: { children: ReactNode }) {
     }
   }, [isAuthenticated, authLoading]);
 
+  // Load the AI Team roster once authenticated
+  useEffect(() => {
+    if (!isAuthenticated || authLoading) return;
+    getAIAgents()
+      .then((res) => setAgents(res.data?.agents || []))
+      .catch((err) => console.error("Error fetching AI agents:", err));
+  }, [isAuthenticated, authLoading]);
+
   useEffect(() => {
     if (aiEnabled && isAuthenticated && !authLoading) {
       fetchInsights();
@@ -138,7 +165,7 @@ export function AIProvider({ children }: { children: ReactNode }) {
       const interval = setInterval(() => {
         fetchInsights();
         fetchNotifications();
-      }, 60000); // Refresh every minute
+      }, 600000); // Refresh every 10 minutes (insights are also cached server-side)
       return () => clearInterval(interval);
     }
   }, [aiEnabled, isAuthenticated, authLoading, fetchInsights, fetchNotifications]);
@@ -214,7 +241,7 @@ export function AIProvider({ children }: { children: ReactNode }) {
         .filter(m => m.role === 'user' || m.role === 'assistant')
         .map(m => ({ role: m.role, content: m.content }));
 
-      const response = await sendAIChat(message, historySnapshot, imageBase64);
+      const response = await sendAIChat(message, historySnapshot, imageBase64, activeAgentSlug);
       const data = response.data;
       
       const assistantMessage: ChatMessage = {
@@ -251,7 +278,26 @@ export function AIProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsProcessing(false);
     }
-  }, [chatMessages]);
+  }, [chatMessages, activeAgentSlug]);
+
+  const selectAgent = useCallback((slug: string, opts?: { openChat?: boolean; announce?: boolean }) => {
+    setActiveAgentSlug(slug);
+    const agent = agents.find((a) => a.slug === slug);
+    if (agent && opts?.announce !== false) {
+      setChatMessages((prev) => [
+        ...prev,
+        {
+          id: `agent-switch-${Date.now()}`,
+          role: "assistant",
+          content: `🤝 You're now talking to **${agent.name}**.\n${agent.outcome}.\n\nTry asking: "${agent.sample_questions[0]}"`,
+          timestamp: new Date(),
+        },
+      ]);
+    }
+    if (opts?.openChat !== false) {
+      setIsChatOpen(true);
+    }
+  }, [agents]);
 
   const executeChatAction = useCallback((action: string, data?: Record<string, unknown>) => {
     switch (action) {
@@ -318,6 +364,9 @@ export function AIProvider({ children }: { children: ReactNode }) {
         sendChatMessage,
         executeChatAction,
         clearChat,
+        agents,
+        activeAgent,
+        selectAgent,
       }}
     >
       {children}

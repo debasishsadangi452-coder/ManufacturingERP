@@ -276,6 +276,8 @@ export const getNotifications = (role: string) => api.get(`/api/core/notificatio
 export const markNotificationRead = (id: number) => api.post(`/api/core/notifications/${id}/mark_as_read/`);
 
 // AI Assistant
-export const sendAIChat = (message: string, history: {role: string; content: string}[] = [], imageBase64?: string) =>
-    api.post('/api/ai/chat/', { message, history, ...(imageBase64 ? { image: imageBase64 } : {}) });
+export const sendAIChat = (message: string, history: {role: string; content: string}[] = [], imageBase64?: string, agent?: string) =>
+    api.post('/api/ai/chat/', { message, history, ...(imageBase64 ? { image: imageBase64 } : {}), ...(agent ? { agent } : {}) });
 export const getAIInsights = () => api.get('/api/ai/insights/');
+export const getAIAgents = () => api.get('/api/ai/agents/');
+export const getDigitalTwin = () => api.get('/api/ai/digital-twin/');

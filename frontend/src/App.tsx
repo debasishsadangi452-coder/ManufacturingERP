@@ -19,6 +19,8 @@ import Maintenance from "./pages/Maintenance";
 import Logistics from "./pages/Logistics";
 import Workforce from "./pages/Workforce";
 import AIAutomation from "./pages/AIAutomation";
+import AITeam from "./pages/AITeam";
+import DigitalTwin from "./pages/DigitalTwin";
 import Placeholder from "./pages/Placeholder";
 import NotFound from "./pages/NotFound";
 import Login from "./pages/Login";
@@ -40,9 +42,17 @@ const queryClient = new QueryClient({
   },
 });
 
-const ProtectedRoute = ({ children, roles }: { children: React.ReactNode; roles?: string[] }) => {
+const ProtectedRoute = ({
+  children,
+  roles,
+  requiresAIPlan,
+}: {
+  children: React.ReactNode;
+  roles?: string[];
+  requiresAIPlan?: boolean;
+}) => {
   const { isAuthenticated, user, isLoading } = useAuth();
-  const { needsOnboarding, isLoading: subscriptionLoading } = useSubscription();
+  const { needsOnboarding, isLoading: subscriptionLoading, subscription } = useSubscription();
 
   if (isLoading) {
     return null; // The AuthWrapper already handles the main loading state
@@ -65,6 +75,12 @@ const ProtectedRoute = ({ children, roles }: { children: React.ReactNode; roles?
     return <Navigate to="/" replace />;
   }
 
+  // AI pages are sold only on the Premium AI plan. A missing subscription
+  // (legacy/dev tenant) is allowed through, matching the backend behaviour.
+  if (requiresAIPlan && subscription && subscription.plan !== "premium_ai") {
+    return <Navigate to="/" replace />;
+  }
+
   return <>{children}</>;
 };
 
@@ -82,6 +98,16 @@ const OnboardingRoute = ({ children }: { children: React.ReactNode }) => {
     return <Navigate to="/" replace />;
   }
   return <>{children}</>;
+};
+
+// The floating AI chatbot is a Premium AI feature. A missing subscription
+// (legacy/dev tenant) keeps it visible, matching the backend behaviour.
+const PlanGatedChatbot = () => {
+  const { subscription } = useSubscription();
+  if (subscription && subscription.plan !== "premium_ai") {
+    return null;
+  }
+  return <AIChatbot />;
 };
 
 const ToasterManager = () => {
@@ -151,13 +177,15 @@ const AuthWrapper = () => {
         <Route path="/sales" element={<ProtectedRoute roles={["admin", "sales", "store"]}><Sales /></ProtectedRoute>} />
         <Route path="/logistics" element={<ProtectedRoute roles={["admin", "sales", "store"]}><Logistics /></ProtectedRoute>} />
         <Route path="/workforce" element={<ProtectedRoute><Workforce /></ProtectedRoute>} />
-        <Route path="/ai" element={<ProtectedRoute roles={["admin", "production"]}><AIAutomation /></ProtectedRoute>} />
+        <Route path="/ai" element={<ProtectedRoute roles={["admin", "production"]} requiresAIPlan><AIAutomation /></ProtectedRoute>} />
+        <Route path="/ai-team" element={<ProtectedRoute requiresAIPlan><AITeam /></ProtectedRoute>} />
+        <Route path="/digital-twin" element={<ProtectedRoute roles={["admin", "finance", "production"]}><DigitalTwin /></ProtectedRoute>} />
         <Route path="/settings" element={<ProtectedRoute roles={["admin"]}><Settings /></ProtectedRoute>} />
         <Route path="/finance" element={<ProtectedRoute roles={["admin", "finance"]}><Finance /></ProtectedRoute>} />
         <Route path="/help" element={<ProtectedRoute><Placeholder title="Help & Support" subtitle="Get help and documentation" /></ProtectedRoute>} />
         <Route path="*" element={<NotFound />} />
       </Routes>
-      <AIChatbot />
+      <PlanGatedChatbot />
     </BrowserRouter>
   );
 };
