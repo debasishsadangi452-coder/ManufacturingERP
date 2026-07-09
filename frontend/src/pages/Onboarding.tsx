@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { CompanyDataImport } from "@/components/onboarding/CompanyDataImport";
 import {
   getSubscriptionPlans,
   selectSubscriptionPlan,
@@ -433,6 +434,11 @@ export default function Onboarding() {
                   </ul>
                 )}
               </div>
+            </div>
+
+            {/* Optional: bulk-import company data via Excel */}
+            <div className="mt-8 rounded-2xl border border-border bg-card p-6">
+              <CompanyDataImport />
             </div>
 
             <div className="mt-8 flex items-center justify-center gap-3">

@@ -85,6 +85,13 @@ export const getSubscriptionStatus = () => api.get('/api/auth/subscription/');
 export const getSubscriptionPlans = () => api.get('/api/auth/subscription/plans/');
 export const selectSubscriptionPlan = (plan: string) => api.post('/api/auth/subscription/select/', { plan });
 export const completeOnboarding = () => api.post('/api/auth/subscription/complete-onboarding/');
+export const downloadImportTemplate = () =>
+    api.get('/api/auth/company/import-template/', { responseType: 'blob' });
+export const importCompanyData = (file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return api.post('/api/auth/company/import-data/', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+};
 
 // Inventory
 export const getItems = () => api.get('/api/inventory/items/');
