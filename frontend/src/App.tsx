@@ -9,6 +9,7 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { SubscriptionProvider, useSubscription } from "@/contexts/SubscriptionContext";
 import { AIChatbot } from "@/components/ai/AIChatbot";
 import Onboarding from "./pages/Onboarding";
+import Landing from "./pages/Landing";
 import Index from "./pages/Index";
 import Production from "./pages/Production";
 import Projection from "./pages/Projection";
@@ -147,7 +148,7 @@ const App = () => {
 };
 
 const AuthWrapper = () => {
-  const { isLoading } = useAuth();
+  const { isLoading, isAuthenticated } = useAuth();
 
   if (isLoading) {
     return (
@@ -166,7 +167,7 @@ const AuthWrapper = () => {
         <Route path="/login" element={<Login />} />
         <Route path="/register-company" element={<RegisterCompany />} />
         <Route path="/onboarding" element={<OnboardingRoute><Onboarding /></OnboardingRoute>} />
-        <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
+        <Route path="/" element={isAuthenticated ? <ProtectedRoute><Index /></ProtectedRoute> : <Landing />} />
         <Route path="/production" element={<ProtectedRoute roles={["admin", "production"]}><Production /></ProtectedRoute>} />
         <Route path="/projection" element={<ProtectedRoute roles={["admin", "production", "quality"]}><Projection /></ProtectedRoute>} />
         <Route path="/inventory" element={<ProtectedRoute roles={["admin", "store", "production"]}><Inventory /></ProtectedRoute>} />

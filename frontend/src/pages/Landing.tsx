@@ -1,0 +1,671 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { motion, useReducedMotion } from "framer-motion";
+import {
+  Droplets,
+  Factory,
+  Package,
+  ShoppingCart,
+  ClipboardCheck,
+  Truck,
+  Users,
+  DollarSign,
+  ShieldCheck,
+  BarChart3,
+  ArrowRight,
+  Sparkles,
+  Menu,
+  X,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useAuth } from "@/contexts/AuthContext";
+import { cn } from "@/lib/utils";
+
+const IMG = {
+  conveyor:
+    "https://images.unsplash.com/photo-1780145180040-0beda1df60e6?q=80&w=1800&auto=format&fit=crop",
+  factory:
+    "https://images.unsplash.com/photo-1496247749665-49cf5b1022e9?q=80&w=1800&auto=format&fit=crop",
+  pallets:
+    "https://images.unsplash.com/photo-1672552226380-486fe900b322?q=80&w=1200&auto=format&fit=crop",
+  workers:
+    "https://images.unsplash.com/photo-1586528116022-aeda1613c63d?q=80&w=1400&auto=format&fit=crop",
+};
+
+const MODULES = [
+  {
+    icon: Factory,
+    title: "Production",
+    badge: "Live",
+    desc: "Schedule batches, monitor active lines, and track OEE against target in real time.",
+  },
+  {
+    icon: ClipboardCheck,
+    title: "Quality Control",
+    desc: "Run carbonation, Brix, and pH tests, and hold non-conforming batches before they ship.",
+  },
+  {
+    icon: Package,
+    title: "Inventory",
+    desc: "Track raw materials and finished goods across warehouses with low-stock alerts.",
+  },
+  {
+    icon: ShoppingCart,
+    title: "Procurement",
+    desc: "Manage suppliers, purchase orders, and price catalogs from a single screen.",
+  },
+  {
+    icon: Truck,
+    title: "Logistics",
+    desc: "Plan delivery routes and track shipments from the warehouse to the customer.",
+  },
+  {
+    icon: Users,
+    title: "Workforce",
+    desc: "Schedule shifts, track performance, and give employees self-service access.",
+  },
+];
+
+const PIPELINE = [
+  {
+    n: "01",
+    title: "Raw Materials",
+    desc: "Sparkling water, concentrates, sweeteners, and packaging land in inventory the moment they arrive.",
+  },
+  {
+    n: "02",
+    title: "Production",
+    desc: "Batches are scheduled against open lines and tracked live against OEE targets.",
+  },
+  {
+    n: "03",
+    title: "Quality Hold",
+    desc: "Every batch is tested for carbonation, Brix, and pH before it's cleared to move.",
+  },
+  {
+    n: "04",
+    title: "Inventory",
+    desc: "Cleared batches post to finished-goods stock with counts everyone can see.",
+  },
+  {
+    n: "05",
+    title: "Logistics",
+    desc: "Shipments are planned and tracked from the warehouse floor to the delivery dock.",
+    thumb: IMG.pallets,
+  },
+  {
+    n: "06",
+    title: "Sales & Fulfillment",
+    desc: "Orders draw from real stock on hand — not a spreadsheet from yesterday.",
+  },
+];
+
+const ROLES = [
+  { icon: ShieldCheck, title: "Admin", desc: "Full plant oversight, users, and audit history." },
+  { icon: Factory, title: "Production", desc: "Batches, lines, maintenance, and demand projection." },
+  { icon: ClipboardCheck, title: "Quality", desc: "Test results, holds, and compliance records." },
+  { icon: Package, title: "Store", desc: "Inventory counts and procurement orders." },
+  { icon: BarChart3, title: "Sales", desc: "Orders, logistics, and customer fulfillment." },
+  { icon: DollarSign, title: "Finance", desc: "Spend, margins, and department budgets." },
+];
+
+const TICKER = [
+  "14 OPERATIONAL MODULES",
+  "6 ROLE-BASED ACCESS LEVELS",
+  "REAL-TIME PRODUCTION SYNC",
+  "AI-POWERED DEMAND FORECASTING",
+  "RAW MATERIAL → SHIPPED CASE",
+];
+
+function LiveClock() {
+  const [time, setTime] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setTime(new Date()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <span className="tabular-nums">
+      {time.toLocaleTimeString("en-US", { hour12: false })}
+    </span>
+  );
+}
+
+function LineConsole({ reduceMotion }: { reduceMotion: boolean }) {
+  const [live, setLive] = useState(reduceMotion);
+  const [units, setUnits] = useState(84213);
+
+  useEffect(() => {
+    if (reduceMotion) return;
+    const id = requestAnimationFrame(() => setLive(true));
+    return () => cancelAnimationFrame(id);
+  }, [reduceMotion]);
+
+  useEffect(() => {
+    if (reduceMotion) return;
+    const id = setInterval(() => {
+      setUnits((u) => u + Math.floor(Math.random() * 3) + 1);
+    }, 2200);
+    return () => clearInterval(id);
+  }, [reduceMotion]);
+
+  const oee = 84.7;
+  const r = 46;
+  const circ = 2 * Math.PI * r;
+  const offset = circ - ((live ? oee : 0) / 100) * circ;
+
+  const subGauges = [
+    { label: "Availability", value: 92, color: "#2dd4a7" },
+    { label: "Performance", value: 95, color: "#5aa9ff" },
+    { label: "Quality", value: 97, color: "#facc15" },
+  ];
+
+  const fills = [
+    { label: "Fizz Classic", value: 92 },
+    { label: "Diet Fizz", value: 78 },
+    { label: "Ginger Fizz", value: 65 },
+  ];
+
+  return (
+    <div className="relative rounded-2xl border border-white/10 bg-white/[0.04] p-6 shadow-glow backdrop-blur-sm sm:p-7">
+      <div className="flex items-center justify-between border-b border-white/10 pb-4">
+        <div className="flex items-center gap-2">
+          <span className="relative flex h-2 w-2">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:animate-none" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+          </span>
+          <span className="font-mono text-[11px] font-medium tracking-widest text-emerald-300">
+            LIVE · PLANT FLOOR
+          </span>
+        </div>
+        <span className="font-mono text-[11px] text-white/40">
+          <LiveClock />
+        </span>
+      </div>
+
+      <div className="flex flex-col items-center gap-4 border-b border-white/10 py-6">
+        <div className="relative h-32 w-32">
+          <svg className="h-full w-full -rotate-90" viewBox="0 0 104 104">
+            <circle cx="52" cy="52" r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="7" />
+            <circle
+              cx="52"
+              cy="52"
+              r={r}
+              fill="none"
+              stroke="#2dd4a7"
+              strokeWidth="7"
+              strokeLinecap="round"
+              strokeDasharray={circ}
+              strokeDashoffset={offset}
+              style={{ transition: "stroke-dashoffset 1.1s ease-out" }}
+            />
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center">
+            <span className="font-mono text-2xl font-semibold tabular-nums text-white">{oee}</span>
+            <span className="text-[10px] text-white/40">OEE %</span>
+          </div>
+        </div>
+
+        <div className="grid w-full grid-cols-3 gap-3 pt-1">
+          {subGauges.map((g) => (
+            <div key={g.label} className="flex flex-col items-center gap-1">
+              <span className="font-mono text-sm font-semibold tabular-nums text-white">
+                {live ? g.value : 0}%
+              </span>
+              <span className="text-center text-[9px] leading-tight text-white/40">{g.label}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="space-y-3 border-b border-white/10 py-5">
+        <p className="font-mono text-[10px] tracking-widest text-white/40">TANK / LINE FILL</p>
+        {fills.map((f, i) => (
+          <div key={f.label} className="space-y-1">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-white/70">{f.label}</span>
+              <span className="font-mono tabular-nums text-white/50">{live ? f.value : 0}%</span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-teal-400 to-emerald-400"
+                style={{
+                  width: `${live ? f.value : 0}%`,
+                  transition: `width 1s ease-out ${i * 0.15}s`,
+                }}
+              />
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex items-end justify-between pt-5">
+        <div>
+          <p className="font-mono text-[10px] tracking-widest text-white/40">UNITS FILLED TODAY</p>
+          <p className="font-mono text-2xl font-semibold tabular-nums text-white">
+            {units.toLocaleString("en-US")}
+          </p>
+        </div>
+        <div className="flex gap-1.5">
+          {["Brix 11.2°", "pH 3.2", "CO₂ 4.1 vol"].map((r) => (
+            <span
+              key={r}
+              className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-1 font-mono text-[10px] text-emerald-300"
+            >
+              {r}
+            </span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function Landing() {
+  const { loginAsDemo } = useAuth();
+  const reduceMotion = !!useReducedMotion();
+  const [navOpen, setNavOpen] = useState(false);
+
+  const fadeUp = reduceMotion
+    ? {}
+    : {
+        initial: { opacity: 0, y: 16 },
+        whileInView: { opacity: 1, y: 0 },
+        viewport: { once: true, margin: "-80px" },
+        transition: { duration: 0.5, ease: "easeOut" },
+      };
+
+  return (
+    <div className="min-h-screen bg-background font-sans text-foreground">
+      <style>{`
+        @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+        .marquee-track { animation: marquee 28s linear infinite; }
+        @media (prefers-reduced-motion: reduce) {
+          .marquee-track { animation: none; flex-wrap: wrap; }
+        }
+      `}</style>
+
+      {/* Nav */}
+      <header className="sticky top-0 z-50 border-b border-border/60 bg-background/80 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 sm:px-8">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
+              <Droplets className="h-4.5 w-4.5 text-white" />
+            </div>
+            <span className="font-outfit text-base font-bold tracking-tight">ClearWave</span>
+          </div>
+
+          <nav className="hidden items-center gap-8 md:flex">
+            <a href="#platform" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Platform</a>
+            <a href="#pipeline" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">How it works</a>
+            <a href="#roles" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">For every role</a>
+          </nav>
+
+          <div className="hidden items-center gap-3 md:flex">
+            <Button variant="ghost" size="sm" asChild>
+              <Link to="/login">Sign in</Link>
+            </Button>
+            <Button size="sm" asChild>
+              <Link to="/register-company">
+                Get started <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </Button>
+          </div>
+
+          <button
+            onClick={() => setNavOpen((v) => !v)}
+            className="flex h-9 w-9 items-center justify-center rounded-md text-foreground md:hidden"
+            aria-label={navOpen ? "Close menu" : "Open menu"}
+          >
+            {navOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
+
+        {navOpen && (
+          <div className="border-t border-border bg-background px-5 py-4 md:hidden">
+            <div className="flex flex-col gap-4">
+              <a href="#platform" onClick={() => setNavOpen(false)} className="text-sm font-medium">Platform</a>
+              <a href="#pipeline" onClick={() => setNavOpen(false)} className="text-sm font-medium">How it works</a>
+              <a href="#roles" onClick={() => setNavOpen(false)} className="text-sm font-medium">For every role</a>
+              <div className="mt-2 flex flex-col gap-2">
+                <Button variant="outline" asChild>
+                  <Link to="/login">Sign in</Link>
+                </Button>
+                <Button asChild>
+                  <Link to="/register-company">Get started</Link>
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+      </header>
+
+      {/* Hero */}
+      <section className="relative overflow-hidden bg-[#0a1412] text-white">
+        <div
+          className="pointer-events-none absolute inset-0 opacity-[0.15]"
+          style={{
+            backgroundImage:
+              "radial-gradient(circle at 15% 20%, #2dd4a7 0%, transparent 45%), radial-gradient(circle at 85% 75%, #006b5d 0%, transparent 50%)",
+          }}
+        />
+        <div className="relative mx-auto grid max-w-7xl gap-14 px-5 py-20 sm:px-8 sm:py-28 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:py-32">
+          <motion.div
+            initial={reduceMotion ? undefined : { opacity: 0, y: 16 }}
+            animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, ease: "easeOut" }}
+          >
+            <p className="font-mono text-xs font-medium tracking-widest text-emerald-300">
+              OPERATIONS PLATFORM · BEVERAGE &amp; LIQUID MANUFACTURING
+            </p>
+            <h1 className="mt-5 font-outfit text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.4rem]">
+              Production, quality, and inventory —{" "}
+              <span className="text-emerald-300">synced to the second.</span>
+            </h1>
+            <p className="mt-6 max-w-xl text-base leading-relaxed text-white/60 sm:text-lg">
+              ClearWave is the ERP and MES built specifically for beverage and liquid manufacturing
+              plants. Schedule batches, hold bad quality before it ships, and see every SKU's stock
+              level without leaving the screen.
+            </p>
+
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <Button size="lg" asChild>
+                <Link to="/register-company">
+                  Register your company <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                className="border-white/25 bg-white/5 text-white hover:bg-white/10 hover:text-white"
+                asChild
+              >
+                <Link to="/login">Sign in</Link>
+              </Button>
+            </div>
+            <button
+              onClick={loginAsDemo}
+              className="mt-4 block cursor-pointer text-sm text-white/50 underline-offset-4 transition-colors hover:text-emerald-300 hover:underline"
+            >
+              Or skip the form — explore instantly with demo access
+            </button>
+
+            <div className="mt-10 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-white/10 pt-6 font-mono text-[11px] tracking-wide text-white/35">
+              {["PRODUCTION", "QUALITY", "INVENTORY", "LOGISTICS", "WORKFORCE", "FINANCE"].map((m, i) => (
+                <span key={m} className="flex items-center gap-3">
+                  {i > 0 && <span className="text-white/15">·</span>}
+                  {m}
+                </span>
+              ))}
+            </div>
+          </motion.div>
+
+          <motion.div
+            initial={reduceMotion ? undefined : { opacity: 0, scale: 0.96 }}
+            animate={reduceMotion ? undefined : { opacity: 1, scale: 1 }}
+            transition={{ duration: 0.6, ease: "easeOut", delay: 0.15 }}
+          >
+            <LineConsole reduceMotion={reduceMotion} />
+          </motion.div>
+        </div>
+
+        {/* Ticker */}
+        <div className="relative border-t border-white/10 bg-[#08110f] py-3.5">
+          <div className="flex overflow-hidden">
+            <div className="marquee-track flex shrink-0 items-center gap-10 whitespace-nowrap pr-10">
+              {[...TICKER, ...TICKER].map((t, i) => (
+                <span key={i} className="flex items-center gap-10 font-mono text-[11px] tracking-widest text-white/35">
+                  {t}
+                  <span className="text-emerald-400/40">◆</span>
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Capability grid */}
+      <section id="platform" className="mx-auto max-w-7xl px-5 py-24 sm:px-8">
+        <motion.div {...fadeUp} className="max-w-2xl">
+          <p className="font-mono text-xs font-medium tracking-widest text-primary">PLATFORM</p>
+          <h2 className="mt-3 font-outfit text-3xl font-bold tracking-tight sm:text-4xl">
+            Every station on the floor, one system.
+          </h2>
+          <p className="mt-4 text-base leading-relaxed text-muted-foreground">
+            Six operations teams share a single source of truth — no spreadsheets stitched
+            together after the fact.
+          </p>
+        </motion.div>
+
+        <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {MODULES.map((m, i) => (
+            <motion.div
+              key={m.title}
+              {...fadeUp}
+              transition={{ duration: 0.4, ease: "easeOut", delay: reduceMotion ? 0 : (i % 3) * 0.08 }}
+              className="rounded-lg border border-border bg-white p-6 shadow-sm dark:bg-card"
+            >
+              <div className="flex items-start justify-between">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent">
+                  <m.icon className="h-5 w-5 text-primary" />
+                </div>
+                {m.badge && (
+                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
+                    {m.badge}
+                  </span>
+                )}
+              </div>
+              <h3 className="mt-4 text-base font-semibold text-foreground">{m.title}</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{m.desc}</p>
+            </motion.div>
+          ))}
+        </div>
+
+        <motion.div {...fadeUp} className="mt-6 flex items-center gap-2.5 rounded-lg border border-dashed border-border px-5 py-4 text-sm text-muted-foreground">
+          <Sparkles className="h-4 w-4 shrink-0 text-primary" />
+          Premium plans add AI Automation, an AI specialist team, and Digital Twin simulation on top of every module above.
+        </motion.div>
+      </section>
+
+      {/* Pipeline */}
+      <section id="pipeline" className="bg-[#0a1412] py-24 text-white">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+          <motion.div {...fadeUp} className="max-w-2xl">
+            <p className="font-mono text-xs font-medium tracking-widest text-emerald-300">HOW IT WORKS</p>
+            <h2 className="mt-3 font-outfit text-3xl font-bold tracking-tight sm:text-4xl">
+              How ClearWave runs the floor.
+            </h2>
+            <p className="mt-4 text-base leading-relaxed text-white/55">
+              Every batch moves through the same six stages — and ClearWave tracks it at each one.
+            </p>
+          </motion.div>
+
+          <motion.div
+            {...fadeUp}
+            className="relative mt-10 aspect-[21/9] w-full overflow-hidden rounded-2xl sm:aspect-[3/1]"
+          >
+            <img
+              src={IMG.conveyor}
+              alt="Bottles moving along a beverage plant conveyor line"
+              width={1800}
+              height={771}
+              loading="lazy"
+              className="h-full w-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0a1412] via-[#0a1412]/30 to-transparent" />
+            <p className="absolute bottom-4 left-5 font-mono text-[11px] tracking-widest text-white/70">
+              RAW MATERIAL → SHIPPED CASE
+            </p>
+          </motion.div>
+
+          <div className="mt-14 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-6">
+            {PIPELINE.map((s, i) => (
+              <motion.div
+                key={s.n}
+                {...fadeUp}
+                transition={{ duration: 0.4, ease: "easeOut", delay: reduceMotion ? 0 : i * 0.06 }}
+                className="relative"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="font-mono text-sm font-semibold text-emerald-400">{s.n}</span>
+                  <div className="h-px flex-1 bg-white/10 lg:hidden" />
+                </div>
+                <h3 className="mt-3 text-sm font-semibold text-white">{s.title}</h3>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-white/50">{s.desc}</p>
+                {s.thumb && (
+                  <img
+                    src={s.thumb}
+                    alt="Pallets staged in a warehouse for outbound shipment"
+                    width={400}
+                    height={300}
+                    loading="lazy"
+                    className="mt-3 h-16 w-full rounded-md object-cover opacity-80"
+                  />
+                )}
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Roles */}
+      <section id="roles" className="mx-auto max-w-7xl px-5 py-24 sm:px-8">
+        <div className="grid gap-12 lg:grid-cols-2 lg:items-center lg:gap-16">
+          <motion.div {...fadeUp} className="order-2 lg:order-1">
+            <img
+              src={IMG.workers}
+              alt="Warehouse staff walking through a distribution aisle"
+              width={1400}
+              height={933}
+              loading="lazy"
+              className="aspect-[4/3] w-full rounded-2xl object-cover"
+            />
+          </motion.div>
+
+          <div className="order-1 lg:order-2">
+            <motion.div {...fadeUp}>
+              <p className="font-mono text-xs font-medium tracking-widest text-primary">ACCESS</p>
+              <h2 className="mt-3 font-outfit text-3xl font-bold tracking-tight sm:text-4xl">
+                Everyone sees exactly what their job needs.
+              </h2>
+              <p className="mt-4 text-base leading-relaxed text-muted-foreground">
+                ClearWave grants access by role, so the floor supervisor and the finance lead open
+                the same system to two different screens.
+              </p>
+            </motion.div>
+
+            <div className="mt-8 grid grid-cols-2 gap-3">
+              {ROLES.map((r, i) => (
+                <motion.div
+                  key={r.title}
+                  {...fadeUp}
+                  transition={{ duration: 0.4, ease: "easeOut", delay: reduceMotion ? 0 : i * 0.05 }}
+                  className="rounded-lg border border-border bg-white p-4 dark:bg-card"
+                >
+                  <r.icon className="h-4.5 w-4.5 text-primary" />
+                  <h3 className="mt-2.5 text-sm font-semibold text-foreground">{r.title}</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{r.desc}</p>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* CTA band */}
+      <section className="relative overflow-hidden bg-[#0a1412] py-24 text-white">
+        <img
+          src={IMG.factory}
+          alt=""
+          aria-hidden="true"
+          width={1800}
+          height={1200}
+          loading="lazy"
+          className="absolute inset-0 h-full w-full object-cover opacity-[0.14]"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#0a1412] via-[#0a1412]/95 to-[#0a1412]" />
+        <div className="relative mx-auto max-w-3xl px-5 text-center sm:px-8">
+          <motion.h2 {...fadeUp} className="font-outfit text-3xl font-bold tracking-tight sm:text-4xl">
+            Give your plant floor one source of truth.
+          </motion.h2>
+          <motion.p {...fadeUp} className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-white/55">
+            Set up your company and invite your team — production, quality, and inventory sync
+            from day one.
+          </motion.p>
+          <motion.div {...fadeUp} className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <Button size="lg" asChild>
+              <Link to="/register-company">
+                Register your company <ArrowRight className="h-4 w-4" />
+              </Link>
+            </Button>
+            <Button
+              size="lg"
+              variant="outline"
+              className="border-white/25 bg-white/5 text-white hover:bg-white/10 hover:text-white"
+              asChild
+            >
+              <Link to="/login">Sign in</Link>
+            </Button>
+          </motion.div>
+          <button
+            onClick={loginAsDemo}
+            className="mt-5 cursor-pointer text-sm text-white/50 underline-offset-4 transition-colors hover:text-emerald-300 hover:underline"
+          >
+            Explore instantly with demo access — no signup required
+          </button>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="border-t border-border bg-background">
+        <div className="mx-auto max-w-7xl px-5 py-14 sm:px-8">
+          <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary">
+                  <Droplets className="h-4 w-4 text-white" />
+                </div>
+                <span className="font-outfit text-sm font-bold">ClearWave</span>
+              </div>
+              <p className="mt-3 max-w-[220px] text-xs leading-relaxed text-muted-foreground">
+                Built for the modern beverage manufacturing industry.
+              </p>
+            </div>
+
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-foreground">Platform</p>
+              <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
+                {["Production", "Quality Control", "Inventory", "Logistics", "Workforce"].map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+            </div>
+
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-foreground">Account</p>
+              <ul className="mt-3 space-y-2 text-sm">
+                <li>
+                  <Link to="/login" className="text-muted-foreground hover:text-foreground">Sign in</Link>
+                </li>
+                <li>
+                  <Link to="/register-company" className="text-muted-foreground hover:text-foreground">Register your company</Link>
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-foreground">Legal</p>
+              <ul className="mt-3 space-y-2 text-sm">
+                <li><a href="#" className="text-muted-foreground hover:text-foreground">Terms of Use</a></li>
+                <li><a href="#" className="text-muted-foreground hover:text-foreground">Privacy Policy</a></li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="mt-12 border-t border-border pt-6 text-xs text-muted-foreground">
+            © {new Date().getFullYear()} ClearWave. All rights reserved.
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
