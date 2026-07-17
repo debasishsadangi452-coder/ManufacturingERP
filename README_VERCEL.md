@@ -1,6 +1,6 @@
 # Deploying to Vercel
 
-To successfully deploy the **brewmaster-ui** to Vercel, follow these settings in the Vercel Dashboard:
+To successfully deploy the **brewmaster-i** to Vercel, follow these settings in the Vercel Dashboard:
 
 ### 1. Project Settings
 - **Framework Preset**: Vite
