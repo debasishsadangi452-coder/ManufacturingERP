@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion, useInView, useReducedMotion } from "framer-motion";
 import {
   Droplets,
   Factory,
@@ -26,6 +26,8 @@ import {
   FileSpreadsheet,
   UserPlus,
   Minus,
+  Zap,
+  Link2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -56,7 +58,8 @@ const MODULE_GROUPS = [
         icon: Factory,
         title: "Production",
         badge: "Live",
-        desc: "Batch scheduling, work orders, and line performance tracked against OEE.",
+        desc: "Batch scheduling, work orders, and line performance tracked against OEE — the console you saw above, for real.",
+        size: "lg",
       },
       {
         icon: ClipboardCheck,
@@ -81,7 +84,8 @@ const MODULE_GROUPS = [
       {
         icon: TrendingUp,
         title: "Demand Projection",
-        desc: "AI-driven forecasting that turns real production data into a production plan.",
+        desc: "AI-driven forecasting that turns real production data into a production plan — no more guessing next month's run.",
+        size: "xl",
       },
     ],
   },
@@ -104,6 +108,13 @@ const MODULE_GROUPS = [
     label: "Intelligence",
     items: [
       {
+        icon: Sparkles,
+        title: "AI Team",
+        badge: "Premium AI",
+        desc: "Eight AI specialists working across every department — ask them anything, any time.",
+        size: "lg",
+      },
+      {
         icon: Gauge,
         title: "Digital Twin",
         desc: "The whole factory on one screen — revenue, batches, and machine health, live.",
@@ -112,13 +123,8 @@ const MODULE_GROUPS = [
         icon: Brain,
         title: "AI Automation",
         badge: "Premium AI",
-        desc: "Intelligent automation and predictive analytics across the plant floor.",
-      },
-      {
-        icon: Sparkles,
-        title: "AI Team",
-        badge: "Premium AI",
-        desc: "Eight AI specialists working across every department — ask them anything.",
+        desc: "Intelligent automation and predictive analytics across the plant floor — acting on the same data your team sees.",
+        size: "xl",
       },
     ],
   },
@@ -141,6 +147,29 @@ const MODULE_GROUPS = [
         desc: "Full history of system operations and user actions — who changed what, and when.",
       },
     ],
+  },
+];
+
+const WHY_US = [
+  {
+    icon: Droplets,
+    title: "Built for beverage manufacturing",
+    desc: "Carbonation, Brix, and pH aren't bolted on — they're first-class fields, because this is what the product was designed around.",
+  },
+  {
+    icon: Zap,
+    title: "Live, not lagging",
+    desc: "Every screen reads from the same data the floor just produced — not a spreadsheet someone updates at the end of the day.",
+  },
+  {
+    icon: Link2,
+    title: "Connects to QuickBooks",
+    desc: "Pull items, customers, and vendors straight from QuickBooks, then keep sales and procurement synced as you go.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Access that matches your org chart",
+    desc: "Six role levels mean the floor supervisor and the finance lead open the same system to two different, focused views.",
   },
 ];
 
@@ -305,6 +334,34 @@ const TICKER = [
   "RAW MATERIAL → SHIPPED CASE",
 ];
 
+function AnimatedStat({ value, reduceMotion }: { value: string; reduceMotion: boolean }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const isInView = useInView(ref, { once: true, margin: "-80px" });
+  const target = parseInt(value, 10);
+  const [display, setDisplay] = useState(reduceMotion ? target : 0);
+
+  useEffect(() => {
+    if (!isInView || reduceMotion) return;
+    let frame: number;
+    const start = performance.now();
+    const duration = 900;
+    const tick = (now: number) => {
+      const progress = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplay(Math.round(eased * target));
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [isInView, reduceMotion, target]);
+
+  return (
+    <p ref={ref} className="font-mono text-4xl font-bold tabular-nums text-white sm:text-5xl">
+      {display}
+    </p>
+  );
+}
+
 function LiveClock() {
   const [time, setTime] = useState(() => new Date());
   useEffect(() => {
@@ -462,6 +519,15 @@ export default function Landing() {
         transition: { duration: 0.5, ease: "easeOut" as const },
       };
 
+  const scaleIn = reduceMotion
+    ? {}
+    : {
+        initial: { opacity: 0, scale: 0.94 },
+        whileInView: { opacity: 1, scale: 1 },
+        viewport: { once: true, margin: "-80px" },
+        transition: { type: "spring" as const, stiffness: 140, damping: 18 },
+      };
+
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
       <style>{`
@@ -484,6 +550,7 @@ export default function Landing() {
 
           <nav className="hidden items-center gap-8 md:flex">
             <a href="#platform" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Platform</a>
+            <a href="#why-us" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Why us</a>
             <a href="#pipeline" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">How it works</a>
             <a href="#plans" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Plans</a>
             <a href="#faq" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">FAQ</a>
@@ -513,6 +580,7 @@ export default function Landing() {
           <div className="border-t border-border bg-background px-5 py-4 md:hidden">
             <div className="flex flex-col gap-4">
               <a href="#platform" onClick={() => setNavOpen(false)} className="text-sm font-medium">Platform</a>
+              <a href="#why-us" onClick={() => setNavOpen(false)} className="text-sm font-medium">Why us</a>
               <a href="#pipeline" onClick={() => setNavOpen(false)} className="text-sm font-medium">How it works</a>
               <a href="#roles" onClick={() => setNavOpen(false)} className="text-sm font-medium">For every role</a>
               <a href="#plans" onClick={() => setNavOpen(false)} className="text-sm font-medium">Plans</a>
@@ -548,11 +616,11 @@ export default function Landing() {
             <p className="font-mono text-xs font-medium tracking-widest text-emerald-300">
               OPERATIONS PLATFORM · BEVERAGE &amp; LIQUID MANUFACTURING
             </p>
-            <h1 className="mt-5 font-outfit text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.4rem]">
+            <h1 className="mt-5 font-outfit text-5xl font-bold leading-[1.05] tracking-tight sm:text-6xl lg:text-7xl">
               Production, quality, and inventory —{" "}
               <span className="text-emerald-300">synced to the second.</span>
             </h1>
-            <p className="mt-6 max-w-xl text-base leading-relaxed text-white/60 sm:text-lg">
+            <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/60 sm:text-xl">
               ClearWave is the ERP and MES built specifically for beverage and liquid manufacturing
               plants. Schedule batches, hold bad quality before it ships, and see every SKU's stock
               level without leaving the screen.
@@ -618,8 +686,8 @@ export default function Landing() {
           <div className="mx-auto grid max-w-7xl grid-cols-2 gap-y-8 px-5 py-10 sm:px-8 lg:grid-cols-4 lg:divide-x lg:divide-white/10">
             {STATS.map((s) => (
               <div key={s.label} className="text-center lg:px-6">
-                <p className="font-mono text-3xl font-bold tabular-nums text-white sm:text-4xl">{s.value}</p>
-                <p className="mt-1.5 text-xs text-white/45">{s.label}</p>
+                <AnimatedStat value={s.value} reduceMotion={reduceMotion} />
+                <p className="mt-2 text-sm text-white/45">{s.label}</p>
               </div>
             ))}
           </div>
@@ -630,60 +698,137 @@ export default function Landing() {
       <section id="platform" className="mx-auto max-w-7xl px-5 py-24 sm:px-8">
         <motion.div {...fadeUp} className="max-w-2xl">
           <p className="font-mono text-xs font-medium tracking-widest text-primary">PLATFORM</p>
-          <h2 className="mt-3 font-outfit text-3xl font-bold tracking-tight sm:text-4xl">
+          <h2 className="mt-3 font-outfit text-4xl font-bold tracking-tight sm:text-5xl">
             Every station on the floor, one system.
           </h2>
-          <p className="mt-4 text-base leading-relaxed text-muted-foreground">
+          <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
             Fourteen modules across operations, commerce, intelligence, and admin — all reading
             from the same data, so nothing gets stitched together by hand after the fact.
           </p>
         </motion.div>
 
-        <div className="mt-12 space-y-10">
+        <div className="mt-14 space-y-14">
           {MODULE_GROUPS.map((group) => (
             <div key={group.label}>
-              <p className="font-mono text-[11px] font-semibold tracking-widest text-muted-foreground/70">
+              <p className="font-mono text-xs font-semibold tracking-widest text-muted-foreground/70">
                 {group.label.toUpperCase()}
               </p>
-              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {group.items.map((m, i) => (
-                  <motion.div
-                    key={m.title}
-                    {...fadeUp}
-                    transition={{ duration: 0.4, ease: "easeOut" as const, delay: reduceMotion ? 0 : (i % 3) * 0.06 }}
-                    className="rounded-lg border border-border bg-white p-5 shadow-sm dark:bg-card"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent">
-                        <m.icon className="h-4.5 w-4.5 text-primary" />
-                      </div>
-                      {m.badge && (
-                        <span
-                          className={cn(
-                            "shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold",
-                            m.badge === "Premium AI"
-                              ? "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400"
-                              : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400"
-                          )}
-                        >
-                          {m.badge}
-                        </span>
+              <div
+                className={cn(
+                  "mt-5 grid gap-4",
+                  group.items.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-3"
+                )}
+              >
+                {group.items.map((m, i) => {
+                  const isLg = m.size === "lg" || group.items.length === 2;
+                  const isXl = m.size === "xl";
+                  const spotlight = isLg || isXl;
+                  const badgeEl = m.badge && (
+                    <span
+                      className={cn(
+                        "shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold",
+                        m.badge === "Premium AI"
+                          ? "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400"
+                          : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400"
                       )}
+                    >
+                      {m.badge}
+                    </span>
+                  );
+                  const iconBlock = (big: boolean) => (
+                    <div
+                      className={cn(
+                        "flex shrink-0 items-center justify-center rounded-xl transition-colors",
+                        spotlight
+                          ? "bg-primary text-white"
+                          : "bg-accent text-primary group-hover:bg-primary group-hover:text-white",
+                        big ? "h-14 w-14 lg:h-16 lg:w-16" : "h-11 w-11"
+                      )}
+                    >
+                      <m.icon className={big ? "h-7 w-7 lg:h-8 lg:w-8" : "h-5.5 w-5.5"} strokeWidth={spotlight ? 2.25 : 2} />
                     </div>
-                    <h3 className="mt-3.5 text-sm font-semibold text-foreground">{m.title}</h3>
-                    <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">{m.desc}</p>
-                  </motion.div>
-                ))}
+                  );
+
+                  return (
+                    <motion.div
+                      key={m.title}
+                      {...(spotlight ? scaleIn : fadeUp)}
+                      transition={
+                        spotlight
+                          ? { ...scaleIn.transition, delay: reduceMotion ? 0 : i * 0.05 }
+                          : { duration: 0.4, ease: "easeOut" as const, delay: reduceMotion ? 0 : (i % 3) * 0.06 }
+                      }
+                      className={cn(
+                        "group rounded-2xl border border-border bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl dark:bg-card",
+                        isLg && "lg:col-span-2",
+                        isXl && "lg:col-span-3 lg:flex lg:items-center lg:gap-6"
+                      )}
+                    >
+                      {isXl ? (
+                        <>
+                          {iconBlock(true)}
+                          <div className="mt-4 flex-1 lg:mt-0">
+                            <div className="flex flex-wrap items-center gap-2.5">
+                              <h3 className="text-xl font-bold text-foreground">{m.title}</h3>
+                              {badgeEl}
+                            </div>
+                            <p className="mt-1.5 text-base leading-relaxed text-muted-foreground">{m.desc}</p>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="flex items-start justify-between gap-3">
+                            {iconBlock(isLg)}
+                            {badgeEl}
+                          </div>
+                          <h3 className={cn("mt-4 font-bold text-foreground", isLg ? "text-xl" : "text-base")}>
+                            {m.title}
+                          </h3>
+                          <p className={cn("mt-2 leading-relaxed text-muted-foreground", isLg ? "text-base" : "text-sm")}>
+                            {m.desc}
+                          </p>
+                        </>
+                      )}
+                    </motion.div>
+                  );
+                })}
               </div>
             </div>
           ))}
         </div>
 
-        <motion.div {...fadeUp} className="mt-8 flex items-center gap-2.5 rounded-lg border border-dashed border-border px-5 py-4 text-sm text-muted-foreground">
-          <Sparkles className="h-4 w-4 shrink-0 text-primary" />
+        <motion.div {...fadeUp} className="mt-10 flex items-center gap-3 rounded-xl border border-dashed border-border px-6 py-5 text-base text-muted-foreground">
+          <Sparkles className="h-5 w-5 shrink-0 text-primary" />
           Every plan includes the full operations suite above. Premium AI additionally unlocks AI
           Automation and your AI specialist team.
         </motion.div>
+      </section>
+
+      {/* Why ClearWave */}
+      <section id="why-us" className="mx-auto max-w-7xl px-5 py-24 sm:px-8">
+        <motion.div {...fadeUp} className="max-w-2xl">
+          <p className="font-mono text-xs font-medium tracking-widest text-primary">WHY US</p>
+          <h2 className="mt-3 font-outfit text-4xl font-bold tracking-tight sm:text-5xl">
+            Why plants choose ClearWave.
+          </h2>
+        </motion.div>
+
+        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {WHY_US.map((w, i) => (
+            <motion.div
+              key={w.title}
+              {...scaleIn}
+              transition={{ ...scaleIn.transition, delay: reduceMotion ? 0 : i * 0.08 }}
+              className="group rounded-2xl border border-border bg-white p-6 transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl dark:bg-card"
+            >
+              <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-primary text-white transition-transform duration-300 group-hover:scale-110">
+                <w.icon className="h-7 w-7" strokeWidth={2.25} />
+              </div>
+              <h3 className="mt-5 text-lg font-bold text-foreground">{w.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{w.desc}</p>
+            </motion.div>
+          ))}
+        </div>
       </section>
 
       {/* Comparison table */}
@@ -691,10 +836,10 @@ export default function Landing() {
         <div className="mx-auto max-w-6xl px-5 sm:px-8">
           <motion.div {...fadeUp} className="max-w-2xl">
             <p className="font-mono text-xs font-medium tracking-widest text-primary">WHY IT MATTERS</p>
-            <h2 className="mt-3 font-outfit text-3xl font-bold tracking-tight sm:text-4xl">
+            <h2 className="mt-3 font-outfit text-4xl font-bold tracking-tight sm:text-5xl">
               Compared to the way most plants run today.
             </h2>
-            <p className="mt-4 text-base leading-relaxed text-muted-foreground">
+            <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
               Spreadsheets and disconnected tools don't fail loudly — they fail quietly, one
               missed update at a time. Here's what changes.
             </p>
@@ -719,18 +864,18 @@ export default function Landing() {
               <tbody>
                 {COMPARISON.map((row, i) => (
                   <tr key={row.label} className={i > 0 ? "border-t border-border" : undefined}>
-                    <th scope="row" className="px-5 py-4 text-left text-sm font-semibold text-foreground">
+                    <th scope="row" className="px-5 py-4 text-left text-base font-semibold text-foreground">
                       {row.label}
                     </th>
-                    <td className="px-5 py-4 text-sm text-muted-foreground">
+                    <td className="px-5 py-4 text-base text-muted-foreground">
                       <span className="flex items-start gap-2">
-                        <X className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/50" aria-hidden="true" />
+                        <X className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground/50" aria-hidden="true" />
                         {row.old}
                       </span>
                     </td>
-                    <td className="border-l border-border bg-accent/20 px-5 py-4 text-sm font-medium text-foreground">
+                    <td className="border-l border-border bg-accent/20 px-5 py-4 text-base font-medium text-foreground">
                       <span className="flex items-start gap-2">
-                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                        <Check className="mt-0.5 h-5 w-5 shrink-0 text-primary" strokeWidth={2.5} aria-hidden="true" />
                         {row.good}
                       </span>
                     </td>
@@ -750,10 +895,10 @@ export default function Landing() {
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
           <motion.div {...fadeUp} className="max-w-2xl">
             <p className="font-mono text-xs font-medium tracking-widest text-emerald-300">HOW IT WORKS</p>
-            <h2 className="mt-3 font-outfit text-3xl font-bold tracking-tight sm:text-4xl">
+            <h2 className="mt-3 font-outfit text-4xl font-bold tracking-tight sm:text-5xl">
               How ClearWave runs the floor.
             </h2>
-            <p className="mt-4 text-base leading-relaxed text-white/55">
+            <p className="mt-4 text-lg leading-relaxed text-white/55">
               Every batch moves through the same six stages — and ClearWave tracks it at each one.
             </p>
           </motion.div>
@@ -823,10 +968,10 @@ export default function Landing() {
           <div className="order-1 lg:order-2">
             <motion.div {...fadeUp}>
               <p className="font-mono text-xs font-medium tracking-widest text-primary">ACCESS</p>
-              <h2 className="mt-3 font-outfit text-3xl font-bold tracking-tight sm:text-4xl">
+              <h2 className="mt-3 font-outfit text-4xl font-bold tracking-tight sm:text-5xl">
                 Everyone sees exactly what their job needs.
               </h2>
-              <p className="mt-4 text-base leading-relaxed text-muted-foreground">
+              <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
                 ClearWave grants access by role, so the floor supervisor and the finance lead open
                 the same system to two different screens.
               </p>
@@ -838,11 +983,13 @@ export default function Landing() {
                   key={r.title}
                   {...fadeUp}
                   transition={{ duration: 0.4, ease: "easeOut" as const, delay: reduceMotion ? 0 : i * 0.05 }}
-                  className="rounded-lg border border-border bg-white p-4 dark:bg-card"
+                  className="group rounded-xl border border-border bg-white p-5 transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-lg dark:bg-card"
                 >
-                  <r.icon className="h-4.5 w-4.5 text-primary" />
-                  <h3 className="mt-2.5 text-sm font-semibold text-foreground">{r.title}</h3>
-                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{r.desc}</p>
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent text-primary transition-colors duration-300 group-hover:bg-primary group-hover:text-white">
+                    <r.icon className="h-5 w-5" strokeWidth={2.25} />
+                  </div>
+                  <h3 className="mt-3 text-base font-bold text-foreground">{r.title}</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{r.desc}</p>
                 </motion.div>
               ))}
             </div>
@@ -855,10 +1002,10 @@ export default function Landing() {
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
           <motion.div {...fadeUp} className="max-w-2xl">
             <p className="font-mono text-xs font-medium tracking-widest text-primary">PLANS</p>
-            <h2 className="mt-3 font-outfit text-3xl font-bold tracking-tight sm:text-4xl">
+            <h2 className="mt-3 font-outfit text-4xl font-bold tracking-tight sm:text-5xl">
               Plans that scale with your plant.
             </h2>
-            <p className="mt-4 text-base leading-relaxed text-muted-foreground">
+            <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
               Every plan includes the full operations suite. Seats, warehouses, and production
               lines scale by tier — exact limits are shown when you set up your company.
             </p>
@@ -881,9 +1028,9 @@ export default function Landing() {
                         p.highlight ? "bg-accent/40" : "bg-muted/50"
                       )}
                     >
-                      <span className={cn("flex items-center gap-1.5 text-sm font-bold", p.highlight ? "text-primary" : "text-foreground")}>
+                      <span className={cn("flex items-center gap-1.5 text-base font-bold", p.highlight ? "text-primary" : "text-foreground")}>
                         {p.name}
-                        {p.highlight && <Sparkles className="h-3.5 w-3.5" />}
+                        {p.highlight && <Sparkles className="h-4 w-4" strokeWidth={2.25} />}
                       </span>
                       <span className="mt-1 block text-xs font-normal normal-case tracking-normal text-muted-foreground">
                         {p.desc}
@@ -895,7 +1042,7 @@ export default function Landing() {
               <tbody>
                 {PLAN_ROWS.map((row, i) => (
                   <tr key={row.label} className={i > 0 ? "border-t border-border" : undefined}>
-                    <th scope="row" className="px-5 py-4 text-left text-sm font-medium text-foreground">
+                    <th scope="row" className="px-5 py-4 text-left text-base font-medium text-foreground">
                       {row.label}
                     </th>
                     {row.included.map((yes, ci) => (
@@ -907,9 +1054,9 @@ export default function Landing() {
                         )}
                       >
                         {yes ? (
-                          <Check className="h-4 w-4 text-primary" aria-label="Included" />
+                          <Check className="h-5 w-5 text-primary" strokeWidth={2.5} aria-label="Included" />
                         ) : (
-                          <Minus className="h-4 w-4 text-muted-foreground/40" aria-label="Not included" />
+                          <Minus className="h-5 w-5 text-muted-foreground/40" aria-label="Not included" />
                         )}
                       </td>
                     ))}
@@ -939,10 +1086,10 @@ export default function Landing() {
       <section className="mx-auto max-w-7xl px-5 py-24 sm:px-8">
         <motion.div {...fadeUp} className="max-w-2xl">
           <p className="font-mono text-xs font-medium tracking-widest text-primary">GETTING STARTED</p>
-          <h2 className="mt-3 font-outfit text-3xl font-bold tracking-tight sm:text-4xl">
+          <h2 className="mt-3 font-outfit text-4xl font-bold tracking-tight sm:text-5xl">
             From sign-up to live, in four steps.
           </h2>
-          <p className="mt-4 text-base leading-relaxed text-muted-foreground">
+          <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
             No migration project. No IT ticket. Your team registers, picks a plan, and starts
             working.
           </p>
@@ -953,18 +1100,26 @@ export default function Landing() {
             <motion.div
               key={s.title}
               {...fadeUp}
-              transition={{ duration: 0.4, ease: "easeOut" as const, delay: reduceMotion ? 0 : i * 0.08 }}
-              className="relative"
+              transition={{ duration: 0.4, ease: "easeOut" as const, delay: reduceMotion ? 0 : i * 0.1 }}
+              className="group relative"
             >
               <div className="flex items-center gap-3">
-                <span className="font-mono text-sm font-semibold text-primary">0{i + 1}</span>
-                <div className="h-px flex-1 bg-border" />
+                <span className="font-mono text-base font-bold text-primary">0{i + 1}</span>
+                <div className="h-px flex-1 origin-left overflow-hidden bg-border">
+                  <motion.div
+                    initial={reduceMotion ? undefined : { scaleX: 0 }}
+                    whileInView={reduceMotion ? undefined : { scaleX: 1 }}
+                    viewport={{ once: true, margin: "-80px" }}
+                    transition={{ duration: 0.6, ease: "easeOut" as const, delay: reduceMotion ? 0 : 0.2 + i * 0.1 }}
+                    className="h-full w-full origin-left bg-primary"
+                  />
+                </div>
               </div>
-              <div className="mt-4 flex h-10 w-10 items-center justify-center rounded-lg bg-accent">
-                <s.icon className="h-5 w-5 text-primary" />
+              <div className="mt-4 flex h-12 w-12 items-center justify-center rounded-xl bg-accent text-primary transition-colors duration-300 group-hover:bg-primary group-hover:text-white">
+                <s.icon className="h-6 w-6" strokeWidth={2.25} />
               </div>
-              <h3 className="mt-3.5 text-sm font-semibold text-foreground">{s.title}</h3>
-              <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">{s.desc}</p>
+              <h3 className="mt-4 text-lg font-bold text-foreground">{s.title}</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{s.desc}</p>
             </motion.div>
           ))}
         </div>
@@ -975,7 +1130,7 @@ export default function Landing() {
         <div className="mx-auto max-w-3xl px-5 sm:px-8">
           <motion.div {...fadeUp} className="text-center">
             <p className="font-mono text-xs font-medium tracking-widest text-primary">FAQ</p>
-            <h2 className="mt-3 font-outfit text-3xl font-bold tracking-tight sm:text-4xl">
+            <h2 className="mt-3 font-outfit text-4xl font-bold tracking-tight sm:text-5xl">
               Questions worth asking before you switch.
             </h2>
           </motion.div>
@@ -984,10 +1139,10 @@ export default function Landing() {
             <Accordion type="single" collapsible>
               {FAQ.map((item, i) => (
                 <AccordionItem key={item.q} value={`item-${i}`}>
-                  <AccordionTrigger className="text-left text-sm font-semibold text-foreground hover:no-underline">
+                  <AccordionTrigger className="text-left text-base font-semibold text-foreground hover:no-underline">
                     {item.q}
                   </AccordionTrigger>
-                  <AccordionContent className="text-sm leading-relaxed text-muted-foreground">
+                  <AccordionContent className="text-base leading-relaxed text-muted-foreground">
                     {item.a}
                   </AccordionContent>
                 </AccordionItem>
@@ -1010,7 +1165,7 @@ export default function Landing() {
         />
         <div className="absolute inset-0 bg-gradient-to-b from-[#0a1412] via-[#0a1412]/95 to-[#0a1412]" />
         <div className="relative mx-auto max-w-3xl px-5 text-center sm:px-8">
-          <motion.h2 {...fadeUp} className="font-outfit text-3xl font-bold tracking-tight sm:text-4xl">
+          <motion.h2 {...fadeUp} className="font-outfit text-4xl font-bold tracking-tight sm:text-5xl">
             Give your plant floor one source of truth.
           </motion.h2>
           <motion.p {...fadeUp} className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-white/55">
