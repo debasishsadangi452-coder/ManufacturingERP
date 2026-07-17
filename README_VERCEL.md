@@ -9,7 +9,7 @@ To successfully deploy the **brewmaster-ui** to Vercel, follow these settings in
 - **Output Directory**: `dist`
 
 ### 2. Environment Variables
-Ensure you add the following variable in the Vercel Dashboard:
+Ensure you add the following variabl in the Vercel Dashboard:
 - `VITE_API_URL`: Your backend API URL (e.g., `https://your-backend.up.railway.app`)
 
 ### 3. SPA Routing
