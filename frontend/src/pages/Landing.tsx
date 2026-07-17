@@ -21,8 +21,19 @@ import {
   TrendingUp,
   Brain,
   Gauge,
+  Building2,
+  ListChecks,
+  FileSpreadsheet,
+  UserPlus,
+  Minus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 
@@ -168,6 +179,78 @@ const COMPARISON = [
     label: "Reporting",
     old: "Rebuilt by hand every week",
     good: "Live dashboards that are always current",
+  },
+];
+
+const STATS = [
+  { value: "14", label: "Operational modules" },
+  { value: "6", label: "Role-based access levels" },
+  { value: "4", label: "Plan tiers" },
+  { value: "1", label: "Shared source of truth" },
+];
+
+const PLANS = [
+  { id: "starter", name: "Starter", desc: "For a single line getting off spreadsheets." },
+  { id: "standard", name: "Standard", desc: "For a growing plant with more than one team." },
+  { id: "professional", name: "Professional", desc: "For multi-line operations that need headroom." },
+  { id: "premium_ai", name: "Premium AI", desc: "Everything, plus AI Automation and your AI team.", highlight: true },
+];
+
+const PLAN_ROWS = [
+  { label: "Full 14-module operations suite", included: [true, true, true, true] },
+  { label: "Role-based access for your whole team", included: [true, true, true, true] },
+  { label: "Spreadsheet data import at setup", included: [true, true, true, true] },
+  { label: "AI Automation engine", included: [false, false, false, true] },
+  { label: "AI specialist team (8 agents)", included: [false, false, false, true] },
+];
+
+const STEPS = [
+  {
+    icon: Building2,
+    title: "Register your company",
+    desc: "Create your account and company profile in a couple of minutes.",
+  },
+  {
+    icon: ListChecks,
+    title: "Choose your plan",
+    desc: "Pick the tier that fits your plant today — Starter through Premium AI.",
+  },
+  {
+    icon: FileSpreadsheet,
+    title: "Import your data",
+    desc: "Download the Excel template, fill in items, vendors, customers, recipes, and lines, then upload it. Optional.",
+  },
+  {
+    icon: UserPlus,
+    title: "Invite your team",
+    desc: "Add each person by role — production, quality, store, sales, finance — and they're in.",
+  },
+];
+
+const FAQ = [
+  {
+    q: "Can we bring our existing spreadsheets?",
+    a: "Yes. Download the Excel template, fill in your items, vendors, customers, recipes, and production lines, then upload it during setup — no manual re-entry.",
+  },
+  {
+    q: "Who can see what?",
+    a: "Access is role-based. Production, quality, store, sales, finance, and admin each open the system to their own view.",
+  },
+  {
+    q: "Is there a record of who changed what?",
+    a: "Yes. Audit Logs record the full history of system operations and user actions.",
+  },
+  {
+    q: "What does Premium AI add?",
+    a: "An AI Automation engine and an eight-specialist AI team on call across every department — on top of the full operations suite every plan includes.",
+  },
+  {
+    q: "Can we try it before setting anything up?",
+    a: "Yes. Use demo access from the sign-in page to explore the live product — no signup required.",
+  },
+  {
+    q: "How do we grow into a bigger plan?",
+    a: "Seats, warehouses, and production lines scale by plan. Register your company and choose the plan that fits — you can grow into a larger tier as your plant does.",
   },
 ];
 
@@ -376,7 +459,7 @@ export default function Landing() {
         initial: { opacity: 0, y: 16 },
         whileInView: { opacity: 1, y: 0 },
         viewport: { once: true, margin: "-80px" },
-        transition: { duration: 0.5, ease: "easeOut" },
+        transition: { duration: 0.5, ease: "easeOut" as const },
       };
 
   return (
@@ -402,7 +485,8 @@ export default function Landing() {
           <nav className="hidden items-center gap-8 md:flex">
             <a href="#platform" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Platform</a>
             <a href="#pipeline" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">How it works</a>
-            <a href="#roles" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">For every role</a>
+            <a href="#plans" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Plans</a>
+            <a href="#faq" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">FAQ</a>
           </nav>
 
           <div className="hidden items-center gap-3 md:flex">
@@ -431,6 +515,8 @@ export default function Landing() {
               <a href="#platform" onClick={() => setNavOpen(false)} className="text-sm font-medium">Platform</a>
               <a href="#pipeline" onClick={() => setNavOpen(false)} className="text-sm font-medium">How it works</a>
               <a href="#roles" onClick={() => setNavOpen(false)} className="text-sm font-medium">For every role</a>
+              <a href="#plans" onClick={() => setNavOpen(false)} className="text-sm font-medium">Plans</a>
+              <a href="#faq" onClick={() => setNavOpen(false)} className="text-sm font-medium">FAQ</a>
               <div className="mt-2 flex flex-col gap-2">
                 <Button variant="outline" asChild>
                   <Link to="/login">Sign in</Link>
@@ -457,7 +543,7 @@ export default function Landing() {
           <motion.div
             initial={reduceMotion ? undefined : { opacity: 0, y: 16 }}
             animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, ease: "easeOut" }}
+            transition={{ duration: 0.6, ease: "easeOut" as const }}
           >
             <p className="font-mono text-xs font-medium tracking-widest text-emerald-300">
               OPERATIONS PLATFORM · BEVERAGE &amp; LIQUID MANUFACTURING
@@ -507,7 +593,7 @@ export default function Landing() {
           <motion.div
             initial={reduceMotion ? undefined : { opacity: 0, scale: 0.96 }}
             animate={reduceMotion ? undefined : { opacity: 1, scale: 1 }}
-            transition={{ duration: 0.6, ease: "easeOut", delay: 0.15 }}
+            transition={{ duration: 0.6, ease: "easeOut" as const, delay: 0.15 }}
           >
             <LineConsole reduceMotion={reduceMotion} />
           </motion.div>
@@ -524,6 +610,18 @@ export default function Landing() {
                 </span>
               ))}
             </div>
+          </div>
+        </div>
+
+        {/* Stats */}
+        <div className="relative border-t border-white/10 bg-[#08110f]">
+          <div className="mx-auto grid max-w-7xl grid-cols-2 gap-y-8 px-5 py-10 sm:px-8 lg:grid-cols-4 lg:divide-x lg:divide-white/10">
+            {STATS.map((s) => (
+              <div key={s.label} className="text-center lg:px-6">
+                <p className="font-mono text-3xl font-bold tabular-nums text-white sm:text-4xl">{s.value}</p>
+                <p className="mt-1.5 text-xs text-white/45">{s.label}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -552,7 +650,7 @@ export default function Landing() {
                   <motion.div
                     key={m.title}
                     {...fadeUp}
-                    transition={{ duration: 0.4, ease: "easeOut", delay: reduceMotion ? 0 : (i % 3) * 0.06 }}
+                    transition={{ duration: 0.4, ease: "easeOut" as const, delay: reduceMotion ? 0 : (i % 3) * 0.06 }}
                     className="rounded-lg border border-border bg-white p-5 shadow-sm dark:bg-card"
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -683,7 +781,7 @@ export default function Landing() {
               <motion.div
                 key={s.n}
                 {...fadeUp}
-                transition={{ duration: 0.4, ease: "easeOut", delay: reduceMotion ? 0 : i * 0.06 }}
+                transition={{ duration: 0.4, ease: "easeOut" as const, delay: reduceMotion ? 0 : i * 0.06 }}
                 className="relative"
               >
                 <div className="flex items-center gap-3">
@@ -739,7 +837,7 @@ export default function Landing() {
                 <motion.div
                   key={r.title}
                   {...fadeUp}
-                  transition={{ duration: 0.4, ease: "easeOut", delay: reduceMotion ? 0 : i * 0.05 }}
+                  transition={{ duration: 0.4, ease: "easeOut" as const, delay: reduceMotion ? 0 : i * 0.05 }}
                   className="rounded-lg border border-border bg-white p-4 dark:bg-card"
                 >
                   <r.icon className="h-4.5 w-4.5 text-primary" />
@@ -749,6 +847,153 @@ export default function Landing() {
               ))}
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* Plans */}
+      <section id="plans" className="bg-muted/40 py-24">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+          <motion.div {...fadeUp} className="max-w-2xl">
+            <p className="font-mono text-xs font-medium tracking-widest text-primary">PLANS</p>
+            <h2 className="mt-3 font-outfit text-3xl font-bold tracking-tight sm:text-4xl">
+              Plans that scale with your plant.
+            </h2>
+            <p className="mt-4 text-base leading-relaxed text-muted-foreground">
+              Every plan includes the full operations suite. Seats, warehouses, and production
+              lines scale by tier — exact limits are shown when you set up your company.
+            </p>
+          </motion.div>
+
+          <motion.div {...fadeUp} className="mt-10 -mx-5 overflow-x-auto px-5 sm:mx-0 sm:px-0">
+            <table className="w-full min-w-[760px] border-separate border-spacing-0 overflow-hidden rounded-xl border border-border bg-white dark:bg-card">
+              <caption className="sr-only">Feature comparison across ClearWave plan tiers</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className="border-b border-border bg-muted/50 px-5 py-4 text-left text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    &nbsp;
+                  </th>
+                  {PLANS.map((p) => (
+                    <th
+                      key={p.id}
+                      scope="col"
+                      className={cn(
+                        "border-b border-l border-border px-5 py-4 text-left",
+                        p.highlight ? "bg-accent/40" : "bg-muted/50"
+                      )}
+                    >
+                      <span className={cn("flex items-center gap-1.5 text-sm font-bold", p.highlight ? "text-primary" : "text-foreground")}>
+                        {p.name}
+                        {p.highlight && <Sparkles className="h-3.5 w-3.5" />}
+                      </span>
+                      <span className="mt-1 block text-xs font-normal normal-case tracking-normal text-muted-foreground">
+                        {p.desc}
+                      </span>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {PLAN_ROWS.map((row, i) => (
+                  <tr key={row.label} className={i > 0 ? "border-t border-border" : undefined}>
+                    <th scope="row" className="px-5 py-4 text-left text-sm font-medium text-foreground">
+                      {row.label}
+                    </th>
+                    {row.included.map((yes, ci) => (
+                      <td
+                        key={ci}
+                        className={cn(
+                          "border-l border-border px-5 py-4",
+                          PLANS[ci].highlight && "bg-accent/20"
+                        )}
+                      >
+                        {yes ? (
+                          <Check className="h-4 w-4 text-primary" aria-label="Included" />
+                        ) : (
+                          <Minus className="h-4 w-4 text-muted-foreground/40" aria-label="Not included" />
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </motion.div>
+          <p className="mt-3 font-mono text-[11px] tracking-wide text-muted-foreground/70 sm:hidden">
+            Swipe to compare all plans →
+          </p>
+
+          <motion.div {...fadeUp} className="mt-8 flex flex-wrap items-center gap-3">
+            <Button size="lg" asChild>
+              <Link to="/register-company">
+                Register your company <ArrowRight className="h-4 w-4" />
+              </Link>
+            </Button>
+            <Button size="lg" variant="outline" asChild>
+              <Link to="/login">Sign in</Link>
+            </Button>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* Getting started */}
+      <section className="mx-auto max-w-7xl px-5 py-24 sm:px-8">
+        <motion.div {...fadeUp} className="max-w-2xl">
+          <p className="font-mono text-xs font-medium tracking-widest text-primary">GETTING STARTED</p>
+          <h2 className="mt-3 font-outfit text-3xl font-bold tracking-tight sm:text-4xl">
+            From sign-up to live, in four steps.
+          </h2>
+          <p className="mt-4 text-base leading-relaxed text-muted-foreground">
+            No migration project. No IT ticket. Your team registers, picks a plan, and starts
+            working.
+          </p>
+        </motion.div>
+
+        <div className="mt-12 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+          {STEPS.map((s, i) => (
+            <motion.div
+              key={s.title}
+              {...fadeUp}
+              transition={{ duration: 0.4, ease: "easeOut" as const, delay: reduceMotion ? 0 : i * 0.08 }}
+              className="relative"
+            >
+              <div className="flex items-center gap-3">
+                <span className="font-mono text-sm font-semibold text-primary">0{i + 1}</span>
+                <div className="h-px flex-1 bg-border" />
+              </div>
+              <div className="mt-4 flex h-10 w-10 items-center justify-center rounded-lg bg-accent">
+                <s.icon className="h-5 w-5 text-primary" />
+              </div>
+              <h3 className="mt-3.5 text-sm font-semibold text-foreground">{s.title}</h3>
+              <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">{s.desc}</p>
+            </motion.div>
+          ))}
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section id="faq" className="bg-muted/40 py-24">
+        <div className="mx-auto max-w-3xl px-5 sm:px-8">
+          <motion.div {...fadeUp} className="text-center">
+            <p className="font-mono text-xs font-medium tracking-widest text-primary">FAQ</p>
+            <h2 className="mt-3 font-outfit text-3xl font-bold tracking-tight sm:text-4xl">
+              Questions worth asking before you switch.
+            </h2>
+          </motion.div>
+
+          <motion.div {...fadeUp} className="mt-10 rounded-xl border border-border bg-white px-6 dark:bg-card">
+            <Accordion type="single" collapsible>
+              {FAQ.map((item, i) => (
+                <AccordionItem key={item.q} value={`item-${i}`}>
+                  <AccordionTrigger className="text-left text-sm font-semibold text-foreground hover:no-underline">
+                    {item.q}
+                  </AccordionTrigger>
+                  <AccordionContent className="text-sm leading-relaxed text-muted-foreground">
+                    {item.a}
+                  </AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          </motion.div>
         </div>
       </section>
 
