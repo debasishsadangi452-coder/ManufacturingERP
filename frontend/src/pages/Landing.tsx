@@ -187,8 +187,8 @@ const MODULE_GROUPS = [
 const WHY_US = [
   {
     icon: Droplets,
-    title: "Built for beverage manufacturing",
-    desc: "Carbonation, Brix, and pH aren't bolted on — they're first-class fields, because this is what the product was designed around.",
+    title: "Deep, not generic",
+    desc: "Carbonation, Brix, and pH aren't bolted on for beverage plants — they're first-class fields. That same purpose-built depth is what ClearWave brings to manufacturing operations across industries.",
   },
   {
     icon: Zap,
@@ -648,16 +648,16 @@ export default function Landing() {
             transition={{ duration: 0.6, ease: "easeOut" as const }}
           >
             <p className="font-mono text-xs font-medium tracking-widest text-emerald-300">
-              OPERATIONS PLATFORM · BEVERAGE &amp; LIQUID MANUFACTURING
+              OPERATIONS PLATFORM · FOR EVERY MANUFACTURING INDUSTRY
             </p>
             <h1 className="mt-5 font-outfit text-5xl font-bold leading-[1.05] tracking-tight sm:text-6xl lg:text-7xl">
               Production, quality, and inventory —{" "}
               <span className="text-emerald-300">synced to the second.</span>
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/60 sm:text-xl">
-              ClearWave is the ERP and MES built specifically for beverage and liquid manufacturing
-              plants. Schedule batches, hold bad quality before it ships, and see every SKU's stock
-              level without leaving the screen.
+              ClearWave is the ERP and MES for manufacturing plants of every kind. Schedule batches,
+              hold bad quality before it ships, and see every SKU's stock level without leaving the
+              screen — with deep, purpose-built support for beverage and liquid production.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -740,10 +740,11 @@ export default function Landing() {
               The all-in-one system for running your plant floor.
             </h2>
             <p className="mt-5 text-lg leading-relaxed text-muted-foreground">
-              ClearWave is an all-in-one operations platform built for beverage and liquid
-              manufacturers. It gives your team one place to run production, quality, inventory,
-              procurement, logistics, workforce, and finance — instead of stitching it together
-              from spreadsheets and side tools.
+              ClearWave is an all-in-one operations platform for manufacturing businesses of every
+              kind — with deep, purpose-built support for beverage and liquid production. It gives
+              your team one place to run production, quality, inventory, procurement, logistics,
+              workforce, and finance — instead of stitching it together from spreadsheets and side
+              tools.
             </p>
             <div className="mt-10 flex items-center gap-10">
               {ABOUT_STATS.map((s) => (
@@ -1320,7 +1321,8 @@ export default function Landing() {
                 <span className="font-outfit text-sm font-bold">ClearWave</span>
               </div>
               <p className="mt-3 max-w-[220px] text-xs leading-relaxed text-muted-foreground">
-                Built for the modern beverage manufacturing industry.
+                Built for manufacturing industries everywhere — with deep roots in beverage and
+                liquid production.
               </p>
             </div>
 
