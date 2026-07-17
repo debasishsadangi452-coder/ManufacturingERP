@@ -10,7 +10,7 @@ To successfully deploy the **brewmaster-ui** to Vercel, follow these settings in
 
 ### 2. Environment Variables
 Ensure you add the following variabl in the Vercel Dashboard:
-- `VITE_API_URL`: Your backend API URL (e.g., `https://your-backend.up.railway.app`)
+- `VITE_API_URL`: Your backend API URL (e.g., `https://yor-backend.up.railway.app`)
 
 ### 3. SPA Routing
 I have added a `vercel.json` file to the root of the frontend directory. This handles the routing for the Single Page Application (SPA), preventing 404 errors when refreshing pages.
