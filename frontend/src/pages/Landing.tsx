@@ -48,7 +48,41 @@ const IMG = {
     "https://images.unsplash.com/photo-1672552226380-486fe900b322?q=80&w=1200&auto=format&fit=crop",
   workers:
     "https://images.unsplash.com/photo-1586528116022-aeda1613c63d?q=80&w=1400&auto=format&fit=crop",
+  team:
+    "https://images.unsplash.com/photo-1705579610984-910ad33fe2db?q=80&w=1400&auto=format&fit=crop",
 };
+
+const ABOUT_STATS = [
+  { value: "14", suffix: "+", label: "Operational Modules" },
+  { value: "6", suffix: "", label: "Role-Based Access Levels" },
+];
+
+const CATEGORY_CARDS = [
+  {
+    icon: Factory,
+    title: "Operations",
+    gradient: "from-violet-50 to-indigo-50",
+    desc: "Batch scheduling, quality holds, inventory, procurement, maintenance, and demand forecasting — six systems that run the floor every day.",
+  },
+  {
+    icon: Truck,
+    title: "Commerce",
+    gradient: "from-sky-50 to-blue-50",
+    desc: "Sales and logistics stay wired to real stock, so orders never outrun what's actually on the shelf.",
+  },
+  {
+    icon: Brain,
+    title: "Intelligence",
+    gradient: "from-rose-50 to-orange-50",
+    desc: "Digital Twin, AI Automation, and your AI specialist team turn production data into decisions.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Administration",
+    gradient: "from-emerald-50 to-teal-50",
+    desc: "Workforce, finance, and a full audit trail keep the business side as visible as the plant floor.",
+  },
+];
 
 const MODULE_GROUPS = [
   {
@@ -689,6 +723,84 @@ export default function Landing() {
                 <AnimatedStat value={s.value} reduceMotion={reduceMotion} />
                 <p className="mt-2 text-sm text-white/45">{s.label}</p>
               </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* About */}
+      <section className="mx-auto max-w-7xl px-5 py-24 sm:px-8">
+        <div className="grid gap-12 lg:grid-cols-2 lg:items-center lg:gap-16">
+          <motion.div {...fadeUp}>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/5 px-4 py-1.5 text-xs font-bold tracking-widest text-primary">
+              <Sparkles className="h-3.5 w-3.5" strokeWidth={2.5} />
+              ABOUT CLEARWAVE
+            </span>
+            <h2 className="mt-5 font-outfit text-4xl font-bold leading-tight tracking-tight text-foreground sm:text-5xl">
+              The all-in-one system for running your plant floor.
+            </h2>
+            <p className="mt-5 text-lg leading-relaxed text-muted-foreground">
+              ClearWave is an all-in-one operations platform built for beverage and liquid
+              manufacturers. It gives your team one place to run production, quality, inventory,
+              procurement, logistics, workforce, and finance — instead of stitching it together
+              from spreadsheets and side tools.
+            </p>
+            <div className="mt-10 flex items-center gap-10">
+              {ABOUT_STATS.map((s) => (
+                <div key={s.label}>
+                  <p className="font-outfit text-4xl font-bold text-foreground">
+                    {s.value}
+                    <span className="text-primary">{s.suffix}</span>
+                  </p>
+                  <p className="mt-1 text-sm text-muted-foreground">{s.label}</p>
+                </div>
+              ))}
+            </div>
+          </motion.div>
+
+          <motion.div {...scaleIn} className="overflow-hidden rounded-2xl shadow-xl">
+            <img
+              src={IMG.team}
+              alt="A team reviewing production data together on a laptop"
+              width={1400}
+              height={1050}
+              loading="lazy"
+              className="aspect-[4/3] w-full object-cover"
+            />
+          </motion.div>
+        </div>
+      </section>
+
+      {/* Core modules overview */}
+      <section className="bg-muted/30 py-24">
+        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+          <motion.div {...fadeUp} className="mx-auto max-w-2xl text-center">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-white px-4 py-1.5 text-xs font-bold tracking-widest text-primary">
+              <Sparkles className="h-3.5 w-3.5" strokeWidth={2.5} />
+              CORE MODULES
+            </span>
+            <h2 className="mx-auto mt-5 font-outfit text-4xl font-bold tracking-tight text-foreground sm:text-5xl">
+              Four pillars that run the business.
+            </h2>
+          </motion.div>
+
+          <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {CATEGORY_CARDS.map((c, i) => (
+              <motion.div
+                key={c.title}
+                {...scaleIn}
+                transition={{ ...scaleIn.transition, delay: reduceMotion ? 0 : i * 0.08 }}
+                className={cn(
+                  "rounded-2xl border border-border/60 bg-gradient-to-br p-7 text-center transition-transform duration-300 hover:-translate-y-1",
+                  c.gradient
+                )}
+              >
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-primary text-white shadow-md shadow-primary/20">
+                  <c.icon className="h-7 w-7" strokeWidth={2.25} />
+                </div>
+                <h3 className="mt-6 text-xl font-bold text-foreground">{c.title}</h3>
+                <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">{c.desc}</p>
+              </motion.div>
             ))}
           </div>
         </div>
