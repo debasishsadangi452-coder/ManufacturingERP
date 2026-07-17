@@ -16,6 +16,11 @@ import {
   Sparkles,
   Menu,
   X,
+  Check,
+  Wrench,
+  TrendingUp,
+  Brain,
+  Gauge,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
@@ -32,37 +37,137 @@ const IMG = {
     "https://images.unsplash.com/photo-1586528116022-aeda1613c63d?q=80&w=1400&auto=format&fit=crop",
 };
 
-const MODULES = [
+const MODULE_GROUPS = [
   {
-    icon: Factory,
-    title: "Production",
-    badge: "Live",
-    desc: "Schedule batches, monitor active lines, and track OEE against target in real time.",
+    label: "Operations",
+    items: [
+      {
+        icon: Factory,
+        title: "Production",
+        badge: "Live",
+        desc: "Batch scheduling, work orders, and line performance tracked against OEE.",
+      },
+      {
+        icon: ClipboardCheck,
+        title: "Quality Control",
+        desc: "Run carbonation, Brix, and pH tests, and hold non-conforming batches before they ship.",
+      },
+      {
+        icon: Package,
+        title: "Inventory",
+        desc: "Stock management and warehouse allocation across raw materials and finished goods.",
+      },
+      {
+        icon: ShoppingCart,
+        title: "Procurement",
+        desc: "Purchase orders, supplier management, and price catalogs from a single screen.",
+      },
+      {
+        icon: Wrench,
+        title: "Maintenance",
+        desc: "Equipment health, service schedules, and work orders before a line goes down.",
+      },
+      {
+        icon: TrendingUp,
+        title: "Demand Projection",
+        desc: "AI-driven forecasting that turns real production data into a production plan.",
+      },
+    ],
   },
   {
-    icon: ClipboardCheck,
-    title: "Quality Control",
-    desc: "Run carbonation, Brix, and pH tests, and hold non-conforming batches before they ship.",
+    label: "Commerce",
+    items: [
+      {
+        icon: BarChart3,
+        title: "Sales",
+        desc: "Orders, customers, and revenue tracking against real stock on hand.",
+      },
+      {
+        icon: Truck,
+        title: "Logistics",
+        desc: "Fleet coordination and delivery routing from the warehouse to the customer.",
+      },
+    ],
   },
   {
-    icon: Package,
-    title: "Inventory",
-    desc: "Track raw materials and finished goods across warehouses with low-stock alerts.",
+    label: "Intelligence",
+    items: [
+      {
+        icon: Gauge,
+        title: "Digital Twin",
+        desc: "The whole factory on one screen — revenue, batches, and machine health, live.",
+      },
+      {
+        icon: Brain,
+        title: "AI Automation",
+        badge: "Premium AI",
+        desc: "Intelligent automation and predictive analytics across the plant floor.",
+      },
+      {
+        icon: Sparkles,
+        title: "AI Team",
+        badge: "Premium AI",
+        desc: "Eight AI specialists working across every department — ask them anything.",
+      },
+    ],
   },
   {
-    icon: ShoppingCart,
-    title: "Procurement",
-    desc: "Manage suppliers, purchase orders, and price catalogs from a single screen.",
+    label: "Administration",
+    items: [
+      {
+        icon: Users,
+        title: "Workforce",
+        desc: "Shift scheduling, performance tracking, and an employee self-service portal.",
+      },
+      {
+        icon: DollarSign,
+        title: "Finance",
+        desc: "Budget, expenditure, P&L, and procurement spend by department.",
+      },
+      {
+        icon: ShieldCheck,
+        title: "Audit Logs",
+        desc: "Full history of system operations and user actions — who changed what, and when.",
+      },
+    ],
+  },
+];
+
+const COMPARISON = [
+  {
+    label: "Production & batch data",
+    old: "Updated by hand, hours behind the line",
+    good: "Live from the floor the moment a batch moves",
   },
   {
-    icon: Truck,
-    title: "Logistics",
-    desc: "Plan delivery routes and track shipments from the warehouse to the customer.",
+    label: "Quality holds",
+    old: "Tracked in a separate file — easy to miss",
+    good: "Blocks a batch automatically until it's cleared",
   },
   {
-    icon: Users,
-    title: "Workforce",
-    desc: "Schedule shifts, track performance, and give employees self-service access.",
+    label: "Stock levels",
+    old: "A different number in every spreadsheet",
+    good: "One number, updated the instant stock changes",
+  },
+  {
+    label: "Access control",
+    old: "Everyone sees everything, or nothing",
+    good: "Role-based — each team opens its own view",
+  },
+  {
+    label: "Change history",
+    old: "No record of who changed what, or when",
+    good: "Every action logged in a full audit trail",
+  },
+  {
+    label: "Demand planning",
+    old: "Guesswork and gut feel",
+    good: "AI-driven forecasting from real production data",
+  },
+  {
+    label: "Reporting",
+    old: "Rebuilt by hand every week",
+    good: "Live dashboards that are always current",
   },
 ];
 
@@ -431,39 +536,115 @@ export default function Landing() {
             Every station on the floor, one system.
           </h2>
           <p className="mt-4 text-base leading-relaxed text-muted-foreground">
-            Six operations teams share a single source of truth — no spreadsheets stitched
-            together after the fact.
+            Fourteen modules across operations, commerce, intelligence, and admin — all reading
+            from the same data, so nothing gets stitched together by hand after the fact.
           </p>
         </motion.div>
 
-        <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {MODULES.map((m, i) => (
-            <motion.div
-              key={m.title}
-              {...fadeUp}
-              transition={{ duration: 0.4, ease: "easeOut", delay: reduceMotion ? 0 : (i % 3) * 0.08 }}
-              className="rounded-lg border border-border bg-white p-6 shadow-sm dark:bg-card"
-            >
-              <div className="flex items-start justify-between">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent">
-                  <m.icon className="h-5 w-5 text-primary" />
-                </div>
-                {m.badge && (
-                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
-                    {m.badge}
-                  </span>
-                )}
+        <div className="mt-12 space-y-10">
+          {MODULE_GROUPS.map((group) => (
+            <div key={group.label}>
+              <p className="font-mono text-[11px] font-semibold tracking-widest text-muted-foreground/70">
+                {group.label.toUpperCase()}
+              </p>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {group.items.map((m, i) => (
+                  <motion.div
+                    key={m.title}
+                    {...fadeUp}
+                    transition={{ duration: 0.4, ease: "easeOut", delay: reduceMotion ? 0 : (i % 3) * 0.06 }}
+                    className="rounded-lg border border-border bg-white p-5 shadow-sm dark:bg-card"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent">
+                        <m.icon className="h-4.5 w-4.5 text-primary" />
+                      </div>
+                      {m.badge && (
+                        <span
+                          className={cn(
+                            "shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold",
+                            m.badge === "Premium AI"
+                              ? "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400"
+                              : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400"
+                          )}
+                        >
+                          {m.badge}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="mt-3.5 text-sm font-semibold text-foreground">{m.title}</h3>
+                    <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">{m.desc}</p>
+                  </motion.div>
+                ))}
               </div>
-              <h3 className="mt-4 text-base font-semibold text-foreground">{m.title}</h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{m.desc}</p>
-            </motion.div>
+            </div>
           ))}
         </div>
 
-        <motion.div {...fadeUp} className="mt-6 flex items-center gap-2.5 rounded-lg border border-dashed border-border px-5 py-4 text-sm text-muted-foreground">
+        <motion.div {...fadeUp} className="mt-8 flex items-center gap-2.5 rounded-lg border border-dashed border-border px-5 py-4 text-sm text-muted-foreground">
           <Sparkles className="h-4 w-4 shrink-0 text-primary" />
-          Premium plans add AI Automation, an AI specialist team, and Digital Twin simulation on top of every module above.
+          Every plan includes the full operations suite above. Premium AI additionally unlocks AI
+          Automation and your AI specialist team.
         </motion.div>
+      </section>
+
+      {/* Comparison table */}
+      <section className="bg-muted/40 py-24">
+        <div className="mx-auto max-w-6xl px-5 sm:px-8">
+          <motion.div {...fadeUp} className="max-w-2xl">
+            <p className="font-mono text-xs font-medium tracking-widest text-primary">WHY IT MATTERS</p>
+            <h2 className="mt-3 font-outfit text-3xl font-bold tracking-tight sm:text-4xl">
+              Compared to the way most plants run today.
+            </h2>
+            <p className="mt-4 text-base leading-relaxed text-muted-foreground">
+              Spreadsheets and disconnected tools don't fail loudly — they fail quietly, one
+              missed update at a time. Here's what changes.
+            </p>
+          </motion.div>
+
+          <motion.div {...fadeUp} className="mt-10 -mx-5 overflow-x-auto px-5 sm:mx-0 sm:px-0">
+            <table className="w-full min-w-[720px] border-separate border-spacing-0 overflow-hidden rounded-xl border border-border bg-white dark:bg-card">
+              <caption className="sr-only">Comparison of spreadsheets versus ClearWave by capability</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className="w-1/3 border-b border-border bg-muted/50 px-5 py-4 text-left text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Capability
+                  </th>
+                  <th scope="col" className="w-1/3 border-b border-border bg-muted/50 px-5 py-4 text-left text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Spreadsheets &amp; disconnected tools
+                  </th>
+                  <th scope="col" className="w-1/3 border-b border-l border-border bg-accent/40 px-5 py-4 text-left text-xs font-bold uppercase tracking-wider text-primary">
+                    ClearWave
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {COMPARISON.map((row, i) => (
+                  <tr key={row.label} className={i > 0 ? "border-t border-border" : undefined}>
+                    <th scope="row" className="px-5 py-4 text-left text-sm font-semibold text-foreground">
+                      {row.label}
+                    </th>
+                    <td className="px-5 py-4 text-sm text-muted-foreground">
+                      <span className="flex items-start gap-2">
+                        <X className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/50" aria-hidden="true" />
+                        {row.old}
+                      </span>
+                    </td>
+                    <td className="border-l border-border bg-accent/20 px-5 py-4 text-sm font-medium text-foreground">
+                      <span className="flex items-start gap-2">
+                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                        {row.good}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </motion.div>
+          <p className="mt-3 font-mono text-[11px] tracking-wide text-muted-foreground/70 sm:hidden">
+            Swipe to see the full comparison →
+          </p>
+        </div>
       </section>
 
       {/* Pipeline */}
