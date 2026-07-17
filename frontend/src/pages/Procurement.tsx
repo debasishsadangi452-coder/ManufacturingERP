@@ -50,12 +50,11 @@ import api, {
   createPurchaseOrder,
   approvePurchaseOrder,
   getItems,
+  updateItem,
   getWarehouses,
-  getVendorPrices,
   createPurchaseOrderItem,
   requestPurchaseOrderApproval,
   createGoodsReceipt,
-  createVendorPrice,
 } from "@/lib/api";
 
 const statusConfig: Record<string, { label: string; color: string }> = {
@@ -109,17 +108,15 @@ export default function Procurement() {
     payment_terms: "net30",
   });
 
-  // Price modal
-  const [showAddPriceModal, setShowAddPriceModal] = useState(false);
-  const [newPrice, setNewPrice] = useState({ vendor: "", item: "", unit_price: "", lead_time: "7" });
   const [approvingOrderId, setApprovingOrderId] = useState<number | null>(null);
+  // Catalogue: inline per-item cost editing (itemId -> draft value)
+  const [editingCost, setEditingCost] = useState<Record<number, string>>({});
 
   // Queries
   const { data: vendors = [], isLoading: vendorsLoading } = useQuery({ queryKey: ["vendors"], queryFn: async () => (await getVendors()).data });
   const { data: purchaseOrders = [], isLoading: ordersLoading } = useQuery({ queryKey: ["purchase-orders"], queryFn: async () => (await getPurchaseOrders()).data });
   const { data: items = [] } = useQuery({ queryKey: ["items"], queryFn: async () => (await getItems()).data });
   const { data: warehouses = [] } = useQuery({ queryKey: ["warehouses"], queryFn: async () => (await getWarehouses()).data });
-  const { data: vendorPrices = [] } = useQuery({ queryKey: ["vendor-prices"], queryFn: async () => (await getVendorPrices()).data });
 
   // Procurement department budget (top panel)
   const { data: procurementBudgets = [] } = useQuery({
@@ -143,9 +140,11 @@ export default function Procurement() {
     onError: () => toast.error("Failed to update budget"),
   });
 
-  const getCatalogPrice = (vendorId: string, itemId: string) => {
-    const match = vendorPrices.find((p: any) => p.vendor?.toString() === vendorId && p.item?.toString() === itemId);
-    return match ? parseFloat(match.unit_price || match.price || 0) : 0;
+  // Catalogue price is a per-item cost, independent of vendor. Whatever vendor
+  // is chosen on the PO, the item's own catalogue/purchase cost is used.
+  const getCatalogPrice = (itemId: string) => {
+    const item = items.find((i: any) => i.id?.toString() === itemId);
+    return item ? parseFloat(item.purchase_cost || 0) : 0;
   };
 
   const orderTotal = newOrder.items.reduce((s, it) => s + it.quantity * it.unit_price, 0);
@@ -218,16 +217,36 @@ export default function Procurement() {
     onError: () => toast.error("Failed to add vendor"),
   });
 
-  const createPriceMutation = useMutation({
-    mutationFn: (data: any) => createVendorPrice(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["vendor-prices"] });
-      toast.success("Price entry added");
-      setShowAddPriceModal(false);
-      setNewPrice({ vendor: "", item: "", unit_price: "", lead_time: "7" });
+  // Catalogue is a per-item cost stored on the item itself (no vendor).
+  const updateItemCostMutation = useMutation({
+    mutationFn: ({ id, purchase_cost }: { id: number; purchase_cost: number }) =>
+      updateItem(id, { purchase_cost }),
+    onSuccess: (_res, vars) => {
+      queryClient.invalidateQueries({ queryKey: ["items"] });
+      setEditingCost((prev) => {
+        const next = { ...prev };
+        delete next[vars.id];
+        return next;
+      });
+      // The backend auto-mirrors item changes to QuickBooks when connected,
+      // so the new PurchaseCost is pushed to the linked QB item.
+      toast.success("Catalogue price updated", {
+        description: "Synced to QuickBooks if connected.",
+      });
     },
-    onError: () => toast.error("Failed to add price"),
+    onError: () => toast.error("Failed to update catalogue price"),
   });
+
+  const saveItemCost = (item: any) => {
+    const raw = editingCost[item.id];
+    if (raw === undefined) return;
+    const value = parseFloat(raw);
+    if (isNaN(value) || value < 0) {
+      toast.error("Enter a valid price");
+      return;
+    }
+    updateItemCostMutation.mutate({ id: item.id, purchase_cost: value });
+  };
 
   const handleExport = () => {
     const rows = [
@@ -403,11 +422,7 @@ export default function Procurement() {
               <Button size="sm" onClick={() => setShowAddVendorModal(true)} className="h-8 text-xs gap-1.5 bg-primary hover:bg-primary/90">
                 <Plus className="h-3.5 w-3.5" /> Add Vendor
               </Button>
-            ) : activeTab === "prices" ? (
-              <Button size="sm" onClick={() => setShowAddPriceModal(true)} className="h-8 text-xs gap-1.5 bg-primary hover:bg-primary/90">
-                <Plus className="h-3.5 w-3.5" /> Add Price
-              </Button>
-            ) : (
+            ) : activeTab === "prices" ? null : (
               <Button size="sm" onClick={() => setShowNewOrderModal(true)} className="h-8 text-xs gap-1.5 bg-primary hover:bg-primary/90">
                 <Plus className="h-3.5 w-3.5" /> New PO
               </Button>
@@ -558,45 +573,118 @@ export default function Procurement() {
           </div>
         )}
 
-        {/* ── CATALOG / PRICES TAB ── */}
+        {/* ── CATALOG / PRICES TAB (per-item cost, vendor-independent) ── */}
         {activeTab === "prices" && (
           <div className="bg-white dark:bg-card border border-border rounded-md shadow-sm overflow-hidden">
+            <div className="flex items-start gap-2 px-4 py-3 border-b border-border bg-muted/30">
+              <Tag className="h-4 w-4 text-primary mt-0.5 shrink-0" />
+              <p className="text-xs text-muted-foreground">
+                The catalogue price is each item's cost, independent of vendor. It's pulled from
+                QuickBooks, and editing it here pushes the updated cost back to the linked QuickBooks
+                item. When you create a purchase order, this price auto-fills as the cost — for
+                whichever vendor you choose — and can still be edited on the order.
+              </p>
+            </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm border-collapse">
                 <thead>
                   <tr className="border-b border-border bg-muted/40">
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Vendor</th>
                     <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Item / Material</th>
-                    <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">Unit Price</th>
-                    <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">Lead Time (days)</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Status</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">SKU</th>
+                    <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">Catalogue Cost</th>
+                    <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground w-40">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {vendorPrices.length === 0 && (
-                    <tr><td colSpan={5} className="px-4 py-10 text-center text-sm text-muted-foreground">
-                      No price entries. <button onClick={() => setShowAddPriceModal(true)} className="text-primary hover:underline">Add one</button>
+                  {items.filter((i: any) => i.category === "raw_material").length === 0 && (
+                    <tr><td colSpan={4} className="px-4 py-10 text-center text-sm text-muted-foreground">
+                      No raw-material items yet.
                     </td></tr>
                   )}
-                  {vendorPrices.map((p: any) => {
-                    const vendor = vendors.find((v: any) => v.id === (p.vendor?.id || p.vendor));
-                    const item = items.find((i: any) => i.id === (p.item?.id || p.item));
-                    return (
-                      <tr key={p.id} className="hover:bg-muted/30 transition-colors">
-                        <td className="px-4 py-3 font-medium text-foreground">{vendor?.name || `Vendor #${p.vendor}`}</td>
-                        <td className="px-4 py-3 text-muted-foreground">{item?.name || `Item #${p.item}`}</td>
-                        <td className="px-4 py-3 text-right font-semibold tabular-nums">${parseFloat(p.unit_price || p.price || 0).toFixed(2)}</td>
-                        <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{p.lead_time} days</td>
-                        <td className="px-4 py-3">
-                          <span className={cn("text-[10px] font-medium px-2 py-0.5 rounded border",
-                            p.is_active !== false ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-slate-100 text-slate-500 border-slate-200"
-                          )}>
-                            {p.is_active !== false ? "Active" : "Inactive"}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                  {items
+                    .filter((i: any) => i.category === "raw_material")
+                    .map((item: any) => {
+                      const isEditing = editingCost[item.id] !== undefined;
+                      const savedCost = parseFloat(item.purchase_cost || 0);
+                      return (
+                        <tr key={item.id} className="hover:bg-muted/30 transition-colors">
+                          <td className="px-4 py-3 font-medium text-foreground">{item.name}</td>
+                          <td className="px-4 py-3 text-muted-foreground">{item.sku || "—"}</td>
+                          <td className="px-4 py-3 text-right">
+                            {isEditing ? (
+                              <div className="flex items-center justify-end gap-1">
+                                <span className="text-muted-foreground">$</span>
+                                <Input
+                                  type="number"
+                                  step="0.01"
+                                  autoFocus
+                                  className="h-8 w-28 text-sm text-right"
+                                  value={editingCost[item.id]}
+                                  onChange={(e) =>
+                                    setEditingCost((prev) => ({ ...prev, [item.id]: e.target.value }))
+                                  }
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") saveItemCost(item);
+                                    if (e.key === "Escape")
+                                      setEditingCost((prev) => {
+                                        const n = { ...prev };
+                                        delete n[item.id];
+                                        return n;
+                                      });
+                                  }}
+                                />
+                              </div>
+                            ) : (
+                              <span className="font-semibold tabular-nums">
+                                ${savedCost.toFixed(2)}
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            {isEditing ? (
+                              <div className="flex items-center justify-end gap-1">
+                                <Button
+                                  size="sm"
+                                  className="h-8 gap-1 bg-primary hover:bg-primary/90"
+                                  disabled={updateItemCostMutation.isPending}
+                                  onClick={() => saveItemCost(item)}
+                                >
+                                  <CheckCircle className="h-3.5 w-3.5" /> Save
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-8"
+                                  onClick={() =>
+                                    setEditingCost((prev) => {
+                                      const n = { ...prev };
+                                      delete n[item.id];
+                                      return n;
+                                    })
+                                  }
+                                >
+                                  Cancel
+                                </Button>
+                              </div>
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-8 gap-1.5"
+                                onClick={() =>
+                                  setEditingCost((prev) => ({
+                                    ...prev,
+                                    [item.id]: savedCost ? String(savedCost) : "",
+                                  }))
+                                }
+                              >
+                                <Edit2 className="h-3.5 w-3.5" /> Edit price
+                              </Button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                 </tbody>
               </table>
             </div>
@@ -732,15 +820,15 @@ export default function Procurement() {
                     <Label className="text-xs font-medium">Add Line Item</Label>
                     <div className="flex gap-2">
                       <Select onValueChange={(val) => {
-                        const price = getCatalogPrice(newOrder.vendor, val);
+                        const price = getCatalogPrice(val);
                         setNewItem({ ...newItem, item: val, unit_price: price });
                       }} value={newItem.item}>
                         <SelectTrigger className="h-9 text-sm flex-1"><SelectValue placeholder="Item" /></SelectTrigger>
                         <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
-                          {items.map((i: any) => <SelectItem key={i.id} value={i.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">{i.name}</SelectItem>)}
+                          {items.filter((i: any) => i.category === "raw_material").map((i: any) => <SelectItem key={i.id} value={i.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">{i.name}</SelectItem>)}
                         </SelectContent>
                       </Select>
-                      <Input type="number" placeholder="Qty" className="h-9 text-sm w-20"
+                      <Input type="number" placeholder="Qty" className="h-9 text-sm w-16"
                         value={newItem.quantity || ""} onChange={(e) => setNewItem({ ...newItem, quantity: parseFloat(e.target.value) || 0 })} />
                       <Button type="button" size="icon" className="h-9 w-9 shrink-0 bg-primary hover:bg-primary/90"
                         onClick={() => {
@@ -750,6 +838,28 @@ export default function Procurement() {
                         }}>
                         <Plus className="h-4 w-4" />
                       </Button>
+                    </div>
+                    {/* Unit price — pre-filled from the catalogue, editable */}
+                    <div className="flex items-center gap-2 mt-2">
+                      <Label className="text-xs text-muted-foreground whitespace-nowrap">Unit Price ($)</Label>
+                      <div className="relative flex-1">
+                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">$</span>
+                        <Input
+                          type="number"
+                          step="0.01"
+                          placeholder="0.00"
+                          className="h-9 text-sm pl-5"
+                          value={newItem.unit_price || ""}
+                          onChange={(e) =>
+                            setNewItem({ ...newItem, unit_price: parseFloat(e.target.value) || 0 })
+                          }
+                        />
+                      </div>
+                      {newItem.item && (
+                        <span className="text-[11px] text-muted-foreground whitespace-nowrap">
+                          catalogue ${getCatalogPrice(newItem.item).toFixed(2)}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -766,9 +876,14 @@ export default function Procurement() {
                       )}
                       {newOrder.items.map((it, idx) => (
                         <div key={idx} className="flex items-center justify-between px-3 py-2 text-xs group">
-                          <span className="text-foreground">{items.find((i: any) => i.id.toString() === it.item)?.name || it.item}</span>
-                          <div className="flex items-center gap-3">
-                            <span className="tabular-nums text-muted-foreground">{it.quantity} units</span>
+                          <span className="text-foreground truncate mr-2">{items.find((i: any) => i.id.toString() === it.item)?.name || it.item}</span>
+                          <div className="flex items-center gap-3 shrink-0">
+                            <span className="tabular-nums text-muted-foreground">
+                              {it.quantity} × ${Number(it.unit_price || 0).toFixed(2)}
+                            </span>
+                            <span className="tabular-nums font-medium text-foreground w-14 text-right">
+                              ${(it.quantity * Number(it.unit_price || 0)).toFixed(2)}
+                            </span>
                             <button onClick={() => setNewOrder({ ...newOrder, items: newOrder.items.filter((_, i) => i !== idx) })}
                               className="text-muted-foreground hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity">
                               <X className="h-3.5 w-3.5" />
@@ -779,7 +894,9 @@ export default function Procurement() {
                     </div>
                     <div className="px-3 py-2 border-t border-border bg-muted/20 flex justify-between items-center">
                       <span className="text-xs text-muted-foreground">Estimated Total</span>
-                      <span className="text-sm font-semibold tabular-nums text-foreground">${orderTotal.toLocaleString()}</span>
+                      <span className="text-sm font-semibold tabular-nums text-foreground">
+                        ${orderTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
                     </div>
                   </div>
                   <Button className="w-full h-9 text-sm bg-primary hover:bg-primary/90 text-white"
@@ -923,62 +1040,6 @@ export default function Procurement() {
         )}
       </AnimatePresence>
 
-      {/* ── MODAL: Add Price Entry ── */}
-      <AnimatePresence>
-        {showAddPriceModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-            <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
-              className="w-full max-w-sm bg-white dark:bg-card border border-border rounded-md shadow-xl">
-              <div className="flex items-center justify-between p-5 border-b border-border">
-                <div>
-                  <h3 className="text-base font-semibold text-foreground">Add Catalog Price</h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">Set vendor unit price for an item</p>
-                </div>
-                <button onClick={() => setShowAddPriceModal(false)} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
-              </div>
-              <div className="p-5 space-y-4">
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-medium">Vendor *</Label>
-                  <Select value={newPrice.vendor} onValueChange={(v) => setNewPrice({ ...newPrice, vendor: v })}>
-                    <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Select vendor" /></SelectTrigger>
-                    <SelectContent>{vendors.map((v: any) => <SelectItem key={v.id} value={v.id.toString()}>{v.name}</SelectItem>)}</SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-medium">Item *</Label>
-                  <Select value={newPrice.item} onValueChange={(v) => setNewPrice({ ...newPrice, item: v })}>
-                    <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Select item" /></SelectTrigger>
-                    <SelectContent>{items.map((i: any) => <SelectItem key={i.id} value={i.id.toString()}>{i.name}</SelectItem>)}</SelectContent>
-                  </Select>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-medium">Unit Price ($) *</Label>
-                    <Input type="number" step="0.01" className="h-9 text-sm" placeholder="0.00"
-                      value={newPrice.unit_price} onChange={(e) => setNewPrice({ ...newPrice, unit_price: e.target.value })} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-medium">Lead Time (days)</Label>
-                    <Input type="number" className="h-9 text-sm" placeholder="7"
-                      value={newPrice.lead_time} onChange={(e) => setNewPrice({ ...newPrice, lead_time: e.target.value })} />
-                  </div>
-                </div>
-              </div>
-              <div className="flex gap-2 p-5 border-t border-border">
-                <Button variant="outline" className="flex-1 h-9 text-sm" onClick={() => setShowAddPriceModal(false)}>Cancel</Button>
-                <Button className="flex-1 h-9 text-sm bg-primary hover:bg-primary/90 text-white"
-                  disabled={!newPrice.vendor || !newPrice.item || !newPrice.unit_price || createPriceMutation.isPending}
-                  onClick={() => createPriceMutation.mutate({
-                    vendor: parseInt(newPrice.vendor), item: parseInt(newPrice.item),
-                    unit_price: parseFloat(newPrice.unit_price), lead_time: parseInt(newPrice.lead_time), is_active: true,
-                  })}>
-                  {createPriceMutation.isPending ? "Saving..." : "Add Price"}
-                </Button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
     </MainLayout>
   );
 }

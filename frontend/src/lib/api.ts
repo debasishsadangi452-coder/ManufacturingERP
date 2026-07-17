@@ -96,6 +96,7 @@ export const importCompanyData = (file: File) => {
 // Inventory
 export const getItems = () => api.get('/api/inventory/items/');
 export const createItem = (data: any) => api.post('/api/inventory/items/', data);
+export const updateItem = (id: number, data: any) => api.patch(`/api/inventory/items/${id}/`, data);
 export const getWarehouses = () => api.get('/api/inventory/warehouses/');
 export const createWarehouse = (data: any) => api.post('/api/inventory/warehouses/', data);
 export const getStock = () => api.get('/api/inventory/stock/');
@@ -108,6 +109,39 @@ export const deleteWarehouse = (id: number) => api.delete(`/api/inventory/wareho
 export const transferDeleteWarehouse = (id: number, destinationId: number) =>
     api.post(`/api/inventory/warehouses/${id}/transfer_delete/`, { destination_warehouse: destinationId });
 export const procureRequest = (id: number) => api.post(`/api/inventory/requests/${id}/procure/`);
+
+// QuickBooks Onboarding
+export const getOnboardingStatus = () => api.get('/api/inventory/onboarding/status/');
+export const getItemsToClassify = () => api.get('/api/inventory/onboarding/items_to_classify/');
+export const acknowledgeDisclaimer = () => api.post('/api/inventory/onboarding/acknowledge_disclaimer/');
+export const classifyItems = (classifications: any[]) =>
+    api.post('/api/inventory/onboarding/classify_items/', { classifications });
+export const markOnboardingComplete = () => api.post('/api/inventory/onboarding/mark_onboarding_complete/');
+// Sales → QuickBooks onboarding config
+export const completeBomSetup = () => api.post('/api/inventory/onboarding/complete_bom_setup/');
+export const getSalesQBConfig = () => api.get('/api/inventory/onboarding/sales_config/');
+export const updateSalesQBConfig = (data: {
+    customers_mapped?: boolean;
+    sale_trigger?: 'shipment' | 'confirmation';
+    default_doc_type?: 'invoice' | 'sales_receipt';
+    price_disclaimer_acknowledged?: boolean;
+}) => api.post('/api/inventory/onboarding/sales_config/', data);
+export const confirmCustomerMapping = () => api.post('/api/inventory/onboarding/confirm_customer_mapping/');
+export const completeSalesConfig = () => api.post('/api/inventory/onboarding/complete_sales_config/');
+export const getProcurementQBConfig = () => api.get('/api/inventory/onboarding/procurement_config/');
+export const updateProcurementQBConfig = (data: {
+    vendors_mapped?: boolean;
+    purchase_trigger?: 'goods_receipt' | 'po_creation';
+    cost_source?: 'po_price' | 'invoice_price';
+    payables_disclaimer_acknowledged?: boolean;
+}) => api.post('/api/inventory/onboarding/procurement_config/', data);
+export const confirmVendorMapping = () => api.post('/api/inventory/onboarding/confirm_vendor_mapping/');
+export const getBOMs = () => api.get('/api/inventory/bom/');
+export const createBOM = (data: { finished_good: number }) => api.post('/api/inventory/bom/', data);
+export const addBOMLine = (bomId: number, data: { raw_material_id: number; quantity: number; unit: string }) =>
+    api.post(`/api/inventory/bom/${bomId}/add_line/`, data);
+export const removeBOMLine = (bomId: number, lineId: number) =>
+    api.delete(`/api/inventory/bom/${bomId}/remove_line/`, { params: { line_id: lineId } });
 
 // Production
 export const getRecipes = () => api.get('/api/production/recipes/');
@@ -125,6 +159,8 @@ export const completeProductionOrder = (id: number) =>
 export const updateProductionOrder = (id: number, data: any) =>
     api.patch(`/api/production/production-orders/${id}/`, data);
 export const getProductionLines = () => api.get('/api/production/lines/');
+export const createProductionLine = (data: { name: string; location?: string; capacity?: number }) =>
+    api.post('/api/production/lines/', data);
 export const getProjectionDashboard = () => api.get('/api/production/projection/');
 
 // Procurement
@@ -277,6 +313,34 @@ export const markPayrollPaid = (id: number) => api.post(`/api/finance/payroll/${
 export const getFinancialSummary = () => api.get('/api/finance/summaries/');
 export const getFinanceDashboard = () => api.get('/api/finance/summaries/dashboard/');
 export const getOperationalCosts = () => api.get('/api/finance/operational-costs/');
+
+// QuickBooks Sandbox Integration
+export const getQuickBooksStatus = () => api.get('/api/quickbooks/status/');
+export const connectQuickBooks = (returnPath?: '/settings' | '/onboarding') =>
+    api.get('/api/quickbooks/connect/', { params: returnPath ? { return_path: returnPath } : undefined });
+export const disconnectQuickBooks = () => api.post('/api/quickbooks/disconnect/');
+export const syncQuickBooks = (sync_type: 'all' | 'company' | 'customers' | 'vendors' | 'items' | 'sales' | 'estimates' | 'invoices' | 'payments' = 'all') =>
+    api.post('/api/quickbooks/sync/', { sync_type });
+// Level 1 push: mirror ERP records into QuickBooks
+export const pushAllToQuickBooks = () => api.post('/api/quickbooks/push-all/');
+export const pushToQuickBooks = (entity_type: string, id: number) =>
+    api.post('/api/quickbooks/push/', { entity_type, id });
+
+// Invoices & Payments (Accounts Receivable)
+export const getInvoices = () => api.get('/api/sales/invoices/');
+export const generateInvoice = (salesOrderId: number, due_date?: string) =>
+    api.post(`/api/sales/sales-orders/${salesOrderId}/generate_invoice/`, due_date ? { due_date } : {});
+export const recordInvoicePayment = (
+    invoiceId: number,
+    payload: { amount: number; method?: string; reference?: string; payment_date?: string }
+) => api.post(`/api/sales/invoices/${invoiceId}/record_payment/`, payload);
+export const getCustomerPayments = () => api.get('/api/sales/payments/');
+
+// Vendor Bills (Accounts Payable)
+export const getBills = () => api.get('/api/procurement/bills/');
+export const createBillFromPO = (payload: {
+    purchase_order: number; bill_number?: string; bill_date?: string; due_date?: string;
+}) => api.post('/api/procurement/bills/from_purchase_order/', payload);
 
 // Core
 export const getNotifications = (role: string) => api.get(`/api/core/notifications/?role=${role}`);

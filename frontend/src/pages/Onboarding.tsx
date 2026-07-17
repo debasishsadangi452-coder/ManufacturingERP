@@ -8,6 +8,10 @@ import {
   completeOnboarding,
   register as registerUser,
   getUsers,
+  getQuickBooksStatus,
+  connectQuickBooks,
+  syncQuickBooks,
+  getOnboardingStatus,
 } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSubscription } from "@/contexts/SubscriptionContext";
@@ -34,6 +38,8 @@ import {
   ShieldCheck,
   UserPlus,
   Crown,
+  Cloud,
+  RefreshCw,
 } from "lucide-react";
 
 interface PlanInfo {
@@ -94,6 +100,10 @@ export default function Onboarding() {
   const [addingMember, setAddingMember] = useState(false);
   const [finishing, setFinishing] = useState(false);
 
+  // QuickBooks (development/sandbox account) integration state
+  const [quickBooks, setQuickBooks] = useState<any>(null);
+  const [qbBusy, setQbBusy] = useState(false);
+
   useEffect(() => {
     getSubscriptionPlans()
       .then((res) => setPlans(res.data.plans))
@@ -101,13 +111,40 @@ export default function Onboarding() {
       .finally(() => setPlansLoading(false));
   }, []);
 
+  // Show the result of the QuickBooks OAuth redirect, then clean the URL.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get("quickbooks");
+    if (!result) return;
+    if (result === "connected") {
+      toast.success("QuickBooks sandbox connected", {
+        description: "You can sync data now or finish setup first.",
+      });
+    } else {
+      toast.error("QuickBooks connection failed", {
+        description: "Please try again from this page or from Settings later.",
+      });
+    }
+    params.delete("quickbooks");
+    const query = params.toString();
+    window.history.replaceState({}, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+  }, []);
+
   const loadMembers = () =>
     getUsers()
       .then((res) => setMembers(res.data))
       .catch(() => toast.error("Failed to load team members"));
 
+  const loadQuickBooks = () =>
+    getQuickBooksStatus()
+      .then((res) => setQuickBooks(res.data))
+      .catch(() => setQuickBooks(null));
+
   useEffect(() => {
-    if (step === 2) loadMembers();
+    if (step === 2) {
+      loadMembers();
+      loadQuickBooks();
+    }
   }, [step]);
 
   const activePlan = useMemo(
@@ -172,12 +209,65 @@ export default function Onboarding() {
     }
   };
 
+  const handleQuickBooksConnect = async () => {
+    setQbBusy(true);
+    try {
+      // First complete the company onboarding
+      await completeOnboarding();
+      await refresh();
+
+      // Then connect to QB
+      const res = await connectQuickBooks("/settings");
+      window.location.href = res.data.authorization_url;
+    } catch (error: any) {
+      toast.error("Could not start QuickBooks connection", {
+        description: error.response?.data?.detail || "Check the sandbox credentials and try again.",
+      });
+      setQbBusy(false);
+    }
+  };
+
+  const handleQuickBooksSync = async () => {
+    setQbBusy(true);
+    try {
+      await syncQuickBooks("all");
+      await loadQuickBooks();
+      toast.success("QuickBooks sandbox data synced", {
+        description: "Customers, vendors and items were imported from your sandbox company.",
+      });
+    } catch (error: any) {
+      toast.error("QuickBooks sync failed", {
+        description: error.response?.data?.detail || "Please try again.",
+      });
+    } finally {
+      setQbBusy(false);
+    }
+  };
+
   const handleFinish = async () => {
     setFinishing(true);
     try {
       await completeOnboarding();
       await refresh();
       toast.success("Company setup complete. Welcome to ClearWave ERP!");
+
+      // Only route into QuickBooks onboarding if QB is actually connected and
+      // its onboarding isn't finished yet. Otherwise the plan wizard ends at
+      // the dashboard.
+      try {
+        const qb = await getQuickBooksStatus();
+        if (qb.data?.connected) {
+          const status = await getOnboardingStatus();
+          if (status.data?.status && status.data.status !== "completed") {
+            navigate("/quickbooks-onboarding", { replace: true });
+            return;
+          }
+        }
+      } catch (e) {
+        console.error('Could not check QB onboarding status:', e);
+      }
+
+      // Otherwise go to dashboard
       navigate("/");
     } catch (error: any) {
       toast.error("Could not complete setup", {
@@ -439,6 +529,59 @@ export default function Onboarding() {
             {/* Optional: bulk-import company data via Excel */}
             <div className="mt-8 rounded-2xl border border-border bg-card p-6">
               <CompanyDataImport />
+            </div>
+
+            {/* Optional: connect QuickBooks sandbox for accounting data */}
+            <div className="mt-8 rounded-2xl border border-border bg-card p-6">
+              <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                <div>
+                  <h2 className="flex items-center gap-2 text-sm font-semibold">
+                    <Cloud className="h-4 w-4 text-primary" />
+                    Connect QuickBooks
+                    <Badge variant="outline" className="uppercase">
+                      {quickBooks?.environment || "sandbox"}
+                    </Badge>
+                    {quickBooks?.connected && (
+                      <Badge className="bg-green-600 text-white hover:bg-green-600">
+                        <Check className="mr-1 h-3 w-3" />
+                        Connected
+                      </Badge>
+                    )}
+                  </h2>
+                  <p className="mt-1 max-w-xl text-xs text-muted-foreground">
+                    {quickBooks?.connected
+                      ? `Linked to ${quickBooks?.connection?.company_name || "your QuickBooks sandbox company"}. Sync now to import customers, vendors and items, or finish setup and sync later.`
+                      : "Optional — link your QuickBooks developer (sandbox) account to import customers, vendors and items into the ERP. You can also connect later from Settings."}
+                  </p>
+                  {quickBooks && !quickBooks.configured && (
+                    <p className="mt-1 text-xs text-destructive">
+                      QuickBooks sandbox credentials are not configured on the server.
+                    </p>
+                  )}
+                </div>
+                <div className="shrink-0">
+                  {quickBooks?.connected ? (
+                    <Button variant="outline" onClick={handleQuickBooksSync} disabled={qbBusy}>
+                      {qbBusy ? (
+                        <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Syncing...</>
+                      ) : (
+                        <><RefreshCw className="mr-2 h-4 w-4" />Sync sandbox data</>
+                      )}
+                    </Button>
+                  ) : (
+                    <Button
+                      onClick={handleQuickBooksConnect}
+                      disabled={qbBusy || (quickBooks ? !quickBooks.configured : false)}
+                    >
+                      {qbBusy ? (
+                        <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Redirecting...</>
+                      ) : (
+                        <><Cloud className="mr-2 h-4 w-4" />Connect QuickBooks Sandbox</>
+                      )}
+                    </Button>
+                  )}
+                </div>
+              </div>
             </div>
 
             <div className="mt-8 flex items-center justify-center gap-3">

@@ -53,6 +53,7 @@ import {
   completeProductionOrder,
   updateProductionOrder,
   getProductionLines,
+  createProductionLine,
   getMaintenanceTasks,
   getEquipment,
   getSalesOrders,
@@ -86,6 +87,8 @@ export default function Production() {
   const [selectedOrderToSchedule, setSelectedOrderToSchedule] = useState<any>(null);
   const [startingOrderId, setStartingOrderId] = useState<number | null>(null);
   const [completingOrderId, setCompletingOrderId] = useState<number | null>(null);
+  const [showAddLineModal, setShowAddLineModal] = useState(false);
+  const [newLine, setNewLine] = useState({ name: "", location: "Main Facility", capacity: "1000" });
   const [scheduleForm, setScheduleForm] = useState({
     line: "",
     start_time: format(new Date(), "yyyy-MM-dd'T'HH:mm"),
@@ -183,6 +186,22 @@ export default function Production() {
         : data?.product?.[0] || data?.non_field_errors?.[0] || "Something went wrong.";
       toast.error("Failed to create formula", { description: msg });
     }
+  });
+
+  const createLineMutation = useMutation({
+    mutationFn: (data: { name: string; location?: string; capacity?: number }) =>
+      createProductionLine(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['production-lines'] });
+      toast.success("Production Line Created", { description: "The line is now available for scheduling." });
+      setShowAddLineModal(false);
+      setNewLine({ name: "", location: "Main Facility", capacity: "1000" });
+    },
+    onError: (error: any) => {
+      const data = error?.response?.data;
+      const msg = data?.name?.[0] || data?.detail || error?.message || "Could not create line.";
+      toast.error("Failed to create line", { description: String(msg) });
+    },
   });
 
   const startOrderMutation = useMutation({
@@ -530,6 +549,31 @@ export default function Production() {
                         </div>
                       );
                     })}
+
+                    {/* Empty state — no production lines yet */}
+                    {lines.length === 0 && (
+                      <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
+                        <Factory className="h-10 w-10 text-muted-foreground/40" />
+                        <div>
+                          <p className="text-sm font-semibold text-foreground">No production lines yet</p>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            Add a production line to start scheduling batches.
+                          </p>
+                        </div>
+                        <Button size="sm" className="gap-2" onClick={() => setShowAddLineModal(true)}>
+                          <Plus className="h-4 w-4" /> Create Production Line
+                        </Button>
+                      </div>
+                    )}
+
+                    {/* Add-line row (always available when lines exist) */}
+                    {lines.length > 0 && (
+                      <div className="sticky left-0 flex items-center gap-2 px-6 py-3 bg-white dark:bg-slate-950">
+                        <Button size="sm" variant="outline" className="gap-2" onClick={() => setShowAddLineModal(true)}>
+                          <Plus className="h-4 w-4" /> Add Production Line
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1061,6 +1105,72 @@ export default function Production() {
                   </Button>
                 </div>
               </form>
+            </motion.div>
+          </div>
+        )}
+
+        {/* ── MODAL: Create Production Line ── */}
+        {showAddLineModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="w-full max-w-md bg-white dark:bg-slate-900 rounded-xl border border-border shadow-2xl"
+            >
+              <div className="flex items-center justify-between px-6 py-4 border-b border-border">
+                <div>
+                  <h3 className="text-sm font-semibold text-foreground">New Production Line</h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">Add a manufacturing line for scheduling</p>
+                </div>
+                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setShowAddLineModal(false)}>
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+              <div className="p-6 space-y-4">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium">Line Name *</Label>
+                  <Input
+                    placeholder="e.g. Line A"
+                    value={newLine.name}
+                    onChange={(e) => setNewLine({ ...newLine, name: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium">Location</Label>
+                  <Input
+                    placeholder="e.g. Main Facility"
+                    value={newLine.location}
+                    onChange={(e) => setNewLine({ ...newLine, location: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium">Capacity (units / hour)</Label>
+                  <Input
+                    type="number"
+                    placeholder="e.g. 1000"
+                    value={newLine.capacity}
+                    onChange={(e) => setNewLine({ ...newLine, capacity: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div className="flex gap-2 px-6 py-4 border-t border-border">
+                <Button variant="outline" className="flex-1" onClick={() => setShowAddLineModal(false)}>Cancel</Button>
+                <Button
+                  className="flex-1"
+                  disabled={!newLine.name.trim() || createLineMutation.isPending}
+                  onClick={() =>
+                    createLineMutation.mutate({
+                      name: newLine.name.trim(),
+                      location: newLine.location.trim() || "Main Facility",
+                      capacity: parseFloat(newLine.capacity) || 1000,
+                    })
+                  }
+                >
+                  {createLineMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                  Create Line
+                </Button>
+              </div>
             </motion.div>
           </div>
         )}

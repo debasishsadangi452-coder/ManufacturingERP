@@ -40,9 +40,9 @@ import { Progress } from '@/components/ui/progress';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { 
-  getCustomers, 
-  getSalesOrders, 
+import {
+  getCustomers,
+  getSalesOrders,
   createSalesOrder,
   getAvailableInventory,
   getSalesShipments,
@@ -50,18 +50,23 @@ import {
   fulfillOrder,
   markOrderReadyForProduction,
   partialFulfillOrder,
-  updateSalesShipment
+  updateSalesShipment,
+  getInvoices,
+  generateInvoice,
+  recordInvoicePayment
 } from "@/lib/api";
 import { useAuth } from '@/contexts/AuthContext';
 
 const Sales = () => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<'inventory' | 'orders' | 'crm' | 'logistics'>('inventory');
+  const [activeTab, setActiveTab] = useState<'inventory' | 'orders' | 'billing' | 'crm' | 'logistics'>('inventory');
   const [showCreateOrder, setShowCreateOrder] = useState(false);
   const [showAddCustomer, setShowAddCustomer] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [fulfillingOrderId, setFulfillingOrderId] = useState<number | null>(null);
+  const [payingInvoice, setPayingInvoice] = useState<any>(null);
+  const [payment, setPayment] = useState({ amount: "", method: "bank_transfer", reference: "" });
   
   // Form State for Sales Order
   const [newOrder, setNewOrder] = useState({
@@ -95,6 +100,11 @@ const Sales = () => {
   const { data: shipments = [] } = useQuery({
     queryKey: ['sales-shipments'],
     queryFn: async () => (await getSalesShipments()).data
+  });
+
+  const { data: invoices = [] } = useQuery({
+    queryKey: ['invoices'],
+    queryFn: async () => (await getInvoices()).data
   });
 
   // Mutations
@@ -148,6 +158,47 @@ const Sales = () => {
     },
     onSettled: () => { setFulfillingOrderId(null); },
   });
+
+  const generateInvoiceMutation = useMutation({
+    mutationFn: (orderId: number) => generateInvoice(orderId),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['invoices'] });
+      const inv = res.data;
+      toast.success(`Invoice INV-${inv.id} generated`, {
+        description: inv.quickbooks_id
+          ? `Synced to QuickBooks (#${inv.quickbooks_id})`
+          : "Invoice created; QuickBooks sync pending.",
+      });
+      setActiveTab('billing');
+    },
+    onError: (e: any) => {
+      toast.error("Could not generate invoice", { description: e?.response?.data?.error || "Try again." });
+    }
+  });
+
+  const recordPaymentMutation = useMutation({
+    mutationFn: ({ invoiceId, payload }: { invoiceId: number; payload: any }) =>
+      recordInvoicePayment(invoiceId, payload),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['invoices'] });
+      const inv = res.data?.invoice;
+      toast.success("Payment recorded", {
+        description: inv?.status === 'paid' ? `INV-${inv.id} is fully paid.` : `Balance due: $${inv?.balance_due}`,
+      });
+      setPayingInvoice(null);
+      setPayment({ amount: "", method: "bank_transfer", reference: "" });
+    },
+    onError: (e: any) => {
+      toast.error("Could not record payment", { description: e?.response?.data?.error || "Try again." });
+    }
+  });
+
+  const invoiceStatusColors: any = {
+    open: "bg-amber-500/10 text-amber-500 border-amber-500/20",
+    partial: "bg-blue-500/10 text-blue-500 border-blue-500/20",
+    paid: "bg-emerald-500/10 text-emerald-500 border-emerald-500/20",
+    cancelled: "bg-rose-500/10 text-rose-500 border-rose-500/20",
+  };
 
   const statusColors: any = {
     pending: "bg-amber-500/10 text-amber-500 border-amber-500/20",
@@ -212,6 +263,7 @@ const Sales = () => {
               {[
                 { id: 'inventory', label: 'Approved Stock', icon: Package },
                 { id: 'orders', label: 'Sales Orders', icon: ShoppingCart },
+                { id: 'billing', label: 'Invoices', icon: CreditCard },
                 { id: 'logistics', label: 'Market Logistics', icon: Truck },
                 { id: 'crm', label: 'Client Registry', icon: Users },
               ].map((tab) => (
@@ -360,7 +412,73 @@ const Sales = () => {
                                  </Button>
                                )}
                                {o.status === 'delivered' && (
-                                 <Badge variant="glass" className="text-emerald-500 border-emerald-500/20 font-semibold text-[9px] h-5 uppercase">Cycle Complete</Badge>
+                                 invoices.some((inv: any) => inv.sales_order === o.id && inv.status !== 'cancelled') ? (
+                                   <Badge variant="glass" className="text-emerald-500 border-emerald-500/20 font-semibold text-[9px] h-5 uppercase">Invoiced</Badge>
+                                 ) : (
+                                   <Button size="sm" className="h-8 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-[9px] uppercase tracking-widest"
+                                     disabled={generateInvoiceMutation.isPending}
+                                     onClick={() => generateInvoiceMutation.mutate(o.id)}>
+                                     Generate Invoice
+                                   </Button>
+                                 )
+                               )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+               </Card>
+            </motion.div>
+          )}
+
+          {activeTab === 'billing' && (
+            <motion.div key="billing" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+               <Card variant="glass" className="overflow-hidden border-none shadow-none">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-slate-50/50 dark:bg-slate-900/50 border-b border-blue-50 dark:border-blue-900/10">
+                          <th className="px-6 py-4 text-xs font-medium text-slate-400">Invoice</th>
+                          <th className="px-6 py-4 text-xs font-medium text-slate-400">Customer</th>
+                          <th className="px-6 py-4 text-xs font-medium text-slate-400">Due Date</th>
+                          <th className="px-6 py-4 text-xs font-medium text-slate-400">Total</th>
+                          <th className="px-6 py-4 text-xs font-medium text-slate-400">Balance Due</th>
+                          <th className="px-6 py-4 text-xs font-medium text-slate-400">Status</th>
+                          <th className="px-6 py-4 text-xs font-medium text-slate-400">QuickBooks</th>
+                          <th className="px-6 py-4 text-xs font-medium text-slate-400 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-blue-50 dark:divide-blue-900/10">
+                        {invoices.length === 0 && (
+                          <tr><td colSpan={8} className="px-6 py-10 text-center text-xs font-bold uppercase tracking-wide text-slate-400">
+                            No invoices yet. Deliver a sales order and click "Generate Invoice".
+                          </td></tr>
+                        )}
+                        {invoices.map((inv: any) => (
+                          <tr key={inv.id} className="hover:bg-blue-50/20 dark:hover:bg-blue-900/10 transition-colors">
+                            <td className="px-6 py-5 font-semibold text-xs text-blue-600">
+                              INV-{inv.id}
+                              {inv.sales_order && <p className="text-[9px] font-bold text-slate-400 uppercase">SO-{inv.sales_order}</p>}
+                            </td>
+                            <td className="px-6 py-5 text-sm font-semibold text-foreground uppercase tracking-tight">{inv.customer_name}</td>
+                            <td className="px-6 py-5 text-xs font-bold text-slate-500">{inv.due_date || "—"}</td>
+                            <td className="px-6 py-5 text-sm font-semibold text-foreground">${parseFloat(inv.total_amount).toLocaleString()}</td>
+                            <td className="px-6 py-5 text-sm font-semibold text-foreground">${parseFloat(inv.balance_due).toLocaleString()}</td>
+                            <td className="px-6 py-5">
+                               <Badge className={cn("text-[9px] h-5 font-semibold uppercase", invoiceStatusColors[inv.status])}>{inv.status}</Badge>
+                            </td>
+                            <td className="px-6 py-5">
+                               <Badge variant="glass" className={cn("text-[9px] h-5 font-semibold uppercase", inv.quickbooks_id ? "text-emerald-500 border-emerald-500/20" : "text-slate-400")}>
+                                  {inv.quickbooks_id ? `Synced #${inv.quickbooks_id}` : "Not synced"}
+                               </Badge>
+                            </td>
+                            <td className="px-6 py-5 text-right">
+                               {(inv.status === 'open' || inv.status === 'partial') && (
+                                 <Button size="sm" className="h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[9px] uppercase tracking-widest"
+                                   onClick={() => { setPayingInvoice(inv); setPayment({ amount: String(inv.balance_due), method: "bank_transfer", reference: "" }); }}>
+                                   Record Payment
+                                 </Button>
                                )}
                             </td>
                           </tr>
@@ -465,6 +583,67 @@ const Sales = () => {
           )}
         </AnimatePresence>
       </div>
+
+      {/* Record Payment Modal */}
+      <AnimatePresence>
+         {payingInvoice && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+               <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="w-full max-w-md">
+                  <div className="bg-white dark:bg-card border border-border rounded-2xl shadow-2xl overflow-hidden">
+                     <div className="px-8 py-6 border-b border-border flex justify-between items-start">
+                        <div>
+                           <h3 className="text-lg font-bold text-foreground">Record Payment · INV-{payingInvoice.id}</h3>
+                           <p className="text-sm text-muted-foreground mt-1">
+                              {payingInvoice.customer_name} · Balance due ${parseFloat(payingInvoice.balance_due).toLocaleString()}
+                           </p>
+                        </div>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground" onClick={() => setPayingInvoice(null)}>
+                           <X className="h-5 w-5" />
+                        </Button>
+                     </div>
+                     <div className="p-8 space-y-5">
+                        <div className="space-y-2">
+                           <Label className="text-sm font-medium text-foreground">Amount</Label>
+                           <Input type="number" className="h-10 bg-background border-border text-foreground" value={payment.amount}
+                              onChange={(e) => setPayment({ ...payment, amount: e.target.value })} />
+                        </div>
+                        <div className="space-y-2">
+                           <Label className="text-sm font-medium text-foreground">Method</Label>
+                           <Select value={payment.method} onValueChange={(v) => setPayment({ ...payment, method: v })}>
+                              <SelectTrigger className="h-10 bg-background border-border text-foreground">
+                                 <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
+                                 {["bank_transfer", "cash", "card", "upi", "cheque", "other"].map(m => (
+                                    <SelectItem key={m} value={m} className="text-sm text-foreground hover:bg-muted focus:bg-muted">
+                                       {m.replace("_", " ").toUpperCase()}
+                                    </SelectItem>
+                                 ))}
+                              </SelectContent>
+                           </Select>
+                        </div>
+                        <div className="space-y-2">
+                           <Label className="text-sm font-medium text-foreground">Reference (optional)</Label>
+                           <Input className="h-10 bg-background border-border text-foreground" placeholder="NEFT / UTR / cheque no." value={payment.reference}
+                              onChange={(e) => setPayment({ ...payment, reference: e.target.value })} />
+                        </div>
+                     </div>
+                     <div className="px-8 py-5 border-t border-border flex gap-3">
+                        <Button variant="outline" className="flex-1 h-10 rounded-xl" onClick={() => setPayingInvoice(null)}>Cancel</Button>
+                        <Button className="flex-1 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white"
+                           disabled={recordPaymentMutation.isPending || !parseFloat(payment.amount)}
+                           onClick={() => recordPaymentMutation.mutate({
+                              invoiceId: payingInvoice.id,
+                              payload: { amount: parseFloat(payment.amount), method: payment.method, reference: payment.reference }
+                           })}>
+                           {recordPaymentMutation.isPending ? "Recording..." : "Record Payment"}
+                        </Button>
+                     </div>
+                  </div>
+               </motion.div>
+            </div>
+         )}
+      </AnimatePresence>
 
       {/* Create Order Modal */}
       <AnimatePresence>

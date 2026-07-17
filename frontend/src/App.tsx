@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import * as React from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -30,6 +31,7 @@ import AuditLogs from "./pages/AuditLogs";
 import Settings from "./pages/Settings";
 import Finance from "./pages/Finance";
 import Sales from "./pages/Sales";
+import QuickBooksOnboarding from "./pages/QuickBooksOnboarding";
 
 
 const queryClient = new QueryClient({
@@ -101,6 +103,25 @@ const OnboardingRoute = ({ children }: { children: React.ReactNode }) => {
   return <>{children}</>;
 };
 
+// QB Onboarding route - admin only
+const QBOnboardingRoute = ({ children }: { children: React.ReactNode }) => {
+  const { isAuthenticated, user, isLoading } = useAuth();
+
+  if (isLoading) {
+    return null;
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (user && user.role !== "admin") {
+    return <Navigate to="/" replace />;
+  }
+
+  return <>{children}</>;
+};
+
 // The floating AI chatbot is a Premium AI feature. A missing subscription
 // (legacy/dev tenant) keeps it visible, matching the backend behaviour.
 const PlanGatedChatbot = () => {
@@ -167,6 +188,7 @@ const AuthWrapper = () => {
         <Route path="/login" element={<Login />} />
         <Route path="/register-company" element={<RegisterCompany />} />
         <Route path="/onboarding" element={<OnboardingRoute><Onboarding /></OnboardingRoute>} />
+        <Route path="/quickbooks-onboarding" element={<QBOnboardingRoute><QuickBooksOnboarding /></QBOnboardingRoute>} />
         <Route path="/" element={isAuthenticated ? <ProtectedRoute><Index /></ProtectedRoute> : <Landing />} />
         <Route path="/production" element={<ProtectedRoute roles={["admin", "production"]}><Production /></ProtectedRoute>} />
         <Route path="/projection" element={<ProtectedRoute roles={["admin", "production", "quality"]}><Projection /></ProtectedRoute>} />

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Settings as SettingsIcon,
@@ -37,18 +37,31 @@ import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
+import { useNavigate, useLocation } from "react-router-dom";
+import {
+  connectQuickBooks,
+  disconnectQuickBooks,
+  getQuickBooksStatus,
+  pushAllToQuickBooks,
+  syncQuickBooks,
+} from "@/lib/api";
 
-type Section = "general" | "notifications" | "security" | "system" | "company";
+type Section = "general" | "notifications" | "security" | "system" | "company" | "quickbooks";
 
 export default function Settings() {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [activeSection, setActiveSection] = useState<Section>("general");
+  const [quickBooks, setQuickBooks] = useState<any>(null);
+  const [quickBooksLoading, setQuickBooksLoading] = useState(false);
 
   const sections: { id: Section; label: string; icon: any }[] = [
     { id: "general", label: "Regional Matrix", icon: Globe },
     { id: "company", label: "Enterprise Identity", icon: Building2 },
     { id: "notifications", label: "Notifications", icon: Bell },
     { id: "security", label: "Access Protocols", icon: ShieldCheck },
+    { id: "quickbooks", label: "QuickBooks", icon: Cloud },
     { id: "system", label: "Infrastructure", icon: Database },
   ];
 
@@ -56,6 +69,88 @@ export default function Settings() {
     toast.success(`${section} Logic Synchronized`, {
       description: "Neural core updated with new configuration parameters.",
     });
+  };
+
+  const loadQuickBooks = async () => {
+    try {
+      const res = await getQuickBooksStatus();
+      setQuickBooks(res.data);
+    } catch {
+      setQuickBooks(null);
+    }
+  };
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const result = params.get("quickbooks");
+
+    if (result === "connected") {
+      toast.success("QuickBooks Sandbox Connected");
+      // Force redirect after a tiny delay to ensure page is ready
+      const timer = setTimeout(() => {
+        window.location.href = "/quickbooks-onboarding";
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+    if (result === "error") {
+      toast.error("QuickBooks connection failed");
+    }
+
+    loadQuickBooks();
+  }, [location.search]);
+
+  const handleQuickBooksConnect = async () => {
+    try {
+      setQuickBooksLoading(true);
+      const res = await connectQuickBooks("/settings");
+      window.location.href = res.data.authorization_url;
+    } catch (e: any) {
+      toast.error(e?.response?.data?.detail || "QuickBooks sandbox credentials are not configured");
+    } finally {
+      setQuickBooksLoading(false);
+    }
+  };
+
+  const handleQuickBooksDisconnect = async () => {
+    try {
+      setQuickBooksLoading(true);
+      await disconnectQuickBooks();
+      await loadQuickBooks();
+      toast.success("QuickBooks Sandbox Disconnected");
+    } catch {
+      toast.error("Unable to disconnect QuickBooks");
+    } finally {
+      setQuickBooksLoading(false);
+    }
+  };
+
+  const handleQuickBooksPushAll = async () => {
+    try {
+      setQuickBooksLoading(true);
+      const res = await pushAllToQuickBooks();
+      await loadQuickBooks();
+      const run = res.data;
+      toast.success(
+        `Pushed ERP data to QuickBooks: ${run.records_created} created, ${run.records_updated} updated`
+      );
+    } catch (e: any) {
+      toast.error(e?.response?.data?.detail || "QuickBooks push failed");
+    } finally {
+      setQuickBooksLoading(false);
+    }
+  };
+
+  const handleQuickBooksSync = async (syncType: "all" | "company" | "customers" | "vendors" | "items" | "sales") => {
+    try {
+      setQuickBooksLoading(true);
+      await syncQuickBooks(syncType);
+      await loadQuickBooks();
+      toast.success("QuickBooks sandbox sync completed");
+    } catch (e: any) {
+      toast.error(e?.response?.data?.detail || "QuickBooks sandbox sync failed");
+    } finally {
+      setQuickBooksLoading(false);
+    }
   };
 
   const Field = ({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) => (
@@ -236,6 +331,127 @@ export default function Settings() {
                          <Button variant="outline" className="w-full h-11 rounded-xl font-semibold uppercase text-[10px] tracking-widest border-blue-100 dark:border-blue-900/50 text-blue-600">Flush Active Sessions</Button>
                       </Card>
                    </div>
+                </motion.div>
+              )}
+
+              {activeSection === "quickbooks" && (
+                <motion.div key="quickbooks" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+                   <Card variant="glass" className="p-8">
+                      <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
+                         <div className="space-y-3">
+                            <div className="flex items-center gap-4">
+                               <div className="h-12 w-12 rounded-2xl bg-emerald-500/10 flex items-center justify-center text-emerald-500">
+                                  <Cloud className="h-6 w-6" />
+                               </div>
+                               <div>
+                                  <h3 className="text-xl font-semibold uppercase tracking-tight text-slate-900 dark:text-white">QuickBooks Sandbox</h3>
+                                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wide">Developer-mode accounting sync for test companies only.</p>
+                               </div>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                               <Badge variant="glass" className="h-6 px-3 text-[9px] font-semibold uppercase text-emerald-600">
+                                  {quickBooks?.environment || "sandbox"}
+                               </Badge>
+                               <Badge variant={quickBooks?.connected ? "success" : "glass"} className="h-6 px-3 text-[9px] font-semibold uppercase">
+                                  {quickBooks?.connected ? "Connected" : "Disconnected"}
+                               </Badge>
+                               {!quickBooks?.configured && (
+                                  <Badge variant="destructive" className="h-6 px-3 text-[9px] font-semibold uppercase">
+                                     Credentials Missing
+                                  </Badge>
+                               )}
+                            </div>
+                         </div>
+
+                         <div className="flex flex-wrap gap-3">
+                            {quickBooks?.connected ? (
+                              <>
+                                <Button
+                                  className="h-11 rounded-xl bg-emerald-600 text-white font-semibold uppercase text-[10px] tracking-widest"
+                                  disabled={quickBooksLoading}
+                                  onClick={() => handleQuickBooksSync("all")}
+                                >
+                                  <RefreshCw className="mr-2 h-4 w-4" /> Pull From QuickBooks
+                                </Button>
+                                <Button
+                                  className="h-11 rounded-xl bg-blue-600 text-white font-semibold uppercase text-[10px] tracking-widest"
+                                  disabled={quickBooksLoading}
+                                  onClick={handleQuickBooksPushAll}
+                                >
+                                  <RefreshCw className="mr-2 h-4 w-4" /> Push ERP Data
+                                </Button>
+                                <Button
+                                  variant="outline"
+                                  className="h-11 rounded-xl font-semibold uppercase text-[10px] tracking-widest"
+                                  disabled={quickBooksLoading}
+                                  onClick={handleQuickBooksDisconnect}
+                                >
+                                  Disconnect
+                                </Button>
+                              </>
+                            ) : (
+                              <Button
+                                className="h-11 rounded-xl bg-blue-600 text-white font-semibold uppercase text-[10px] tracking-widest"
+                                disabled={quickBooksLoading || !quickBooks?.configured}
+                                onClick={handleQuickBooksConnect}
+                              >
+                                Connect Sandbox
+                              </Button>
+                            )}
+                         </div>
+                      </div>
+
+                      <div className="mt-8 grid gap-4 md:grid-cols-3">
+                         <div className="rounded-2xl bg-white dark:bg-slate-950/50 border border-blue-50 dark:border-blue-900/10 p-5">
+                            <p className="text-[9px] font-semibold uppercase text-slate-400 tracking-widest mb-2">Company</p>
+                            <p className="text-sm font-semibold text-slate-900 dark:text-white">{quickBooks?.connection?.company_name || "No sandbox company connected"}</p>
+                         </div>
+                         <div className="rounded-2xl bg-white dark:bg-slate-950/50 border border-blue-50 dark:border-blue-900/10 p-5">
+                            <p className="text-[9px] font-semibold uppercase text-slate-400 tracking-widest mb-2">Realm ID</p>
+                            <p className="text-sm font-semibold text-slate-900 dark:text-white">{quickBooks?.connection?.realm_id || "Pending"}</p>
+                         </div>
+                         <div className="rounded-2xl bg-white dark:bg-slate-950/50 border border-blue-50 dark:border-blue-900/10 p-5">
+                            <p className="text-[9px] font-semibold uppercase text-slate-400 tracking-widest mb-2">Last Sync</p>
+                            <p className="text-sm font-semibold text-slate-900 dark:text-white">{quickBooks?.connection?.last_synced_at || "Never"}</p>
+                         </div>
+                      </div>
+
+                      {quickBooks?.connected && (
+                        <div className="mt-8 flex flex-wrap gap-2">
+                           {(["company", "customers", "vendors", "items", "sales"] as const).map(syncType => (
+                             <Button
+                               key={syncType}
+                               variant="outline"
+                               className="h-9 rounded-lg text-[10px] font-semibold uppercase tracking-widest"
+                               disabled={quickBooksLoading}
+                               onClick={() => handleQuickBooksSync(syncType)}
+                             >
+                               Sync {syncType}
+                             </Button>
+                           ))}
+                        </div>
+                      )}
+                   </Card>
+
+                   <Card variant="glass" className="overflow-hidden">
+                      <div className="p-6 border-b border-blue-50 dark:border-blue-900/10">
+                         <h4 className="text-sm font-semibold uppercase tracking-tight text-slate-900 dark:text-white">Recent Sync Runs</h4>
+                      </div>
+                      <div className="divide-y divide-blue-50 dark:divide-blue-900/10">
+                         {(quickBooks?.recent_sync_runs || []).length === 0 && (
+                           <div className="p-6 text-xs font-bold uppercase tracking-wide text-slate-400">No sandbox sync has run yet.</div>
+                         )}
+                         {(quickBooks?.recent_sync_runs || []).map((run: any) => (
+                           <div key={run.id} className="grid gap-3 p-6 md:grid-cols-5 md:items-center">
+                              <span className="text-xs font-semibold uppercase text-slate-900 dark:text-white">{run.sync_type}</span>
+                              <Badge variant={run.status === "success" ? "success" : run.status === "failed" ? "destructive" : "glass"} className="w-fit text-[9px] font-semibold uppercase">{run.status}</Badge>
+                              <span className="text-[10px] font-bold uppercase text-slate-400">Seen {run.records_seen}</span>
+                              <span className="text-[10px] font-bold uppercase text-slate-400">Created {run.records_created}</span>
+                              <span className="text-[10px] font-bold uppercase text-slate-400">Updated {run.records_updated}</span>
+                           </div>
+                         ))}
+                      </div>
+                   </Card>
                 </motion.div>
               )}
 

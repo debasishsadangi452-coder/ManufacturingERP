@@ -57,6 +57,13 @@ interface Item {
   name: string;
   unit: string;
   category: "raw_material" | "finished_good";
+  quickbooks_id?: string;
+  quickbooks_last_synced_at?: string | null;
+  quickbooks_item_type?: string;
+  procurement_policy?: string;
+  sku?: string;
+  purchase_cost?: string | number;
+  selling_price?: string | number;
 }
 
 interface Warehouse {
@@ -102,7 +109,15 @@ export default function Inventory() {
   const [deleteTransferDest, setDeleteTransferDest] = useState("");
   const [showTransferModal, setShowTransferModal] = useState(false);
   const [transferData, setTransferData] = useState({ item: "", from: "", to: "", qty: 1 });
-  const [newItem, setNewItem] = useState({ name: "", category: "raw_material", unit: "Units", production_line: "" });
+  const emptyItemForm = {
+    name: "",
+    category: "raw_material",
+    unit: "Units",
+    sku: "",
+    purchase_cost: "",
+    selling_price: "",
+  };
+  const [newItem, setNewItem] = useState(emptyItemForm);
   const [newWarehouse, setNewWarehouse] = useState({ name: "", location: "", capacity: "" });
   const [fulfillingId, setFulfillingId] = useState<number | null>(null);
   const [procuringId, setProcuringId] = useState<number | null>(null);
@@ -165,7 +180,7 @@ export default function Inventory() {
       queryClient.invalidateQueries({ queryKey: ['stock'] });
       toast.success("Item Added", { description: "New SKU is now registered in inventory" });
       setShowAddModal(false);
-      setNewItem({ name: "", category: "raw_material", unit: "Units", production_line: "" });
+      setNewItem(emptyItemForm);
     },
     onError: () => {
       toast.error("Failed to add item", { description: "Please check the details and try again." });
@@ -179,7 +194,17 @@ export default function Inventory() {
       toast.success("Facility Created", { description: "New warehouse location is active" });
       setShowAddWarehouseModal(false);
       setNewWarehouse({ name: "", location: "", capacity: "" });
-    }
+    },
+    onError: (err: any) => {
+      const data = err?.response?.data;
+      const detail =
+        data?.detail ||
+        (data && typeof data === "object" ? Object.values(data).flat().join(" ") : null) ||
+        err?.message ||
+        "Could not create facility.";
+      console.error("Create warehouse failed:", err);
+      toast.error("Failed to create facility", { description: String(detail) });
+    },
   });
 
   const transferStockMutation = useMutation({
@@ -479,6 +504,7 @@ export default function Inventory() {
                         <tr className="border-b border-blue-50 dark:border-blue-900/20 bg-slate-50/50 dark:bg-slate-900/50">
                           <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400">Resource Name</th>
                           <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400">Classification</th>
+                          <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400">QuickBooks</th>
                           <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400">Stock Balance</th>
                           <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400">Facility Allocation</th>
                           <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400">Logistics State</th>
@@ -507,7 +533,7 @@ export default function Inventory() {
                                   </div>
                                   <div className="flex flex-col">
                                     <span className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-blue-600 transition-colors">{item.name}</span>
-                                    <span className="text-[10px] font-bold text-slate-400 uppercase">SKU: {item.id.toString().padStart(6, '0')}</span>
+                                    <span className="text-[10px] font-bold text-slate-400 uppercase">SKU: {item.sku || item.id.toString().padStart(6, '0')}</span>
                                   </div>
                                 </div>
                               </td>
@@ -515,6 +541,27 @@ export default function Inventory() {
                                 <Badge variant="glass" className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-none font-bold text-[9px] uppercase tracking-wider">
                                   {item.category.replace('_', ' ')}
                                 </Badge>
+                                <div className="mt-1 text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                                  {item.procurement_policy}
+                                </div>
+                              </td>
+                              <td className="px-6 py-5">
+                                <div className="space-y-1.5">
+                                  <Badge
+                                    variant="glass"
+                                    className={cn(
+                                      "border-none font-bold text-[9px] uppercase tracking-wider",
+                                      item.quickbooks_id
+                                        ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
+                                        : "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
+                                    )}
+                                  >
+                                    {item.quickbooks_id ? `QBO #${item.quickbooks_id}` : "Sync Pending"}
+                                  </Badge>
+                                  <div className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                                    {item.quickbooks_item_type || "QuickBooks Item"}
+                                  </div>
+                                </div>
                               </td>
                               <td className="px-6 py-5">
                                 <div className="w-48 space-y-2">
@@ -903,12 +950,58 @@ export default function Inventory() {
                     </div>
                   </div>
 
+                  <div className="grid grid-cols-2 gap-6">
+                    <div className="space-y-2">
+                      <Label className="text-xs font-medium text-muted-foreground text-slate-500">SKU</Label>
+                      <Input
+                        className="h-12 bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 rounded-xl font-bold"
+                        placeholder="e.g. RM-CAN-500"
+                        value={newItem.sku}
+                        onChange={(e) => setNewItem({ ...newItem, sku: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-xs font-medium text-muted-foreground text-slate-500">
+                        {newItem.category === "raw_material" ? "Purchase Cost" : "Selling Price"}
+                      </Label>
+                      <Input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        className="h-12 bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 rounded-xl font-bold"
+                        placeholder="0.00"
+                        value={newItem.category === "raw_material" ? newItem.purchase_cost : newItem.selling_price}
+                        onChange={(e) =>
+                          setNewItem({
+                            ...newItem,
+                            [newItem.category === "raw_material" ? "purchase_cost" : "selling_price"]: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-blue-100 dark:border-blue-900/40 bg-blue-50/60 dark:bg-blue-900/10 px-4 py-3">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300">
+                      {newItem.category === "raw_material"
+                        ? "Raw materials sync to QuickBooks as Inventory items and are purchase-only through vendors."
+                        : "Finished goods are sales items and cannot be added to vendor purchase orders."}
+                    </p>
+                  </div>
+
                   <div className="pt-4 flex gap-4">
                     <Button variant="ghost" className="flex-1 h-12 rounded-xl font-semibold uppercase text-xs text-slate-500" onClick={() => setShowAddModal(false)}>Cancel</Button>
                     <Button
                       className="flex-1 h-12 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold uppercase text-xs shadow-lg shadow-blue-200"
                       disabled={!newItem.name.trim() || addItemMutation.isPending}
-                      onClick={() => addItemMutation.mutate({ name: newItem.name.trim(), category: newItem.category, unit: newItem.unit })}
+                      onClick={() => addItemMutation.mutate({
+                        name: newItem.name.trim(),
+                        category: newItem.category,
+                        unit: newItem.unit,
+                        sku: newItem.sku.trim(),
+                        purchase_cost: newItem.category === "raw_material" ? Number(newItem.purchase_cost || 0) : 0,
+                        selling_price: newItem.category === "finished_good" ? Number(newItem.selling_price || 0) : 0,
+                      })}
                     >
                       {addItemMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
                       Finalize Entry

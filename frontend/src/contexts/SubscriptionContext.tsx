@@ -56,6 +56,10 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const [isLoading, setIsLoading] = useState(true);
 
   const refresh = useCallback(async () => {
+    // Mark loading at the start so route guards wait for the fresh result
+    // instead of acting on stale/initial state (e.g. right after registration
+    // or login, before the first authenticated fetch resolves).
+    setIsLoading(true);
     if (localStorage.getItem('access_token') === 'demo_token') {
       setSubscription(DEMO_SUBSCRIPTION);
       setConfigured(true);
@@ -78,6 +82,8 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   useEffect(() => {
     if (isAuthenticated) {
+      // Guard against acting on stale state while the fresh fetch is in flight.
+      setIsLoading(true);
       refresh();
     } else {
       setConfigured(null);
