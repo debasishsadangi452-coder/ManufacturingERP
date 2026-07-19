@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { motion, useInView, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useInView, useReducedMotion } from "framer-motion";
 import {
   Droplets,
   Factory,
@@ -204,6 +204,84 @@ const WHY_US = [
     icon: ShieldCheck,
     title: "Access that matches your org chart",
     desc: "Six role levels mean the floor supervisor and the finance lead open the same system to two different, focused views.",
+  },
+];
+
+const INDUSTRIES = [
+  {
+    icon: Factory,
+    tab: "Manufacturing",
+    title: "Run every mode of production from one system.",
+    desc: "Batch, make-to-order, or continuous production — ClearWave keeps the schedule, the shop floor, and the quality record in sync automatically.",
+    bullets: [
+      "Batch scheduling with live line performance tracking",
+      "Quality holds before a batch reaches inventory",
+      "Equipment health and maintenance schedules in the same system",
+      "Recipes tied to real stock on hand, not a spreadsheet",
+    ],
+    badges: ["Batch", "Make-to-order", "Continuous"],
+    stat: "84.7%",
+    statLabel: "OEE tracked live — the same console you saw above",
+  },
+  {
+    icon: Droplets,
+    tab: "Food & Beverage",
+    title: "The deepest support for beverage and liquid production.",
+    desc: "Carbonation, Brix, and pH aren't an afterthought — they're first-class fields, because this is the vertical ClearWave was built around first.",
+    bullets: [
+      "Carbonation, Brix, and pH tracked as first-class quality fields",
+      "Every batch held automatically until it clears quality",
+      "Recipes and packaging tracked per SKU — bottles, cans, cases",
+      "Demand forecasting built on real production and sales data",
+    ],
+    badges: ["Carbonation", "Brix", "pH"],
+    stat: "3",
+    statLabel: "Quality checks run before a batch ships",
+  },
+  {
+    icon: Truck,
+    tab: "Distribution & Logistics",
+    title: "Move stock without losing track of it.",
+    desc: "Warehouses, routes, and purchase orders stay wired to the same real-time stock counts your production team sees.",
+    bullets: [
+      "Stock counts shared live across every warehouse",
+      "Delivery routes planned and tracked to the customer",
+      "Purchase orders and supplier catalogs in one screen",
+      "Sales and fulfillment draw from real stock, not guesswork",
+    ],
+    badges: ["Warehousing", "Routing", "Fulfillment"],
+    stat: "Live",
+    statLabel: "Stock counts update the instant something moves",
+  },
+  {
+    icon: Package,
+    tab: "Consumer Goods",
+    title: "From raw material to shipped case, tracked the whole way.",
+    desc: "Production, inventory, and sales stay on the same page — literally — so a forecast turns into a schedule without a re-entry step.",
+    bullets: [
+      "Production scheduled against real demand forecasts",
+      "Every SKU tracked from raw material to shipped case",
+      "Quality holds before a batch reaches the shelf",
+      "Finance sees spend and margin without a separate report",
+    ],
+    badges: ["SKU Tracking", "Forecasting", "Recipes"],
+    stat: "AI",
+    statLabel: "Demand forecasting driven by real production data",
+  },
+  {
+    icon: Building2,
+    tab: "Multi-Site Operations",
+    title: "One system, every plant, every role.",
+    desc: "Role-based access and a full audit trail mean a multi-plant company runs on one shared source of truth — not six spreadsheets and a prayer.",
+    bullets: [
+      "Role-based access for every team, from the floor to finance",
+      "A full audit trail of who changed what, and when",
+      "One shared source of truth across plants and warehouses",
+      "Admin, production, quality, store, sales, and finance — each their own view",
+    ],
+    badges: ["RBAC", "Audit Trail", "Multi-Plant"],
+    stat: "6",
+    statLabel: "Role-based access levels, from floor to finance",
   },
 ];
 
@@ -543,6 +621,8 @@ export default function Landing() {
   const { loginAsDemo } = useAuth();
   const reduceMotion = !!useReducedMotion();
   const [navOpen, setNavOpen] = useState(false);
+  const [activeIndustry, setActiveIndustry] = useState(0);
+  const industry = INDUSTRIES[activeIndustry];
 
   const fadeUp = reduceMotion
     ? {}
@@ -584,6 +664,7 @@ export default function Landing() {
 
           <nav className="hidden items-center gap-8 md:flex">
             <a href="#platform" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Platform</a>
+            <a href="#industries" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Industries</a>
             <a href="#why-us" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Why us</a>
             <a href="#pipeline" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">How it works</a>
             <a href="#plans" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Plans</a>
@@ -614,6 +695,7 @@ export default function Landing() {
           <div className="border-t border-border bg-background px-5 py-4 md:hidden">
             <div className="flex flex-col gap-4">
               <a href="#platform" onClick={() => setNavOpen(false)} className="text-sm font-medium">Platform</a>
+              <a href="#industries" onClick={() => setNavOpen(false)} className="text-sm font-medium">Industries</a>
               <a href="#why-us" onClick={() => setNavOpen(false)} className="text-sm font-medium">Why us</a>
               <a href="#pipeline" onClick={() => setNavOpen(false)} className="text-sm font-medium">How it works</a>
               <a href="#roles" onClick={() => setNavOpen(false)} className="text-sm font-medium">For every role</a>
@@ -770,6 +852,83 @@ export default function Landing() {
             />
           </motion.div>
         </div>
+      </section>
+
+      {/* Industries */}
+      <section id="industries" className="mx-auto max-w-7xl px-5 py-24 sm:px-8">
+        <motion.div {...fadeUp} className="max-w-2xl">
+          <p className="font-mono text-xs font-medium tracking-widest text-primary">BUILT FOR YOUR INDUSTRY</p>
+          <h2 className="mt-3 font-outfit text-4xl font-bold tracking-tight text-foreground sm:text-5xl">
+            One platform, shaped around how your industry actually runs.
+          </h2>
+          <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
+            ClearWave is built to run manufacturing and production businesses of every kind —
+            the same real modules, framed around how each industry actually works.
+          </p>
+        </motion.div>
+
+        <div className="mt-10 flex gap-2 overflow-x-auto border-b border-border sm:gap-6">
+          {INDUSTRIES.map((ind, i) => {
+            const active = i === activeIndustry;
+            return (
+              <button
+                key={ind.tab}
+                type="button"
+                onClick={() => setActiveIndustry(i)}
+                className={cn(
+                  "flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap border-b-2 px-1 pb-4 text-sm font-semibold transition-colors sm:text-base",
+                  active
+                    ? "border-primary text-primary"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <ind.icon className="h-4 w-4 sm:h-5 sm:w-5" strokeWidth={2.25} />
+                {ind.tab}
+              </button>
+            );
+          })}
+        </div>
+
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={industry.tab}
+            initial={reduceMotion ? undefined : { opacity: 0, y: 10 }}
+            animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+            exit={reduceMotion ? undefined : { opacity: 0, y: -10 }}
+            transition={{ duration: 0.3, ease: "easeOut" as const }}
+            className="mt-12 grid gap-10 lg:grid-cols-2 lg:items-center lg:gap-16"
+          >
+            <div>
+              <h3 className="text-2xl font-bold text-foreground sm:text-3xl">{industry.title}</h3>
+              <p className="mt-4 text-base leading-relaxed text-muted-foreground">{industry.desc}</p>
+              <ul className="mt-6 divide-y divide-border border-t border-border">
+                {industry.bullets.map((b) => (
+                  <li key={b} className="flex items-start gap-3 py-3.5 text-sm text-foreground sm:text-base">
+                    <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-primary" strokeWidth={2.5} />
+                    {b}
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="rounded-2xl bg-[#0a1412] p-8">
+              <div className="flex flex-wrap gap-2">
+                {industry.badges.map((b) => (
+                  <span
+                    key={b}
+                    className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/80"
+                  >
+                    {b}
+                  </span>
+                ))}
+              </div>
+              <p className="mt-16 font-outfit text-5xl font-bold text-emerald-300 sm:text-6xl">
+                {industry.stat}
+              </p>
+              <p className="mt-3 text-sm text-white/50">{industry.statLabel}</p>
+            </div>
+          </motion.div>
+        </AnimatePresence>
       </section>
 
       {/* Core modules overview */}
