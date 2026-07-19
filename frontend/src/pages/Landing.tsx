@@ -87,6 +87,8 @@ const CATEGORY_CARDS = [
 const MODULE_GROUPS = [
   {
     label: "Operations",
+    icon: Factory,
+    desc: "Batches, quality, inventory, procurement, maintenance, and forecasting.",
     items: [
       {
         icon: Factory,
@@ -125,6 +127,8 @@ const MODULE_GROUPS = [
   },
   {
     label: "Commerce",
+    icon: Truck,
+    desc: "Sales and logistics, wired to the same real stock counts.",
     items: [
       {
         icon: BarChart3,
@@ -140,6 +144,8 @@ const MODULE_GROUPS = [
   },
   {
     label: "Intelligence",
+    icon: Brain,
+    desc: "Digital Twin, AI Automation, and your AI specialist team.",
     items: [
       {
         icon: Sparkles,
@@ -164,6 +170,8 @@ const MODULE_GROUPS = [
   },
   {
     label: "Administration",
+    icon: ShieldCheck,
+    desc: "Workforce, finance, and a full audit trail.",
     items: [
       {
         icon: Users,
@@ -623,6 +631,8 @@ export default function Landing() {
   const [navOpen, setNavOpen] = useState(false);
   const [activeIndustry, setActiveIndustry] = useState(0);
   const industry = INDUSTRIES[activeIndustry];
+  const [activePlatformGroup, setActivePlatformGroup] = useState(0);
+  const platformGroup = MODULE_GROUPS[activePlatformGroup];
 
   const fadeUp = reduceMotion
     ? {}
@@ -979,94 +989,130 @@ export default function Landing() {
           </p>
         </motion.div>
 
-        <div className="mt-14 space-y-14">
-          {MODULE_GROUPS.map((group) => (
-            <div key={group.label}>
-              <p className="font-mono text-xs font-semibold tracking-widest text-muted-foreground/70">
-                {group.label.toUpperCase()}
-              </p>
-              <div
-                className={cn(
-                  "mt-5 grid gap-4",
-                  group.items.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-3"
-                )}
-              >
-                {group.items.map((m, i) => {
-                  const isLg = m.size === "lg" || group.items.length === 2;
-                  const isXl = m.size === "xl";
-                  const spotlight = isLg || isXl;
-                  const badgeEl = m.badge && (
-                    <span
-                      className={cn(
-                        "shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold",
-                        m.badge === "Premium AI"
-                          ? "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400"
-                          : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400"
-                      )}
-                    >
-                      {m.badge}
-                    </span>
-                  );
-                  const iconBlock = (big: boolean) => (
-                    <div
-                      className={cn(
-                        "flex shrink-0 items-center justify-center rounded-xl transition-colors",
-                        spotlight
-                          ? "bg-primary text-white"
-                          : "bg-accent text-primary group-hover:bg-primary group-hover:text-white",
-                        big ? "h-14 w-14 lg:h-16 lg:w-16" : "h-11 w-11"
-                      )}
-                    >
-                      <m.icon className={big ? "h-7 w-7 lg:h-8 lg:w-8" : "h-5.5 w-5.5"} strokeWidth={spotlight ? 2.25 : 2} />
-                    </div>
-                  );
+        <div className="mt-14 grid gap-6 lg:grid-cols-[300px_1fr] lg:gap-10">
+          {/* Category rail */}
+          <div className="flex gap-3 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible lg:pb-0">
+            {MODULE_GROUPS.map((group, i) => {
+              const active = i === activePlatformGroup;
+              return (
+                <button
+                  key={group.label}
+                  type="button"
+                  onClick={() => setActivePlatformGroup(i)}
+                  className={cn(
+                    "flex w-64 shrink-0 items-start gap-3.5 rounded-xl border px-4 py-4 text-left transition-all duration-200 lg:w-full",
+                    active
+                      ? "border-primary/25 bg-accent/50 shadow-sm"
+                      : "border-transparent hover:bg-muted/60"
+                  )}
+                >
+                  <div
+                    className={cn(
+                      "flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors",
+                      active ? "bg-primary text-white" : "bg-accent text-primary"
+                    )}
+                  >
+                    <group.icon className="h-5 w-5" strokeWidth={2.25} />
+                  </div>
+                  <div className="min-w-0">
+                    <p className={cn("text-base font-bold", active ? "text-primary" : "text-foreground")}>
+                      {group.label}
+                      <span className="ml-1.5 font-mono text-xs font-normal text-muted-foreground">
+                        {group.items.length}
+                      </span>
+                    </p>
+                    <p className="mt-0.5 text-xs leading-snug text-muted-foreground">{group.desc}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
 
-                  return (
-                    <motion.div
-                      key={m.title}
-                      {...(spotlight ? scaleIn : fadeUp)}
-                      transition={
-                        spotlight
-                          ? { ...scaleIn.transition, delay: reduceMotion ? 0 : i * 0.05 }
-                          : { duration: 0.4, ease: "easeOut" as const, delay: reduceMotion ? 0 : (i % 3) * 0.06 }
-                      }
-                      className={cn(
-                        "group rounded-2xl border border-border bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl dark:bg-card",
-                        isLg && "lg:col-span-2",
-                        isXl && "lg:col-span-3 lg:flex lg:items-center lg:gap-6"
-                      )}
-                    >
-                      {isXl ? (
-                        <>
-                          {iconBlock(true)}
-                          <div className="mt-4 flex-1 lg:mt-0">
-                            <div className="flex flex-wrap items-center gap-2.5">
-                              <h3 className="text-xl font-bold text-foreground">{m.title}</h3>
-                              {badgeEl}
-                            </div>
-                            <p className="mt-1.5 text-base leading-relaxed text-muted-foreground">{m.desc}</p>
-                          </div>
-                        </>
-                      ) : (
-                        <>
-                          <div className="flex items-start justify-between gap-3">
-                            {iconBlock(isLg)}
+          {/* Active category grid */}
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={platformGroup.label}
+              initial={reduceMotion ? undefined : { opacity: 0, y: 8 }}
+              animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+              exit={reduceMotion ? undefined : { opacity: 0, y: -8 }}
+              transition={{ duration: 0.25, ease: "easeOut" as const }}
+              className={cn(
+                "grid content-start gap-4",
+                platformGroup.items.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-3"
+              )}
+            >
+              {platformGroup.items.map((m, i) => {
+                const isLg = m.size === "lg" || platformGroup.items.length === 2;
+                const isXl = m.size === "xl";
+                const spotlight = isLg || isXl;
+                const badgeEl = m.badge && (
+                  <span
+                    className={cn(
+                      "shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold",
+                      m.badge === "Premium AI"
+                        ? "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400"
+                        : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400"
+                    )}
+                  >
+                    {m.badge}
+                  </span>
+                );
+                const iconBlock = (big: boolean) => (
+                  <div
+                    className={cn(
+                      "flex shrink-0 items-center justify-center rounded-xl transition-colors",
+                      spotlight
+                        ? "bg-primary text-white"
+                        : "bg-accent text-primary group-hover:bg-primary group-hover:text-white",
+                      big ? "h-14 w-14 lg:h-16 lg:w-16" : "h-11 w-11"
+                    )}
+                  >
+                    <m.icon className={big ? "h-7 w-7 lg:h-8 lg:w-8" : "h-5.5 w-5.5"} strokeWidth={spotlight ? 2.25 : 2} />
+                  </div>
+                );
+
+                return (
+                  <motion.div
+                    key={m.title}
+                    initial={reduceMotion ? undefined : { opacity: 0, y: 10 }}
+                    animate={reduceMotion ? undefined : { opacity: 1, y: 0 }}
+                    transition={{ duration: 0.3, ease: "easeOut" as const, delay: reduceMotion ? 0 : i * 0.05 }}
+                    className={cn(
+                      "group rounded-2xl border border-border bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl dark:bg-card",
+                      isLg && "lg:col-span-2",
+                      isXl && "lg:col-span-3 lg:flex lg:items-center lg:gap-6"
+                    )}
+                  >
+                    {isXl ? (
+                      <>
+                        {iconBlock(true)}
+                        <div className="mt-4 flex-1 lg:mt-0">
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <h3 className="text-xl font-bold text-foreground">{m.title}</h3>
                             {badgeEl}
                           </div>
-                          <h3 className={cn("mt-4 font-bold text-foreground", isLg ? "text-xl" : "text-base")}>
-                            {m.title}
-                          </h3>
-                          <p className={cn("mt-2 leading-relaxed text-muted-foreground", isLg ? "text-base" : "text-sm")}>
-                            {m.desc}
-                          </p>
-                        </>
-                      )}
-                    </motion.div>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
+                          <p className="mt-1.5 text-base leading-relaxed text-muted-foreground">{m.desc}</p>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex items-start justify-between gap-3">
+                          {iconBlock(isLg)}
+                          {badgeEl}
+                        </div>
+                        <h3 className={cn("mt-4 font-bold text-foreground", isLg ? "text-xl" : "text-base")}>
+                          {m.title}
+                        </h3>
+                        <p className={cn("mt-2 leading-relaxed text-muted-foreground", isLg ? "text-base" : "text-sm")}>
+                          {m.desc}
+                        </p>
+                      </>
+                    )}
+                  </motion.div>
+                );
+              })}
+            </motion.div>
+          </AnimatePresence>
         </div>
 
         <motion.div {...fadeUp} className="mt-10 flex items-center gap-3 rounded-xl border border-dashed border-border px-6 py-5 text-base text-muted-foreground">
