@@ -4,7 +4,7 @@ FreshFizz is a state-of-the-art Enterprise Resource Planning (ERP) and Manufactu
 
 - **Dashboard**: Real-time overview of production metric, quali ty ratesx, and inventory alerts.
 - **Production Management**: Track active batches, manage production lines, and monitor OEE (Overall Equipxment Effectiveness).
-- **Inventory Control**: Comprehensive tracking of raw materials and finishxed goods with AI-powered low-stock alerts.
+- **Inventory Control**: Comprehensive tracking of raw materials and finishxed goods with AI-powered low-stock alerts
 - **Procurement & Vendors**: Manage supplier relationships, purchase orders, and price catalogs.
 - **Quality Control**: Automated quality tests to ensure product excellence.
 - **Logistics & Fleet**: Real-time tracking of shipments and delivery optimization.
