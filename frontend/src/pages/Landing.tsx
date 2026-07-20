@@ -48,8 +48,6 @@ const IMG = {
     "https://images.unsplash.com/photo-1496247749665-49cf5b1022e9?q=80&w=1800&auto=format&fit=crop",
   workers:
     "https://images.unsplash.com/photo-1586528116022-aeda1613c63d?q=80&w=1400&auto=format&fit=crop",
-  team:
-    "https://images.unsplash.com/photo-1705579610984-910ad33fe2db?q=80&w=1400&auto=format&fit=crop",
 };
 
 const ABOUT_STATS = [
@@ -732,14 +730,26 @@ export default function Landing() {
             </div>
           </motion.div>
 
-          <motion.div {...scaleIn} className="overflow-hidden rounded-2xl shadow-xl">
+          <motion.div {...scaleIn} className="overflow-hidden rounded-2xl border border-border shadow-xl">
+            <div className="flex items-center gap-2 border-b border-border bg-muted/60 px-4 py-3">
+              <span className="h-2.5 w-2.5 rounded-full bg-border" />
+              <span className="h-2.5 w-2.5 rounded-full bg-border" />
+              <span className="h-2.5 w-2.5 rounded-full bg-border" />
+              <span className="ml-2 flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+                <span className="relative flex h-1.5 w-1.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75 motion-reduce:animate-none" />
+                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                </span>
+                app.wave-erp.com/dashboard
+              </span>
+            </div>
             <img
-              src={IMG.team}
-              alt="A team reviewing production data together on a laptop"
-              width={1400}
-              height={1050}
+              src="/wave-dashboard.png"
+              alt="Wave-ERP operations dashboard showing live production, inventory, and quality metrics"
+              width={1911}
+              height={937}
               loading="lazy"
-              className="aspect-[4/3] w-full object-cover"
+              className="h-auto w-full"
             />
           </motion.div>
         </div>
