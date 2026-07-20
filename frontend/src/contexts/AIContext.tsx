@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, Rea
 import { toast } from "sonner";
 import { sendAIChat, getAIInsights, getNotifications, getAIAgents, quickProcure } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
+import { useSubscription } from "@/contexts/SubscriptionContext";
 
 export interface AINotification {
   id: string;
@@ -95,6 +96,11 @@ export function AIProvider({ children }: { children: ReactNode }) {
   const [notifications, setNotifications] = useState<AINotification[]>([]);
   const [autoOrders, setAutoOrders] = useState<AutoOrder[]>([]);
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
+  const { subscription, isLoading: subscriptionLoading } = useSubscription();
+  // AI insights/agents are a Premium AI feature; the backend 403s these
+  // endpoints for any other plan, so don't even fire the request until we
+  // know for certain the account is entitled to them.
+  const hasAIAccess = subscription?.plan === "premium_ai";
   const [insights, setInsights] = useState<AIInsight[]>([]);
   const [aiEnabled, setAiEnabled] = useState(true);
   const [autoOrderEnabled, setAutoOrderEnabled] = useState(true);
@@ -156,7 +162,7 @@ export function AIProvider({ children }: { children: ReactNode }) {
   }, [isAuthenticated, authLoading, user?.role]);
 
   const fetchInsights = useCallback(async () => {
-    if (!isAuthenticated || authLoading) return;
+    if (!isAuthenticated || authLoading || subscriptionLoading || !hasAIAccess) return;
     try {
       const response = await getAIInsights();
       const insightsData = Array.isArray(response.data) ? response.data : (response.data?.insights || []);
@@ -168,15 +174,15 @@ export function AIProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       console.error("Error fetching AI insights:", error);
     }
-  }, [isAuthenticated, authLoading]);
+  }, [isAuthenticated, authLoading, subscriptionLoading, hasAIAccess]);
 
-  // Load the AI Team roster once authenticated
+  // Load the AI Team roster once authenticated on a Premium AI plan
   useEffect(() => {
-    if (!isAuthenticated || authLoading) return;
+    if (!isAuthenticated || authLoading || subscriptionLoading || !hasAIAccess) return;
     getAIAgents()
       .then((res) => setAgents(res.data?.agents || []))
       .catch((err) => console.error("Error fetching AI agents:", err));
-  }, [isAuthenticated, authLoading]);
+  }, [isAuthenticated, authLoading, subscriptionLoading, hasAIAccess]);
 
   useEffect(() => {
     if (aiEnabled && isAuthenticated && !authLoading) {
