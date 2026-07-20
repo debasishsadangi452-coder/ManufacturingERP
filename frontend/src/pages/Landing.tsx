@@ -487,149 +487,6 @@ function AnimatedStat({ value, reduceMotion }: { value: string; reduceMotion: bo
   );
 }
 
-function LiveClock() {
-  const [time, setTime] = useState(() => new Date());
-  useEffect(() => {
-    const id = setInterval(() => setTime(new Date()), 1000);
-    return () => clearInterval(id);
-  }, []);
-  return (
-    <span className="tabular-nums">
-      {time.toLocaleTimeString("en-US", { hour12: false })}
-    </span>
-  );
-}
-
-function LineConsole({ reduceMotion }: { reduceMotion: boolean }) {
-  const [live, setLive] = useState(reduceMotion);
-  const [units, setUnits] = useState(84213);
-
-  useEffect(() => {
-    if (reduceMotion) return;
-    const id = requestAnimationFrame(() => setLive(true));
-    return () => cancelAnimationFrame(id);
-  }, [reduceMotion]);
-
-  useEffect(() => {
-    if (reduceMotion) return;
-    const id = setInterval(() => {
-      setUnits((u) => u + Math.floor(Math.random() * 3) + 1);
-    }, 2200);
-    return () => clearInterval(id);
-  }, [reduceMotion]);
-
-  const oee = 84.7;
-  const r = 46;
-  const circ = 2 * Math.PI * r;
-  const offset = circ - ((live ? oee : 0) / 100) * circ;
-
-  const subGauges = [
-    { label: "Availability", value: 92, color: "#2dd4a7" },
-    { label: "Performance", value: 95, color: "#5aa9ff" },
-    { label: "Quality", value: 97, color: "#facc15" },
-  ];
-
-  const fills = [
-    { label: "Fizz Classic", value: 92 },
-    { label: "Diet Fizz", value: 78 },
-    { label: "Ginger Fizz", value: 65 },
-  ];
-
-  return (
-    <div className="relative rounded-2xl border border-white/10 bg-white/[0.04] p-6 shadow-glow backdrop-blur-sm sm:p-7">
-      <div className="flex items-center justify-between border-b border-white/10 pb-4">
-        <div className="flex items-center gap-2">
-          <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:animate-none" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
-          </span>
-          <span className="font-mono text-[11px] font-medium tracking-widest text-emerald-300">
-            LIVE · PLANT FLOOR
-          </span>
-        </div>
-        <span className="font-mono text-[11px] text-white/40">
-          <LiveClock />
-        </span>
-      </div>
-
-      <div className="flex flex-col items-center gap-4 border-b border-white/10 py-6">
-        <div className="relative h-32 w-32">
-          <svg className="h-full w-full -rotate-90" viewBox="0 0 104 104">
-            <circle cx="52" cy="52" r={r} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="7" />
-            <circle
-              cx="52"
-              cy="52"
-              r={r}
-              fill="none"
-              stroke="#2dd4a7"
-              strokeWidth="7"
-              strokeLinecap="round"
-              strokeDasharray={circ}
-              strokeDashoffset={offset}
-              style={{ transition: "stroke-dashoffset 1.1s ease-out" }}
-            />
-          </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className="font-mono text-2xl font-semibold tabular-nums text-white">{oee}</span>
-            <span className="text-[10px] text-white/40">OEE %</span>
-          </div>
-        </div>
-
-        <div className="grid w-full grid-cols-3 gap-3 pt-1">
-          {subGauges.map((g) => (
-            <div key={g.label} className="flex flex-col items-center gap-1">
-              <span className="font-mono text-sm font-semibold tabular-nums text-white">
-                {live ? g.value : 0}%
-              </span>
-              <span className="text-center text-[9px] leading-tight text-white/40">{g.label}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="space-y-3 border-b border-white/10 py-5">
-        <p className="font-mono text-[10px] tracking-widest text-white/40">TANK / LINE FILL</p>
-        {fills.map((f, i) => (
-          <div key={f.label} className="space-y-1">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-white/70">{f.label}</span>
-              <span className="font-mono tabular-nums text-white/50">{live ? f.value : 0}%</span>
-            </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-teal-400 to-emerald-400"
-                style={{
-                  width: `${live ? f.value : 0}%`,
-                  transition: `width 1s ease-out ${i * 0.15}s`,
-                }}
-              />
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="flex items-end justify-between pt-5">
-        <div>
-          <p className="font-mono text-[10px] tracking-widest text-white/40">UNITS FILLED TODAY</p>
-          <p className="font-mono text-2xl font-semibold tabular-nums text-white">
-            {units.toLocaleString("en-US")}
-          </p>
-        </div>
-        <div className="flex gap-1.5">
-          {["Brix 11.2°", "pH 3.2", "CO₂ 4.1 vol"].map((r) => (
-            <span
-              key={r}
-              className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-1 font-mono text-[10px] text-emerald-300"
-            >
-              {r}
-            </span>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export default function Landing() {
   const { loginAsDemo } = useAuth();
   const reduceMotion = !!useReducedMotion();
@@ -793,8 +650,27 @@ export default function Landing() {
             initial={reduceMotion ? undefined : { opacity: 0, scale: 0.96 }}
             animate={reduceMotion ? undefined : { opacity: 1, scale: 1 }}
             transition={{ duration: 0.6, ease: "easeOut" as const, delay: 0.15 }}
+            className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02] shadow-glow"
           >
-            <LineConsole reduceMotion={reduceMotion} />
+            <div className="flex items-center gap-2 border-b border-white/10 bg-white/[0.03] px-4 py-3">
+              <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
+              <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
+              <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
+              <span className="ml-2 flex items-center gap-1.5 font-mono text-[11px] text-white/40">
+                <span className="relative flex h-1.5 w-1.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:animate-none" />
+                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                </span>
+                app.wave-erp.com/dashboard
+              </span>
+            </div>
+            <img
+              src="/wave-dashboard.png"
+              alt="Wave-ERP operations dashboard showing live production, inventory, and quality metrics"
+              width={1911}
+              height={937}
+              className="h-auto w-full"
+            />
           </motion.div>
         </div>
 
