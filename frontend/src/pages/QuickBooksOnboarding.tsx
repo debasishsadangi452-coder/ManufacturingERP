@@ -1555,21 +1555,20 @@ export default function QuickBooksOnboarding() {
 
         {/* ── Shared footer: Back / Skip (hidden on the completed screen) ── */}
         {phase !== "completed" && (
-          <div className="flex items-center justify-between border-t border-border pt-4">
+          <div className="flex items-center justify-between gap-3 border-t-2 border-border pt-5">
             <Button
-              variant="ghost"
-              size="sm"
-              className="gap-1.5 text-muted-foreground"
+              variant="outline"
+              size="lg"
+              className="gap-2 border-2 border-primary/60 font-semibold text-primary hover:bg-primary/10 disabled:opacity-40"
               disabled={!canGoBack}
               onClick={goBack}
             >
-              <ChevronLeft className="h-4 w-4" />
+              <ChevronLeft className="h-5 w-5" />
               Back
             </Button>
             <Button
-              variant="outline"
-              size="sm"
-              className="gap-1.5 text-muted-foreground"
+              size="lg"
+              className="gap-2 bg-amber-500 font-semibold text-white shadow-md hover:bg-amber-600"
               disabled={isLastPhase && completeMutation.isPending}
               onClick={skipPhase}
             >
@@ -1578,7 +1577,7 @@ export default function QuickBooksOnboarding() {
                   ? "Finishing…"
                   : "Skip & Finish"
                 : "Skip this step"}
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className="h-5 w-5" />
             </Button>
           </div>
         )}
