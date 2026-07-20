@@ -677,7 +677,7 @@ export default function Landing() {
             <span className="font-outfit text-base font-bold tracking-tight">Wave-ERP</span>
           </div>
 
-          <nav className="hidden items-center gap-8 md:flex">
+          <nav className="hidden items-center gap-6 lg:flex xl:gap-8">
             <a href="#platform" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Platform</a>
             <a href="#industries" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Industries</a>
             <a href="#why-us" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">Why us</a>
@@ -686,7 +686,7 @@ export default function Landing() {
             <a href="#faq" className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">FAQ</a>
           </nav>
 
-          <div className="hidden items-center gap-3 md:flex">
+          <div className="hidden items-center gap-3 lg:flex">
             <Button variant="ghost" size="sm" asChild>
               <Link to="/login">Sign in</Link>
             </Button>
@@ -699,7 +699,7 @@ export default function Landing() {
 
           <button
             onClick={() => setNavOpen((v) => !v)}
-            className="flex h-9 w-9 items-center justify-center rounded-md text-foreground md:hidden"
+            className="flex h-9 w-9 items-center justify-center rounded-md text-foreground lg:hidden"
             aria-label={navOpen ? "Close menu" : "Open menu"}
           >
             {navOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -707,7 +707,7 @@ export default function Landing() {
         </div>
 
         {navOpen && (
-          <div className="border-t border-border bg-background px-5 py-4 md:hidden">
+          <div className="border-t border-border bg-background px-5 py-4 lg:hidden">
             <div className="flex flex-col gap-4">
               <a href="#platform" onClick={() => setNavOpen(false)} className="text-sm font-medium">Platform</a>
               <a href="#industries" onClick={() => setNavOpen(false)} className="text-sm font-medium">Industries</a>
