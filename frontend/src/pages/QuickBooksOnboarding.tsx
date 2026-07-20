@@ -7,6 +7,7 @@ import {
   AlertCircle,
   Plus,
   Trash2,
+  ChevronLeft,
   ChevronRight,
   BookOpen,
   RefreshCw,
@@ -103,6 +104,18 @@ const CLASS_META = {
 } as const;
 
 const CLASS_ORDER = ["raw_material", "finished_good", "out_of_scope"] as const;
+
+// The ordered onboarding phases (excluding the terminal "completed" screen).
+// Drives the Back / Skip footer so a user can navigate without being forced to
+// fill in every step.
+const PHASE_ORDER = [
+  "classification",
+  "bom_setup",
+  "customer_mapping",
+  "sales_config",
+  "vendor_mapping",
+  "procurement_config",
+] as const;
 
 export default function QuickBooksOnboarding() {
   const queryClient = useQueryClient();
@@ -418,6 +431,29 @@ export default function QuickBooksOnboarding() {
       classification,
     }));
     classifyMutation.mutate(classificationData);
+  };
+
+  // ── Footer navigation (Back / Skip) ──────────────────────────────────────
+  // These move only the *client* phase. They never call a step's own mutation,
+  // so no data is required to pass a step. The server status advances normally
+  // through the "Continue" buttons; skipping just lets the user move on without
+  // completing the current step, and Back lets them revisit an earlier one.
+  const phaseIndex = PHASE_ORDER.indexOf(phase as (typeof PHASE_ORDER)[number]);
+  const canGoBack = phaseIndex > 0;
+  const isLastPhase = phaseIndex === PHASE_ORDER.length - 1;
+
+  const goBack = () => {
+    if (canGoBack) setPhase(PHASE_ORDER[phaseIndex - 1]);
+  };
+
+  // Skip advances past the current step. On the final step, skipping means
+  // finishing onboarding outright (same call as "Complete Onboarding").
+  const skipPhase = () => {
+    if (isLastPhase) {
+      completeMutation.mutate();
+    } else if (phaseIndex >= 0) {
+      setPhase(PHASE_ORDER[phaseIndex + 1]);
+    }
   };
 
   // Use erp_classification (the onboarding decision) as the source of truth so
@@ -1515,6 +1551,36 @@ export default function QuickBooksOnboarding() {
               </Button>
             </motion.div>
           </AnimatePresence>
+        )}
+
+        {/* ── Shared footer: Back / Skip (hidden on the completed screen) ── */}
+        {phase !== "completed" && (
+          <div className="flex items-center justify-between border-t border-border pt-4">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="gap-1.5 text-muted-foreground"
+              disabled={!canGoBack}
+              onClick={goBack}
+            >
+              <ChevronLeft className="h-4 w-4" />
+              Back
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5 text-muted-foreground"
+              disabled={isLastPhase && completeMutation.isPending}
+              onClick={skipPhase}
+            >
+              {isLastPhase
+                ? completeMutation.isPending
+                  ? "Finishing…"
+                  : "Skip & Finish"
+                : "Skip this step"}
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
         )}
         </div>
       </main>
