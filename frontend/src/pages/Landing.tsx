@@ -28,6 +28,8 @@ import {
   Minus,
   Zap,
   Link2,
+  Boxes,
+  PackageCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -44,8 +46,6 @@ const IMG = {
     "https://images.unsplash.com/photo-1780145180040-0beda1df60e6?q=80&w=1800&auto=format&fit=crop",
   factory:
     "https://images.unsplash.com/photo-1496247749665-49cf5b1022e9?q=80&w=1800&auto=format&fit=crop",
-  pallets:
-    "https://images.unsplash.com/photo-1672552226380-486fe900b322?q=80&w=1200&auto=format&fit=crop",
   workers:
     "https://images.unsplash.com/photo-1586528116022-aeda1613c63d?q=80&w=1400&auto=format&fit=crop",
   team:
@@ -406,32 +406,37 @@ const FAQ = [
 const PIPELINE = [
   {
     n: "01",
+    icon: Package,
     title: "Raw Materials",
     desc: "Sparkling water, concentrates, sweeteners, and packaging land in inventory the moment they arrive.",
   },
   {
     n: "02",
+    icon: Factory,
     title: "Production",
     desc: "Batches are scheduled against open lines and tracked live against OEE targets.",
   },
   {
     n: "03",
+    icon: ClipboardCheck,
     title: "Quality Hold",
     desc: "Every batch is tested for carbonation, Brix, and pH before it's cleared to move.",
   },
   {
     n: "04",
+    icon: Boxes,
     title: "Inventory",
     desc: "Cleared batches post to finished-goods stock with counts everyone can see.",
   },
   {
     n: "05",
+    icon: Truck,
     title: "Logistics",
     desc: "Shipments are planned and tracked from the warehouse floor to the delivery dock.",
-    thumb: IMG.pallets,
   },
   {
     n: "06",
+    icon: PackageCheck,
     title: "Sales & Fulfillment",
     desc: "Orders draw from real stock on hand — not a spreadsheet from yesterday.",
   },
@@ -1209,62 +1214,101 @@ export default function Landing() {
       </section>
 
       {/* Pipeline */}
-      <section id="pipeline" className="bg-[#0a1412] py-24 text-white">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+      <section id="pipeline" className="relative overflow-hidden bg-[#0a1412] py-24 text-white">
+        <img
+          src={IMG.conveyor}
+          alt=""
+          aria-hidden="true"
+          width={1800}
+          height={1200}
+          loading="lazy"
+          className="absolute inset-0 h-full w-full object-cover opacity-[0.07]"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#0a1412] via-[#0a1412]/97 to-[#0a1412]" />
+
+        <div className="relative mx-auto max-w-7xl px-5 sm:px-8">
           <motion.div {...fadeUp} className="max-w-2xl">
             <p className="font-mono text-xs font-medium tracking-widest text-emerald-300">HOW IT WORKS</p>
             <h2 className="mt-3 font-outfit text-4xl font-bold tracking-tight sm:text-5xl">
               How Wave-ERP runs the floor.
             </h2>
             <p className="mt-4 text-lg leading-relaxed text-white/55">
-              Every batch moves through the same six stages — and Wave-ERP tracks it at each one.
+              Every batch moves through the same six stages, raw material to shipped case — and
+              Wave-ERP tracks it at each one.
             </p>
           </motion.div>
 
-          <motion.div
-            {...fadeUp}
-            className="relative mt-10 aspect-[21/9] w-full overflow-hidden rounded-2xl sm:aspect-[3/1]"
-          >
-            <img
-              src={IMG.conveyor}
-              alt="Bottles moving along a beverage plant conveyor line"
-              width={1800}
-              height={771}
-              loading="lazy"
-              className="h-full w-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0a1412] via-[#0a1412]/30 to-transparent" />
-            <p className="absolute bottom-4 left-5 font-mono text-[11px] tracking-widest text-white/70">
-              RAW MATERIAL → SHIPPED CASE
-            </p>
-          </motion.div>
-
-          <div className="mt-14 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-6">
+          {/* Desktop: horizontal connected timeline */}
+          <div className="mt-20 hidden lg:flex">
             {PIPELINE.map((s, i) => (
-              <motion.div
-                key={s.n}
-                {...fadeUp}
-                transition={{ duration: 0.4, ease: "easeOut" as const, delay: reduceMotion ? 0 : i * 0.06 }}
-                className="relative"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="font-mono text-sm font-semibold text-emerald-400">{s.n}</span>
-                  <div className="h-px flex-1 bg-white/10 lg:hidden" />
+              <div key={s.n} className="flex flex-1 flex-col items-center">
+                <div className="flex w-full items-center">
+                  <div className={cn("h-px flex-1", i === 0 ? "bg-transparent" : "overflow-hidden bg-white/10")}>
+                    {i !== 0 && (
+                      <motion.div
+                        initial={reduceMotion ? undefined : { scaleX: 0 }}
+                        whileInView={reduceMotion ? undefined : { scaleX: 1 }}
+                        viewport={{ once: true, margin: "-80px" }}
+                        transition={{ duration: 0.5, ease: "easeOut" as const, delay: reduceMotion ? 0 : i * 0.1 }}
+                        className="h-full w-full origin-left bg-emerald-400/50"
+                      />
+                    )}
+                  </div>
+                  <div className="z-10 flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary text-white ring-[6px] ring-[#0a1412]">
+                    <s.icon className="h-6 w-6" strokeWidth={2.25} />
+                  </div>
+                  <div
+                    className={cn(
+                      "h-px flex-1",
+                      i === PIPELINE.length - 1 ? "bg-transparent" : "overflow-hidden bg-white/10"
+                    )}
+                  >
+                    {i !== PIPELINE.length - 1 && (
+                      <motion.div
+                        initial={reduceMotion ? undefined : { scaleX: 0 }}
+                        whileInView={reduceMotion ? undefined : { scaleX: 1 }}
+                        viewport={{ once: true, margin: "-80px" }}
+                        transition={{ duration: 0.5, ease: "easeOut" as const, delay: reduceMotion ? 0 : i * 0.1 + 0.05 }}
+                        className="h-full w-full origin-left bg-emerald-400/50"
+                      />
+                    )}
+                  </div>
                 </div>
-                <h3 className="mt-3 text-sm font-semibold text-white">{s.title}</h3>
-                <p className="mt-1.5 text-[13px] leading-relaxed text-white/50">{s.desc}</p>
-                {s.thumb && (
-                  <img
-                    src={s.thumb}
-                    alt="Pallets staged in a warehouse for outbound shipment"
-                    width={400}
-                    height={300}
-                    loading="lazy"
-                    className="mt-3 h-16 w-full rounded-md object-cover opacity-80"
-                  />
-                )}
-              </motion.div>
+                <motion.div
+                  {...fadeUp}
+                  transition={{ duration: 0.4, ease: "easeOut" as const, delay: reduceMotion ? 0 : i * 0.1 }}
+                  className="mt-5 px-3 text-center"
+                >
+                  <span className="font-mono text-xs text-emerald-400">{s.n}</span>
+                  <h3 className="mt-1 text-sm font-bold text-white">{s.title}</h3>
+                  <p className="mt-2 text-xs leading-relaxed text-white/50">{s.desc}</p>
+                </motion.div>
+              </div>
             ))}
+          </div>
+
+          {/* Mobile / tablet: vertical timeline */}
+          <div className="relative mt-14 lg:hidden">
+            <div className="absolute bottom-0 left-6 top-6 w-px bg-white/10" aria-hidden="true" />
+            <div className="space-y-9">
+              {PIPELINE.map((s, i) => (
+                <motion.div
+                  key={s.n}
+                  {...fadeUp}
+                  transition={{ duration: 0.4, ease: "easeOut" as const, delay: reduceMotion ? 0 : i * 0.08 }}
+                  className="relative flex gap-5"
+                >
+                  <div className="relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary text-white">
+                    <s.icon className="h-5 w-5" strokeWidth={2.25} />
+                  </div>
+                  <div className="pt-1.5">
+                    <span className="font-mono text-xs text-emerald-400">{s.n}</span>
+                    <h3 className="mt-1 text-base font-bold text-white">{s.title}</h3>
+                    <p className="mt-1.5 text-sm leading-relaxed text-white/50">{s.desc}</p>
+                  </div>
+                </motion.div>
+              ))}
+            </div>
           </div>
         </div>
       </section>
