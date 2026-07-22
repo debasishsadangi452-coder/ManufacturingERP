@@ -194,7 +194,7 @@ const WHY_US = [
   {
     icon: Droplets,
     title: "Deep, not generic",
-    desc: "Carbonation, Brix, and pH aren't bolted on for beverage plants — they're first-class fields. That same purpose-built depth is what Wave-ERP brings to manufacturing operations across industries.",
+    desc: "Carbonation, Brix, and pH aren't bolted on for beverage plants — they're first-class fields. That same purpose-built depth is what VGT ERP AI brings to manufacturing operations across industries.",
   },
   {
     icon: Zap,
@@ -218,7 +218,7 @@ const INDUSTRIES = [
     icon: Factory,
     tab: "Manufacturing",
     title: "Run every mode of production from one system.",
-    desc: "Batch, make-to-order, or continuous production — Wave-ERP keeps the schedule, the shop floor, and the quality record in sync automatically.",
+    desc: "Batch, make-to-order, or continuous production — VGT ERP AI keeps the schedule, the shop floor, and the quality record in sync automatically.",
     bullets: [
       "Batch scheduling with live line performance tracking",
       "Quality holds before a batch reaches inventory",
@@ -233,7 +233,7 @@ const INDUSTRIES = [
     icon: Droplets,
     tab: "Food & Beverage",
     title: "The deepest support for beverage and liquid production.",
-    desc: "Carbonation, Brix, and pH aren't an afterthought — they're first-class fields, because this is the vertical Wave-ERP was built around first.",
+    desc: "Carbonation, Brix, and pH aren't an afterthought — they're first-class fields, because this is the vertical VGT ERP AI was built around first.",
     bullets: [
       "Carbonation, Brix, and pH tracked as first-class quality fields",
       "Every batch held automatically until it clears quality",
@@ -529,7 +529,7 @@ export default function Landing() {
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
               <Droplets className="h-4.5 w-4.5 text-white" />
             </div>
-            <span className="font-outfit text-base font-bold tracking-tight">Wave-ERP</span>
+            <span className="font-outfit text-base font-bold tracking-tight">VGT ERP AI</span>
           </div>
 
           <nav className="hidden items-center gap-6 lg:flex xl:gap-8">
@@ -607,7 +607,7 @@ export default function Landing() {
               <span className="text-emerald-300">synced to the second.</span>
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/60 sm:text-xl">
-              Wave-ERP is the ERP and MES for manufacturing plants of every kind. Schedule batches,
+              VGT ERP AI is the ERP and MES for manufacturing plants of every kind. Schedule batches,
               hold bad quality before it ships, and see every SKU's stock level without leaving the
               screen — with deep, purpose-built support for beverage and liquid production.
             </p>
@@ -659,12 +659,12 @@ export default function Landing() {
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75 motion-reduce:animate-none" />
                   <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
                 </span>
-                app.wave-erp.com/dashboard
+                app.VGT ERP AI.com/dashboard
               </span>
             </div>
             <img
               src="/wave-dashboard.png"
-              alt="Wave-ERP operations dashboard showing live production, inventory, and quality metrics"
+              alt="VGT ERP AI operations dashboard showing live production, inventory, and quality metrics"
               width={1911}
               height={937}
               className="h-auto w-full"
@@ -705,13 +705,13 @@ export default function Landing() {
           <motion.div {...fadeUp}>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/5 px-4 py-1.5 text-xs font-bold tracking-widest text-primary">
               <Sparkles className="h-3.5 w-3.5" strokeWidth={2.5} />
-              ABOUT WAVE-ERP
+              ABOUT VGT ERP AI
             </span>
             <h2 className="mt-5 font-outfit text-4xl font-bold leading-tight tracking-tight text-foreground sm:text-5xl">
               The all-in-one system for running your plant floor.
             </h2>
             <p className="mt-5 text-lg leading-relaxed text-muted-foreground">
-              Wave-ERP is an all-in-one operations platform for manufacturing businesses of every
+              VGT ERP AI is an all-in-one operations platform for manufacturing businesses of every
               kind — with deep, purpose-built support for beverage and liquid production. It gives
               your team one place to run production, quality, inventory, procurement, logistics,
               workforce, and finance — instead of stitching it together from spreadsheets and side
@@ -740,12 +740,12 @@ export default function Landing() {
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75 motion-reduce:animate-none" />
                   <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 </span>
-                app.wave-erp.com/dashboard
+                app.VGT ERP AI.com/dashboard
               </span>
             </div>
             <img
               src="/wave-dashboard.png"
-              alt="Wave-ERP operations dashboard showing live production, inventory, and quality metrics"
+              alt="VGT ERP AI operations dashboard showing live production, inventory, and quality metrics"
               width={1911}
               height={937}
               loading="lazy"
@@ -763,7 +763,7 @@ export default function Landing() {
             One platform, shaped around how your industry actually runs.
           </h2>
           <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
-            Wave-ERP is built to run manufacturing and production businesses of every kind —
+            VGT ERP AI is built to run manufacturing and production businesses of every kind —
             the same real modules, framed around how each industry actually works.
           </p>
         </motion.div>
@@ -1013,12 +1013,12 @@ export default function Landing() {
         </motion.div>
       </section>
 
-      {/* Why Wave-ERP */}
+      {/* Why VGT ERP AI */}
       <section id="why-us" className="mx-auto max-w-7xl px-5 py-24 sm:px-8">
         <motion.div {...fadeUp} className="max-w-2xl">
           <p className="font-mono text-xs font-medium tracking-widest text-primary">WHY US</p>
           <h2 className="mt-3 font-outfit text-4xl font-bold tracking-tight sm:text-5xl">
-            Why industries choose Wave-ERP.
+            Why industries choose VGT ERP AI.
           </h2>
         </motion.div>
 
@@ -1056,7 +1056,7 @@ export default function Landing() {
 
           <motion.div {...fadeUp} className="mt-10 -mx-5 overflow-x-auto px-5 sm:mx-0 sm:px-0">
             <table className="w-full min-w-[720px] border-separate border-spacing-0 overflow-hidden rounded-xl border border-border bg-white dark:bg-card">
-              <caption className="sr-only">Comparison of spreadsheets versus Wave-ERP by capability</caption>
+              <caption className="sr-only">Comparison of spreadsheets versus VGT ERP AI by capability</caption>
               <thead>
                 <tr>
                   <th scope="col" className="w-1/3 border-b border-border bg-muted/50 px-5 py-4 text-left text-xs font-bold uppercase tracking-wider text-muted-foreground">
@@ -1066,7 +1066,7 @@ export default function Landing() {
                     Spreadsheets &amp; disconnected tools
                   </th>
                   <th scope="col" className="w-1/3 border-b border-l border-border bg-accent/40 px-5 py-4 text-left text-xs font-bold uppercase tracking-wider text-primary">
-                    Wave-ERP
+                    VGT ERP AI
                   </th>
                 </tr>
               </thead>
@@ -1116,11 +1116,11 @@ export default function Landing() {
           <motion.div {...fadeUp} className="max-w-2xl">
             <p className="font-mono text-xs font-medium tracking-widest text-emerald-300">HOW IT WORKS</p>
             <h2 className="mt-3 font-outfit text-4xl font-bold tracking-tight sm:text-5xl">
-              How Wave-ERP runs the floor.
+              How VGT ERP AI runs the floor.
             </h2>
             <p className="mt-4 text-lg leading-relaxed text-white/55">
               Every batch moves through the same six stages, raw material to shipped case — and
-              Wave-ERP tracks it at each one.
+              VGT ERP AI tracks it at each one.
             </p>
           </motion.div>
 
@@ -1220,7 +1220,7 @@ export default function Landing() {
                 Everyone sees exactly what their job needs.
               </h2>
               <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
-                Wave-ERP grants access by role, so the floor supervisor and the finance lead open
+                VGT ERP AI grants access by role, so the floor supervisor and the finance lead open
                 the same system to two different screens.
               </p>
             </motion.div>
@@ -1261,7 +1261,7 @@ export default function Landing() {
 
           <motion.div {...fadeUp} className="mt-10 -mx-5 overflow-x-auto px-5 sm:mx-0 sm:px-0">
             <table className="w-full min-w-[760px] border-separate border-spacing-0 overflow-hidden rounded-xl border border-border bg-white dark:bg-card">
-              <caption className="sr-only">Feature comparison across Wave-ERP plan tiers</caption>
+              <caption className="sr-only">Feature comparison across VGT ERP AI plan tiers</caption>
               <thead>
                 <tr>
                   <th scope="col" className="border-b border-border bg-muted/50 px-5 py-4 text-left text-xs font-bold uppercase tracking-wider text-muted-foreground">
@@ -1453,7 +1453,7 @@ export default function Landing() {
                 <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary">
                   <Droplets className="h-4 w-4 text-white" />
                 </div>
-                <span className="font-outfit text-sm font-bold">Wave-ERP</span>
+                <span className="font-outfit text-sm font-bold">VGT ERP AI</span>
               </div>
               <p className="mt-3 max-w-[220px] text-xs leading-relaxed text-muted-foreground">
                 Built for manufacturing industries everywhere — with deep roots in beverage and
@@ -1492,7 +1492,7 @@ export default function Landing() {
           </div>
 
           <div className="mt-12 border-t border-border pt-6 text-xs text-muted-foreground">
-            © {new Date().getFullYear()} Wave-ERP. All rights reserved.
+            © {new Date().getFullYear()} VGT ERP AI. All rights reserved.
           </div>
         </div>
       </footer>

@@ -89,7 +89,7 @@ export function LoadingScreen({ message = "Synchronizing Neural Link..." }: Load
         {/* Bottom Metadata */}
         <div className="absolute bottom-10 left-1/2 -translate-x-1/2">
            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest opacity-50 whitespace-nowrap">
-             ClearWave Systems &nbsp;·&nbsp; Enterprise Resource Matrix
+             VGT ERP AI &nbsp;·&nbsp; AI-Powered Enterprise ERP
            </p>
         </div>
       </div>

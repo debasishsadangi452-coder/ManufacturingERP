@@ -511,7 +511,7 @@ export default function Settings() {
                       </div>
                       <div className="grid gap-6 md:grid-cols-2">
                          <Field label="Organization Denomination">
-                            <input className={inputCls} defaultValue="ClearWave Beverages Ltd." />
+                             <input className={inputCls} defaultValue="VGT ERP AI Ltd." />
                          </Field>
                          <Field label="Communication Node (Email)">
                             <div className="relative">

@@ -249,7 +249,7 @@ export default function Onboarding() {
     try {
       await completeOnboarding();
       await refresh();
-      toast.success("Company setup complete. Welcome to ClearWave ERP!");
+      toast.success("Company setup complete. Welcome to VGT ERP AI!");
 
       // Only route into QuickBooks onboarding if QB is actually connected and
       // its onboarding isn't finished yet. Otherwise the plan wizard ends at
@@ -288,7 +288,7 @@ export default function Onboarding() {
               <Droplets className="h-5 w-5 text-white" />
             </div>
             <div>
-              <p className="text-sm font-semibold leading-none">ClearWave</p>
+              <p className="text-sm font-semibold leading-none">VGT ERP AI</p>
               <p className="mt-0.5 text-[10px] leading-none text-muted-foreground">Company Setup</p>
             </div>
           </div>

@@ -37,7 +37,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         email: 'demo@clearwave.com',
         first_name: 'Demo',
         last_name: 'Administrator',
-        company_name: 'ClearWave',
+        company_name: 'VGT ERP AI',
         company_slug: 'clearwave',
         auto_approve_limit: 1000000
       });
@@ -86,7 +86,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       email: 'demo@clearwave.com',
       first_name: 'Demo',
       last_name: 'Administrator',
-      company_name: 'ClearWave',
+      company_name: 'VGT ERP AI',
       company_slug: 'clearwave',
       auto_approve_limit: 1000000
     });

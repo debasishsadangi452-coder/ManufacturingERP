@@ -67,8 +67,8 @@ export default function RegisterCompany() {
             <Droplets className="h-5 w-5 text-white" />
           </div>
           <div>
-            <p className="text-sm font-semibold text-white leading-none">ClearWave</p>
-            <p className="text-[10px] text-white/60 leading-none mt-0.5">Beverage ERP</p>
+            <p className="text-sm font-semibold text-white leading-none">VGT ERP AI</p>
+            <p className="text-[10px] text-white/60 leading-none mt-0.5">AI-Powered ERP</p>
           </div>
         </div>
 
@@ -79,7 +79,7 @@ export default function RegisterCompany() {
               Register your<br />company
             </h2>
             <p className="text-sm text-white/60 leading-relaxed">
-              Create your company workspace in minutes: pick a plan, add your team, and run your plant on ClearWave.
+              Create your company workspace in minutes: pick a plan, add your team, and run your plant on VGT ERP AI.
             </p>
           </div>
 
@@ -103,7 +103,7 @@ export default function RegisterCompany() {
         </div>
 
         <p className="text-[10px] text-white/30">
-          &copy; {new Date().getFullYear()} ClearWave. All rights reserved.
+          &copy; {new Date().getFullYear()} VGT ERP AI. All rights reserved.
         </p>
       </div>
 
@@ -115,8 +115,8 @@ export default function RegisterCompany() {
               <Droplets className="h-4.5 w-4.5 text-white" />
             </div>
             <div>
-              <p className="text-sm font-semibold text-foreground">ClearWave</p>
-              <p className="text-[10px] text-muted-foreground">Beverage ERP</p>
+              <p className="text-sm font-semibold text-foreground">VGT ERP AI</p>
+              <p className="text-[10px] text-muted-foreground">AI-Powered ERP</p>
             </div>
           </div>
 

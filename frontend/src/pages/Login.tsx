@@ -62,8 +62,8 @@ export default function Login() {
             <Droplets className="h-5 w-5 text-white" />
           </div>
           <div>
-            <p className="text-sm font-semibold text-white leading-none">ClearWave</p>
-            <p className="text-[10px] text-white/60 leading-none mt-0.5">Beverage ERP</p>
+            <p className="text-sm font-semibold text-white leading-none">VGT ERP AI</p>
+            <p className="text-[10px] text-white/60 leading-none mt-0.5">AI-Powered ERP</p>
           </div>
         </div>
 
@@ -94,7 +94,7 @@ export default function Login() {
         </div>
 
         <p className="text-[10px] text-white/30">
-          &copy; {new Date().getFullYear()} ClearWave. All rights reserved.
+          &copy; {new Date().getFullYear()} VGT ERP AI. All rights reserved.
         </p>
       </div>
 
@@ -107,8 +107,8 @@ export default function Login() {
               <Droplets className="h-4.5 w-4.5 text-white" />
             </div>
             <div>
-              <p className="text-sm font-semibold text-foreground">ClearWave</p>
-              <p className="text-[10px] text-muted-foreground">Beverage ERP</p>
+              <p className="text-sm font-semibold text-foreground">VGT ERP AI</p>
+              <p className="text-[10px] text-muted-foreground">AI-Powered ERP</p>
             </div>
           </div>
 
@@ -207,7 +207,7 @@ export default function Login() {
           </form>
 
           <p className="text-center text-xs text-muted-foreground mt-6">
-            New to ClearWave?{" "}
+            New to VGT ERP AI?{" "}
             <Link to="/register-company" className="text-primary hover:underline font-medium">
               Register your company
             </Link>
@@ -215,7 +215,7 @@ export default function Login() {
 
 
           <p className="text-center text-[11px] text-muted-foreground mt-8">
-            By signing in, you agree to ClearWave's{" "}
+            By signing in, you agree to VGT ERP AI's{" "}
             <a href="#" className="text-primary hover:underline">Terms of Use</a>{" "}
             and{" "}
             <a href="#" className="text-primary hover:underline">Privacy Policy</a>.

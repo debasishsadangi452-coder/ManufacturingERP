@@ -33,7 +33,7 @@ export function MainLayout({ children, title, subtitle, isLoading }: MainLayoutP
 
         <footer className="px-7 py-3.5 border-t border-border">
           <p className="text-sm text-muted-foreground">
-            ClearWave Beverage ERP &nbsp;·&nbsp; v4.0
+            VGT ERP AI &nbsp;·&nbsp; v4.0
           </p>
         </footer>
       </div>

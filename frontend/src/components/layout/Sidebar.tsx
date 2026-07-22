@@ -132,8 +132,8 @@ export function Sidebar() {
               <Droplets className="h-5 w-5 text-[hsl(var(--sidebar-background))]" />
             </div>
             <div className="min-w-0">
-              <p className="text-base font-bold text-white leading-none truncate">{user?.company_name || "ClearWave"}</p>
-              <p className="text-xs text-[hsl(var(--sidebar-foreground))] opacity-60 leading-none mt-0.5 truncate">Manufacturing ERP</p>
+              <p className="text-base font-bold text-white leading-none truncate">{user?.company_name || "VGT ERP AI"}</p>
+              <p className="text-xs text-[hsl(var(--sidebar-foreground))] opacity-60 leading-none mt-0.5 truncate">AI-Powered ERP</p>
             </div>
           </div>
         )}

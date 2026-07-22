@@ -56,7 +56,7 @@ const Index = () => {
           <span className="text-border">·</span>
           <span>Last sync: just now</span>
           <span className="text-border">·</span>
-          <span>Plant: <strong className="text-foreground">ClearWave</strong></span>
+          <span>Plant: <strong className="text-foreground">VGT ERP AI</strong></span>
           <span className="text-border">·</span>
           <Clock className="h-3.5 w-3.5" />
           <span className="font-medium">{format(new Date(), "HH:mm")}</span>
