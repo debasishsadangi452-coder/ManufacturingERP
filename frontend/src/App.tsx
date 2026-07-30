@@ -32,6 +32,10 @@ import Settings from "./pages/Settings";
 import Finance from "./pages/Finance";
 import Sales from "./pages/Sales";
 import QuickBooksOnboarding from "./pages/QuickBooksOnboarding";
+import OrdersFromEmail from "./pages/OrdersFromEmail";
+import UnitSetup from "./pages/UnitSetup";
+import Traceability from "./pages/Traceability";
+import Operations from "./pages/Operations";
 
 
 const queryClient = new QueryClient({
@@ -198,6 +202,10 @@ const AuthWrapper = () => {
         <Route path="/maintenance" element={<ProtectedRoute roles={["admin", "production", "quality"]}><Maintenance /></ProtectedRoute>} />
         <Route path="/audit-logs" element={<ProtectedRoute roles={["admin"]}><AuditLogs /></ProtectedRoute>} />
         <Route path="/sales" element={<ProtectedRoute roles={["admin", "sales", "store"]}><Sales /></ProtectedRoute>} />
+        <Route path="/orders-from-email" element={<ProtectedRoute roles={["admin", "sales", "store"]}><OrdersFromEmail /></ProtectedRoute>} />
+        <Route path="/unit-setup" element={<ProtectedRoute roles={["admin", "store", "production"]}><UnitSetup /></ProtectedRoute>} />
+        <Route path="/traceability" element={<ProtectedRoute roles={["admin", "quality", "store", "production"]}><Traceability /></ProtectedRoute>} />
+        <Route path="/operations" element={<ProtectedRoute roles={["admin", "store", "production"]}><Operations /></ProtectedRoute>} />
         <Route path="/logistics" element={<ProtectedRoute roles={["admin", "sales", "store"]}><Logistics /></ProtectedRoute>} />
         <Route path="/workforce" element={<ProtectedRoute><Workforce /></ProtectedRoute>} />
         <Route path="/ai" element={<ProtectedRoute roles={["admin", "production"]} requiresAIPlan><AIAutomation /></ProtectedRoute>} />

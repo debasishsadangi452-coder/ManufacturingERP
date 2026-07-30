@@ -97,6 +97,29 @@ export const importCompanyData = (file: File) => {
 export const getItems = () => api.get('/api/inventory/items/');
 export const createItem = (data: any) => api.post('/api/inventory/items/', data);
 export const updateItem = (id: number, data: any) => api.patch(`/api/inventory/items/${id}/`, data);
+// P2: Cases→batches planner
+export const planBatches = (recipeId: number, units: number) =>
+    api.get(`/api/production/recipes/${recipeId}/plan_batches/`, { params: { units } });
+// P2: Inter-warehouse transfers
+export const getTransfers = () => api.get('/api/inventory/transfers/');
+export const createTransfer = (data: { item: number; source_warehouse: number; dest_warehouse: number; quantity: number; reference?: string }) =>
+    api.post('/api/inventory/transfers/', data);
+// P2: Cycle counts
+export const getCycleCounts = () => api.get('/api/inventory/cycle-counts/');
+export const createCycleCount = (data: { warehouse: number; note?: string }) =>
+    api.post('/api/inventory/cycle-counts/', data);
+export const addCycleCountLine = (id: number, data: { item: number; counted_quantity: number }) =>
+    api.post(`/api/inventory/cycle-counts/${id}/add_line/`, data);
+export const postCycleCount = (id: number) => api.post(`/api/inventory/cycle-counts/${id}/post_count/`);
+// P1: Lot traceability
+export const getLots = () => api.get('/api/inventory/batches/');
+export const traceLotBack = (id: number) => api.get(`/api/inventory/batches/${id}/trace_back/`);
+export const traceLotForward = (id: number) => api.get(`/api/inventory/batches/${id}/trace_forward/`);
+// P0-A: Units of Measure
+export const getUnits = () => api.get('/api/inventory/units/');
+export const getUnitsNeedingReview = () => api.get('/api/inventory/units/needs_review/');
+export const setItemUnits = (id: number, base_unit: number, purchase_unit: number) =>
+    api.patch(`/api/inventory/items/${id}/`, { base_unit, purchase_unit });
 export const getWarehouses = () => api.get('/api/inventory/warehouses/');
 export const createWarehouse = (data: any) => api.post('/api/inventory/warehouses/', data);
 export const getStock = () => api.get('/api/inventory/stock/');
@@ -189,6 +212,10 @@ export const rejectQualityCheck = (id: number) => api.post(`/api/quality/quality
 // Sales & Shipments
 export const getCustomers = () => api.get('/api/sales/customers/');
 export const createCustomer = (data: any) => api.post('/api/sales/customers/', data);
+// P0-B: Orders from email (inbound order inbox)
+export const getInboundOrders = () => api.get('/api/sales/inbound-orders/');
+export const confirmInboundOrder = (id: number) => api.post(`/api/sales/inbound-orders/${id}/confirm/`);
+
 export const getSalesOrders = () => api.get('/api/sales/sales-orders/');
 export const createSalesOrder = (data: any) => api.post('/api/sales/sales-orders/', data);
 export const getSalesOrderItems = () => api.get('/api/sales/sales-order-items/');
@@ -201,6 +228,8 @@ export const getAvailableInventory = () => api.get('/api/sales/sales-orders/avai
 export const updateSalesOrderStatus = (id: number, status: string) => api.patch(`/api/sales/sales-orders/${id}/`, { status });
 export const markOrderReadyForProduction = (id: number) => api.post(`/api/sales/sales-orders/${id}/mark_ready_for_production/`);
 export const fulfillOrder = (id: number) => api.post(`/api/sales/sales-orders/${id}/fulfill_order/`);
+// Orders Inventory has sent to Production — feed for Production's Requests tab
+export const getProductionRequests = () => api.get('/api/sales/sales-orders/production_requests/');
 export const partialFulfillOrder = (id: number, items: { order_item_id: number; ship_qty: number }[]) =>
     api.post(`/api/sales/sales-orders/${id}/partial_fulfill/`, { items });
 

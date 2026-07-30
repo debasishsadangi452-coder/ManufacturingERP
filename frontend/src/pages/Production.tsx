@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Plus,
   Calendar,
@@ -57,7 +57,8 @@ import {
   getMaintenanceTasks,
   getEquipment,
   getSalesOrders,
-  getStock
+  getStock,
+  getProductionRequests
 } from "@/lib/api";
 import { format, addHours, startOfDay, parseISO, isSameDay, addDays, subDays } from "date-fns";
 
@@ -147,6 +148,41 @@ export default function Production() {
     queryFn: async () => (await getStock()).data,
     enabled: canModify,
   });
+  const [searchParams] = useSearchParams();
+  const orderId = searchParams.get('orderId');
+  const selectedOrderId = orderId ? Number(orderId) : undefined;
+
+  useEffect(() => {
+    const tab = searchParams.get('tab');
+    if (tab) setActiveTab(tab);
+    // future: handle orderId to highlight specific requests
+  }, [searchParams]);
+
+  // Requests tab shows sales orders Inventory sent over for production.
+  const { data: productionRequests = [], isLoading: requestsLoading } = useQuery({
+    queryKey: ['production-requests'],
+    queryFn: async () => (await getProductionRequests()).data,
+  });
+
+  // Deep-link from Inventory (?orderId=45) narrows the list to that order.
+  const visibleRequests = productionRequests.filter((r: any) =>
+    !selectedOrderId || Number(r.sales_order_id) === selectedOrderId
+  );
+
+  const startProductionMutation = useMutation({
+    mutationFn: (id: number) => startProductionOrder(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['production-orders'] });
+      queryClient.invalidateQueries({ queryKey: ['production-requests'] });
+      queryClient.invalidateQueries({ queryKey: ['sales-orders'] });
+      toast.success('Production started');
+    },
+    onError: (err: any) => {
+      const msg = err?.response?.data?.error || err?.response?.data?.detail || 'Failed to start production';
+      toast.error('Failed to start production', { description: msg });
+    }
+  });
+
 
   // Mutations
   const createOrderMutation = useMutation({
@@ -355,6 +391,7 @@ export default function Production() {
               {[
                 { id: 'schedule', label: 'Timeline', icon: Calendar },
                 { id: 'recipes', label: 'Formulas', icon: FlaskConical },
+                { id: 'requests', label: 'Requests', icon: ClipboardList },
                 { id: 'lines', label: 'Capacity', icon: Factory },
               ].map((tab) => (
                 <Button
@@ -391,7 +428,67 @@ export default function Production() {
                 <Plus className="mr-2 h-4 w-4" /> New Batch
               </Button>
             )}
-            {activeTab === 'recipes' && (
+            
+          {activeTab === 'requests' && (
+            <motion.div key="requests" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="relative rounded-2xl border border-blue-50 dark:border-blue-900/10 bg-white dark:bg-slate-950 overflow-hidden shadow-sm">
+              <div className="p-6">
+                <div className="mb-4 flex items-center justify-between">
+                  <div>
+                    <h3 className="text-lg font-semibold">Production Requests</h3>
+                    <p className="text-sm text-muted-foreground">Orders Inventory has sent over for production.</p>
+                  </div>
+                </div>
+                {requestsLoading ? (
+                  <div className="py-8 text-center text-muted-foreground">Loading requests...</div>
+                ) : visibleRequests.length === 0 ? (
+                  <div className="py-12 text-center">
+                    <ClipboardList className="h-10 w-10 mx-auto mb-3 text-muted-foreground/40" />
+                    <div className="font-medium">No incoming requests</div>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      Orders appear here once Inventory sends them for production.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {visibleRequests.map((r: any) => (
+                      <div key={r.sales_order_id} className="rounded-lg border p-4">
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="min-w-0">
+                            <div className="font-medium">
+                              SO#{r.sales_order_id}
+                              <span className="text-muted-foreground font-normal ml-2">{r.customer_name}</span>
+                            </div>
+                            <div className="text-sm text-muted-foreground mt-1">
+                              {r.items.map((i: any) => `${i.item_name} × ${i.quantity}${i.unit ? ` ${i.unit}` : ''}`).join(', ')}
+                            </div>
+                          </div>
+                          <Button
+                            onClick={() => startProductionMutation.mutate(r.next_batch_id)}
+                            disabled={startProductionMutation.isPending || r.all_running}
+                          >
+                            <ArrowRight className="h-4 w-4 mr-2" />
+                            {r.all_running ? 'In Progress' : 'Start Production'}
+                          </Button>
+                        </div>
+
+                        <div className="mt-3 flex flex-wrap gap-2 border-t pt-3">
+                          {r.production_orders.map((b: any) => (
+                            <span
+                              key={b.id}
+                              className="text-xs rounded-md border px-2 py-1 text-muted-foreground"
+                            >
+                              Batch #{b.id} · {b.product} × {b.quantity} · {b.status}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          )}
+{activeTab === 'recipes' && (
               <Button
                 variant="premium"
                 className="h-10 px-6 rounded-xl font-black text-[9px] uppercase tracking-[0.2em] shadow-xl shadow-blue-600/30"

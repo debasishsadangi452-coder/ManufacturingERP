@@ -476,7 +476,7 @@ const Sales = () => {
                             <td className="px-6 py-5 text-right">
                                {(inv.status === 'open' || inv.status === 'partial') && (
                                  <Button size="sm" className="h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[9px] uppercase tracking-widest"
-                                   onClick={() => { setPayingInvoice(inv); setPayment({ amount: String(inv.balance_due), method: "bank_transfer", reference: "" }); }}>
+                                   onClick={() => { setPayingInvoice(inv); setPayment({ amount: inv.balance_due != null ? String(inv.balance_due) : "", method: "bank_transfer", reference: "" }); }}>
                                    Record Payment
                                  </Button>
                                )}
@@ -604,7 +604,7 @@ const Sales = () => {
                      <div className="p-8 space-y-5">
                         <div className="space-y-2">
                            <Label className="text-sm font-medium text-foreground">Amount</Label>
-                           <Input type="number" className="h-10 bg-background border-border text-foreground" value={payment.amount}
+                           <Input type="number" className="h-10 bg-background border-border text-foreground" value={payment.amount ?? ""}
                               onChange={(e) => setPayment({ ...payment, amount: e.target.value })} />
                         </div>
                         <div className="space-y-2">

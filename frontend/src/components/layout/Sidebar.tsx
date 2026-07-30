@@ -21,6 +21,10 @@ import {
   BarChart3,
   Sparkles,
   Gauge,
+  Mail,
+  Ruler,
+  GitBranch,
+  ArrowRightLeft,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
@@ -55,6 +59,8 @@ const navGroups: NavGroup[] = [
       { title: "Inventory", icon: Package, path: "/inventory", roles: ["admin", "store", "production"] },
       { title: "Procurement", icon: ShoppingCart, path: "/procurement", roles: ["admin", "store"] },
       { title: "Quality Control", icon: ClipboardCheck, path: "/quality", roles: ["admin", "quality"] },
+      { title: "Operations", icon: ArrowRightLeft, path: "/operations", roles: ["admin", "store", "production"] },
+      { title: "Traceability", icon: GitBranch, path: "/traceability", roles: ["admin", "quality", "store", "production"] },
       { title: "Maintenance", icon: Wrench, path: "/maintenance", roles: ["admin", "production", "quality"] },
       { title: "Demand Projection", icon: TrendingUp, path: "/projection", roles: ["admin", "production", "quality"] },
     ]
@@ -63,6 +69,7 @@ const navGroups: NavGroup[] = [
     label: "Commerce",
     items: [
       { title: "Sales", icon: BarChart3, path: "/sales", roles: ["admin", "sales", "store"] },
+      { title: "Orders from Email", icon: Mail, path: "/orders-from-email", roles: ["admin", "sales", "store"] },
       { title: "Logistics", icon: Truck, path: "/logistics", roles: ["admin", "sales", "store"] },
     ]
   },
@@ -78,6 +85,7 @@ const navGroups: NavGroup[] = [
     label: "Administration",
     items: [
       { title: "Workforce", icon: Users, path: "/workforce" },
+      { title: "Unit Setup", icon: Ruler, path: "/unit-setup", roles: ["admin", "store", "production"] },
       { title: "Finance", icon: DollarSign, path: "/finance", roles: ["admin", "finance"] },
       { title: "Audit Logs", icon: ShieldCheck, path: "/audit-logs", roles: ["admin"] },
     ]

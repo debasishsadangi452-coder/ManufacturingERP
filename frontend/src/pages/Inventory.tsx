@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
@@ -45,7 +46,7 @@ import {
 import { Label } from "@/components/ui/label";
 import {
   getItems, getWarehouses, getStock, createItem, createWarehouse,
-  getSalesOrders, getRecipes, markOrderReadyForProduction,
+  getSalesOrders, getRecipes, markOrderReadyForProduction, fulfillOrder,
   getAvailableInventory, getInventoryRequests, getProductionLines,
   transferStock, transferDeleteWarehouse, deleteWarehouse, procureRequest,
   getStockMovements,
@@ -64,6 +65,8 @@ interface Item {
   sku?: string;
   purchase_cost?: string | number;
   selling_price?: string | number;
+  reorder_point?: number | null;
+  erp_classification?: string | null;
 }
 
 interface Warehouse {
@@ -238,12 +241,40 @@ export default function Inventory() {
     }
   });
 
+  // Step 1 of the handoff: Inventory sends the order to Production.
   const markReadyMutation = useMutation({
     mutationFn: (orderId: number) => markOrderReadyForProduction(orderId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['sales-orders'] });
-      toast.success("Production Queued", { description: "Materials allocated and production notified" });
-    }
+      queryClient.invalidateQueries({ queryKey: ['production-requests'] });
+      toast.success("Sent for Production", { description: "Materials allocated and production notified" });
+    },
+    onError: (err: any) => {
+      const data = err?.response?.data;
+      // The backend returns per-ingredient shortfalls in `details` — show them
+      // instead of a bare "400", which tells the user nothing actionable.
+      const details = Array.isArray(data?.details) ? data.details.join(' • ') : null;
+      toast.error(data?.error || "Could not send for production", {
+        description: details || data?.detail || "Check raw material availability.",
+      });
+    },
+  });
+
+  // Step 2: once produced, Inventory releases the order to shipment.
+  const sendToShipmentMutation = useMutation({
+    mutationFn: (orderId: number) => fulfillOrder(orderId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['sales-orders'] });
+      queryClient.invalidateQueries({ queryKey: ['stock'] });
+      toast.success("Sent to Shipment", { description: "Finished goods deducted and order released." });
+    },
+    onError: (err: any) => {
+      const data = err?.response?.data;
+      const details = Array.isArray(data?.details) ? data.details.join(' • ') : null;
+      toast.error(data?.error || "Could not send to shipment", {
+        description: details || data?.detail || "Check finished-goods stock.",
+      });
+    },
   });
 
   const fulfillRequestMutation = useMutation({
@@ -283,9 +314,15 @@ export default function Inventory() {
       const itemStock = stock.filter((s: Stock) => s.item === item.id);
       const totalQuantity = itemStock.reduce((acc: number, curr: Stock) => acc + (curr.quantity || 0), 0);
 
+      // Prefer the item's own reorder point; fall back to flat thresholds for
+      // items that don't have one (finished goods, or materials in no recipe).
       let status: "ok" | "low" | "critical" | "overstocked" = "ok";
+      const reorder = item.reorder_point;
       if (totalQuantity === 0) status = "critical";
-      else if (totalQuantity < 100) status = "low";
+      else if (reorder != null && reorder > 0) {
+        if (totalQuantity < reorder) status = "low";
+        else if (totalQuantity > reorder * 50) status = "overstocked";
+      } else if (totalQuantity < 100) status = "low";
       else if (totalQuantity > 100000) status = "overstocked";
 
       return {
@@ -872,19 +909,49 @@ export default function Inventory() {
                       </div>
                     </CardContent>
                     <CardFooter className="p-4 bg-slate-50/50 dark:bg-slate-900/50">
-                      <Button
-                        className={cn(
-                          "w-full h-11 rounded-xl font-semibold text-[10px] uppercase tracking-[0.2em] transition-all",
-                          allStockAvailable
-                            ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-200"
-                            : "bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed"
-                        )}
-                        disabled={!allStockAvailable || markReadyMutation.isPending}
-                        onClick={() => markReadyMutation.mutate(order.id)}
-                      >
-                        {markReadyMutation.isPending ? <Loader2 className="animate-spin h-4 w-4 mr-2" /> : <Package className="h-4 w-4 mr-2" />}
-                        {allStockAvailable ? "Dispatch Now" : "Insufficient Stock"}
-                      </Button>
+                      {/* Inventory drives the handoff in two steps:
+                          not_sent → Send for Production, produced → Send to Shipment. */}
+                      {order.production_status === 'in_production' ? (
+                        <Button className="w-full h-11 rounded-xl font-semibold text-[10px] uppercase tracking-[0.2em] bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-default" disabled>
+                          <Loader2 className="h-4 w-4 mr-2" /> In Production
+                        </Button>
+                      ) : order.production_status === 'shipped' ? (
+                        <Button className="w-full h-11 rounded-xl font-semibold text-[10px] uppercase tracking-[0.2em] bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-default" disabled>
+                          <CheckCircle className="h-4 w-4 mr-2" /> Shipped
+                        </Button>
+                      ) : order.production_status === 'cancelled' ? (
+                        <Button className="w-full h-11 rounded-xl font-semibold text-[10px] uppercase tracking-[0.2em] bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-default" disabled>
+                          <AlertTriangle className="h-4 w-4 mr-2" /> Cancelled
+                        </Button>
+                      ) : order.production_status === 'produced' ? (
+                        <Button
+                          className={cn(
+                            "w-full h-11 rounded-xl font-semibold text-[10px] uppercase tracking-[0.2em] transition-all",
+                            "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-200"
+                          )}
+                          disabled={sendToShipmentMutation.isPending}
+                          onClick={() => sendToShipmentMutation.mutate(order.id)}
+                        >
+                          {sendToShipmentMutation.isPending ? <Loader2 className="animate-spin h-4 w-4 mr-2" /> : <Truck className="h-4 w-4 mr-2" />}
+                          Send to Shipment
+                        </Button>
+                      ) : (
+                        <div className="w-full space-y-2">
+                          {!allStockAvailable && (
+                            <div className="text-[10px] font-semibold uppercase tracking-[0.15em] text-rose-500 text-center">
+                              Raw material shortfall — production may be rejected
+                            </div>
+                          )}
+                          <Button
+                            className="w-full h-11 rounded-xl font-semibold text-[10px] uppercase tracking-[0.2em] bg-blue-600 hover:bg-blue-700 text-white"
+                            onClick={() => markReadyMutation.mutate(order.id, { onSuccess: () => navigate(`/production?tab=requests&orderId=${order.id}`) })}
+                            disabled={markReadyMutation.isPending}
+                          >
+                            {markReadyMutation.isPending ? <Loader2 className="animate-spin h-4 w-4 mr-2" /> : <Package className="h-4 w-4 mr-2" />}
+                            Send for Production
+                          </Button>
+                        </div>
+                      )}
                     </CardFooter>
                   </Card>
                 );
