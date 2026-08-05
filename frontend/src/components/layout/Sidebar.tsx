@@ -68,9 +68,9 @@ const navGroups: NavGroup[] = [
   {
     label: "Commerce",
     items: [
-      { title: "Sales", icon: BarChart3, path: "/sales", roles: ["admin", "sales", "store"] },
+      { title: "Sales", icon: BarChart3, path: "/sales", roles: ["admin", "sales", "store", "production"] },
       { title: "Orders from Email", icon: Mail, path: "/orders-from-email", roles: ["admin", "sales", "store"] },
-      { title: "Logistics", icon: Truck, path: "/logistics", roles: ["admin", "sales", "store"] },
+      { title: "Logistics", icon: Truck, path: "/logistics", roles: ["admin", "sales", "store", "quality"] },
     ]
   },
   {

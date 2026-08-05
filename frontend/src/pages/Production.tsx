@@ -62,6 +62,15 @@ import {
 } from "@/lib/api";
 import { format, addHours, startOfDay, parseISO, isSameDay, addDays, subDays } from "date-fns";
 
+// Recipe quantities come off the API as raw floats (unit conversion leaves
+// values like 9071.847398400001). Trim to at most one decimal and group
+// thousands so the figures are readable on the shop floor.
+const formatQty = (value: number | string | null | undefined) => {
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(n)) return "—";
+  return n.toLocaleString(undefined, { maximumFractionDigits: 1 });
+};
+
 export default function Production() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -695,7 +704,7 @@ export default function Production() {
                         </div>
                         <div className="space-y-1">
                           <CardTitle className="text-base font-semibold tracking-tight text-slate-900 dark:text-white uppercase">{recipe.product_name || product?.name || 'UNKNOWN'}</CardTitle>
-                          <CardDescription className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Formula: v{recipe.id}.0 · {recipe.ingredients?.length || 0} ingredients</CardDescription>
+                          <CardDescription className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Formula: v{recipe.id}.0 · {recipe.ingredients?.length || 0} ingredients · batch of {formatQty(recipe.batch_size ?? 1)}</CardDescription>
                         </div>
                       </div>
                     </CardHeader>
@@ -709,7 +718,7 @@ export default function Production() {
                                 <div className="h-1.5 w-1.5 rounded-full bg-blue-500" />
                                 <span className="font-bold text-slate-700 dark:text-slate-300">{ing.item_name}</span>
                               </div>
-                              <span className="font-semibold text-blue-600 dark:text-blue-400">{ing.quantity} <span className="text-[10px] text-slate-400">/ UNIT</span></span>
+                              <span className="font-semibold text-blue-600 dark:text-blue-400">{formatQty(ing.quantity)} <span className="text-[10px] text-slate-400">/ BATCH</span></span>
                             </div>
                           )) : (
                             <div className="p-4 text-center text-[10px] font-bold text-slate-400 uppercase tracking-widest italic">No ingredients yet</div>
@@ -1144,7 +1153,7 @@ export default function Production() {
                 <div>
                   <h3 className="text-lg font-bold text-foreground">Add Ingredient</h3>
                   <p className="text-sm text-muted-foreground mt-1">
-                    Formula: {selectedRecipe.product_name || `v${selectedRecipe.id}`} · quantity per unit produced
+                    Formula: {selectedRecipe.product_name || `v${selectedRecipe.id}`} · quantity per batch of {formatQty(selectedRecipe.batch_size ?? 1)}
                   </p>
                 </div>
                 <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setShowAddIngredientModal(false)}>
