@@ -24,7 +24,6 @@ import {
   Mail,
   Ruler,
   GitBranch,
-  ArrowRightLeft,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
@@ -59,7 +58,6 @@ const navGroups: NavGroup[] = [
       { title: "Inventory", icon: Package, path: "/inventory", roles: ["admin", "store", "production"] },
       { title: "Procurement", icon: ShoppingCart, path: "/procurement", roles: ["admin", "store"] },
       { title: "Quality Control", icon: ClipboardCheck, path: "/quality", roles: ["admin", "quality"] },
-      { title: "Operations", icon: ArrowRightLeft, path: "/operations", roles: ["admin", "store", "production"] },
       { title: "Traceability", icon: GitBranch, path: "/traceability", roles: ["admin", "quality", "store", "production"] },
       { title: "Maintenance", icon: Wrench, path: "/maintenance", roles: ["admin", "production", "quality"] },
       { title: "Demand Projection", icon: TrendingUp, path: "/projection", roles: ["admin", "production", "quality"] },

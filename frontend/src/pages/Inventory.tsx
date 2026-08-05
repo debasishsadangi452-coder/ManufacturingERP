@@ -52,6 +52,7 @@ import {
   getStockMovements,
 } from "@/lib/api";
 import api from "@/lib/api";
+import { OperationsPanel } from "./Operations";
 
 interface Item {
   id: number;
@@ -965,6 +966,19 @@ export default function Inventory() {
             </motion.div>
           )}
         </AnimatePresence>
+
+        {/* ── Operations: batch planning, transfers, cycle counts ──
+            These act directly on stock, so they live alongside it rather than
+            behind a separate nav item. */}
+        <div className="pt-4 border-t border-blue-50 dark:border-blue-900/10">
+          <div className="mb-6">
+            <h2 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-white uppercase">Operations</h2>
+            <p className="text-[10px] font-bold text-blue-600/60 uppercase tracking-widest mt-1">
+              Batch planning · Stock transfers · Cycle counts
+            </p>
+          </div>
+          <OperationsPanel embedded />
+        </div>
       </div>
 
       {/* ── Modals ── */}

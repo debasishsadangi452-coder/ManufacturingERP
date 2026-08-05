@@ -16,16 +16,25 @@ import {
   getCycleCounts, createCycleCount, addCycleCountLine, postCycleCount,
 } from "@/lib/api";
 
-export default function Operations() {
+/** The batch planner, transfer and cycle-count tools.
+ *
+ * Exported on its own so Inventory can host it inline — these three tools all
+ * act on stock, so they live with the stock they move rather than behind a
+ * separate nav item. `embedded` drops the outer page chrome (heading + max
+ * width) for that case.
+ */
+export function OperationsPanel({ embedded = false }: { embedded?: boolean }) {
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6 p-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Operations</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Production planning, stock transfers, and inventory reconciliation —
-          the manual spreadsheet work, automated.
-        </p>
-      </div>
+    <div className={embedded ? "space-y-6" : "mx-auto w-full max-w-4xl space-y-6 p-6"}>
+      {!embedded && (
+        <div>
+          <h1 className="text-2xl font-semibold">Operations</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Production planning, stock transfers, and inventory reconciliation —
+            the manual spreadsheet work, automated.
+          </p>
+        </div>
+      )}
 
       <Tabs defaultValue="batches">
         <TabsList>
@@ -39,6 +48,10 @@ export default function Operations() {
       </Tabs>
     </div>
   );
+}
+
+export default function Operations() {
+  return <OperationsPanel />;
 }
 
 // ── Cases → batches ──────────────────────────────────────────────────────────
