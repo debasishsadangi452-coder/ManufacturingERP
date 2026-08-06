@@ -125,6 +125,7 @@ export default function Inventory() {
   const [newWarehouse, setNewWarehouse] = useState({ name: "", location: "", capacity: "" });
   const [fulfillingId, setFulfillingId] = useState<number | null>(null);
   const [procuringId, setProcuringId] = useState<number | null>(null);
+  const [procuringAll, setProcuringAll] = useState(false);
   const [historyItem, setHistoryItem] = useState<any | null>(null);
 
   // Queries
@@ -308,6 +309,44 @@ export default function Inventory() {
     },
     onSettled: () => { setProcuringId(null); },
   });
+
+  // Every pending raw-material request is eligible for one-click procurement —
+  // same rule the per-row "Procure" button uses.
+  const procurableRequests = useMemo(
+    () => requests.filter((r: any) => r.status === 'pending' && r.item_category === 'raw_material'),
+    [requests]
+  );
+
+  // Bulk procure: one PO per request, sequentially so vendor selection and
+  // budget checks on the server see each other's effects.
+  const handleProcureAll = async () => {
+    if (procurableRequests.length === 0) return;
+    setProcuringAll(true);
+    let succeeded = 0;
+    const failures: string[] = [];
+    for (const request of procurableRequests) {
+      try {
+        await procureRequest(request.id);
+        succeeded += 1;
+      } catch (err: any) {
+        const msg = err?.response?.data?.error || err?.response?.data?.detail || "Procurement failed";
+        failures.push(`${request.item_name}: ${msg}`);
+      }
+    }
+    queryClient.invalidateQueries({ queryKey: ['inventory-requests'] });
+    setProcuringAll(false);
+
+    if (succeeded > 0) {
+      toast.success("Procurement Initiated", {
+        description: `${succeeded} purchase order${succeeded === 1 ? '' : 's'} created.`,
+      });
+    }
+    if (failures.length > 0) {
+      toast.error(`${failures.length} request${failures.length === 1 ? '' : 's'} could not be procured`, {
+        description: failures.slice(0, 3).join(' • '),
+      });
+    }
+  };
 
   // Derived Data
   const inventoryData = useMemo(() => {
@@ -744,6 +783,24 @@ export default function Inventory() {
               animate={{ opacity: 1, scale: 1 }}
               className="space-y-6"
             >
+              {canModifyInventory && procurableRequests.length > 0 && (
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-blue-100 dark:border-blue-900/20 bg-blue-50/40 dark:bg-blue-900/10 px-4 py-3">
+                  <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                    {procurableRequests.length} raw-material request{procurableRequests.length === 1 ? '' : 's'} awaiting procurement
+                  </p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 rounded-lg text-xs border-blue-200 text-blue-600 hover:bg-blue-50"
+                    disabled={procuringAll}
+                    onClick={handleProcureAll}
+                  >
+                    {procuringAll ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Truck className="h-3 w-3 mr-1" />}
+                    {procuringAll ? "Procuring All..." : `Procure All (${procurableRequests.length})`}
+                  </Button>
+                </div>
+              )}
+
               <Card variant="glass" className="overflow-hidden border-none shadow-none">
                 <CardContent className="p-0">
                   <div className="overflow-x-auto">
@@ -808,7 +865,7 @@ export default function Inventory() {
                                       size="sm"
                                       variant="outline"
                                       className="h-8 rounded-lg text-xs border-blue-200 text-blue-600 hover:bg-blue-50"
-                                      disabled={procuringId === request.id}
+                                      disabled={procuringId === request.id || procuringAll}
                                       onClick={() => procureRequestMutation.mutate(request.id)}
                                     >
                                       {procuringId === request.id ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Truck className="h-3 w-3 mr-1" />}

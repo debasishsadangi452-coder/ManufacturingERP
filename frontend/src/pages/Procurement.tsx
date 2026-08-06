@@ -109,6 +109,11 @@ export default function Procurement() {
   });
 
   const [approvingOrderId, setApprovingOrderId] = useState<number | null>(null);
+  // Bulk selection on the orders table
+  const [selectedOrderIds, setSelectedOrderIds] = useState<number[]>([]);
+  const [bulkBusy, setBulkBusy] = useState<null | "approve" | "receive">(null);
+  // When set, the Receive modal is confirming a batch instead of one order.
+  const [receiveBatch, setReceiveBatch] = useState<any[] | null>(null);
   // Catalogue: inline per-item cost editing (itemId -> draft value)
   const [editingCost, setEditingCost] = useState<Record<number, string>>({});
 
@@ -174,20 +179,50 @@ export default function Procurement() {
     onError: () => toast.error("Failed to create purchase order"),
   });
 
+  // Receives either the single selectedOrder or, when receiveBatch is set, the
+  // whole batch into the same destination warehouse.
   const handleReceiveOrder = async () => {
-    if (!selectedWarehouse || !selectedOrder) { toast.error("Please select a destination warehouse"); return; }
-    try {
-      await createGoodsReceipt({
-        purchase_order: selectedOrder.id, warehouse: parseInt(selectedWarehouse),
+    const targets = receiveBatch ?? (selectedOrder ? [selectedOrder] : []);
+    if (!selectedWarehouse || targets.length === 0) { toast.error("Please select a destination warehouse"); return; }
+
+    const warehouse = parseInt(selectedWarehouse);
+    if (receiveBatch) setBulkBusy("receive");
+    let succeeded = 0;
+    const failures: string[] = [];
+    for (const order of targets) {
+      try {
+        await createGoodsReceipt({ purchase_order: order.id, warehouse });
+        succeeded += 1;
+      } catch (err: any) {
+        const msg = err?.response?.data?.error || err?.response?.data?.detail || "Receipt failed";
+        failures.push(`PO-${String(order.id).padStart(4, "0")}: ${msg}`);
+      }
+    }
+
+    queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
+    queryClient.invalidateQueries({ queryKey: ["stock"] });
+    queryClient.invalidateQueries({ queryKey: ["procurement-budget"] });
+    setBulkBusy(null);
+
+    if (succeeded > 0) {
+      toast.success(
+        targets.length === 1
+          ? "Goods received and added to inventory"
+          : `${succeeded} order${succeeded === 1 ? "" : "s"} received into inventory`
+      );
+      setSelectedOrderIds((prev) => prev.filter((id) => !targets.some((o) => o.id === id)));
+    }
+    if (failures.length > 0) {
+      toast.error(`${failures.length} order${failures.length === 1 ? "" : "s"} could not be received`, {
+        description: failures.slice(0, 3).join(" • "),
       });
-      queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
-      queryClient.invalidateQueries({ queryKey: ["stock"] });
-      queryClient.invalidateQueries({ queryKey: ["procurement-budget"] });
-      toast.success("Goods received and added to inventory");
+    }
+    if (failures.length === 0 || succeeded > 0) {
       setShowReceiveModal(false);
       setSelectedOrder(null);
+      setReceiveBatch(null);
       setSelectedWarehouse("");
-    } catch { toast.error("Failed to receive goods"); }
+    }
   };
 
   const approveOrderMutation = useMutation({
@@ -203,6 +238,36 @@ export default function Procurement() {
     onError: () => toast.error("Failed to approve order"),
     onSettled: () => { setApprovingOrderId(null); },
   });
+
+  // Approves each selected order that is still awaiting approval.
+  const handleApproveSelected = async (orders: any[]) => {
+    if (orders.length === 0) return;
+    setBulkBusy("approve");
+    let succeeded = 0;
+    const failures: string[] = [];
+    for (const order of orders) {
+      try {
+        await approvePurchaseOrder(order.id);
+        succeeded += 1;
+      } catch (err: any) {
+        const msg = err?.response?.data?.error || err?.response?.data?.detail || "Approval failed";
+        failures.push(`PO-${String(order.id).padStart(4, "0")}: ${msg}`);
+      }
+    }
+    queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
+    setBulkBusy(null);
+
+    if (succeeded > 0) {
+      toast.success("Purchase Orders Approved", {
+        description: `${succeeded} order${succeeded === 1 ? "" : "s"} moved to Ordered.`,
+      });
+    }
+    if (failures.length > 0) {
+      toast.error(`${failures.length} order${failures.length === 1 ? "" : "s"} could not be approved`, {
+        description: failures.slice(0, 3).join(" • "),
+      });
+    }
+  };
 
   const createVendorMutation = useMutation({
     mutationFn: (data: any) => createVendor(data),
@@ -266,6 +331,23 @@ export default function Procurement() {
     o.id?.toString().includes(searchQuery) ||
     o.vendor_name?.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  // Only rows with an action available can be checked, so "select all" never
+  // picks up already-received or cancelled orders.
+  const isApprovable = (o: any) => o.status === "pending" || o.status === "draft";
+  const isReceivable = (o: any) => o.status === "approved" || o.status === "ordered";
+  const selectableOrders = filteredOrders.filter((o: any) => isApprovable(o) || isReceivable(o));
+  const selectedOrders = purchaseOrders.filter((o: any) => selectedOrderIds.includes(o.id));
+  const selectedApprovable = selectedOrders.filter(isApprovable);
+  const selectedReceivable = selectedOrders.filter(isReceivable);
+  const allSelectableChecked =
+    selectableOrders.length > 0 && selectableOrders.every((o: any) => selectedOrderIds.includes(o.id));
+
+  const toggleOrderSelected = (id: number) =>
+    setSelectedOrderIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+
+  const toggleSelectAll = () =>
+    setSelectedOrderIds(allSelectableChecked ? [] : selectableOrders.map((o: any) => o.id));
 
   const filteredVendors = vendors.filter((v: any) =>
     v.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -433,10 +515,44 @@ export default function Procurement() {
         {/* ── ORDERS TAB ── */}
         {activeTab === "orders" && (
           <div className="bg-white dark:bg-card border border-border rounded-md shadow-sm overflow-hidden">
+            {canModify && selectedOrderIds.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-primary/5 px-4 py-2.5">
+                <p className="text-xs font-medium text-foreground">
+                  {selectedOrderIds.length} order{selectedOrderIds.length === 1 ? "" : "s"} selected
+                  <button onClick={() => setSelectedOrderIds([])} className="ml-2 text-muted-foreground hover:text-primary underline">Clear</button>
+                </p>
+                <div className="flex items-center gap-2">
+                  <Button size="sm" className="h-7 px-2 text-xs bg-primary hover:bg-primary/90 text-white"
+                    disabled={selectedApprovable.length === 0 || bulkBusy !== null}
+                    onClick={() => handleApproveSelected(selectedApprovable)}>
+                    <CheckCircle className="h-3 w-3 mr-1" />
+                    {bulkBusy === "approve" ? "Approving..." : `Order All (${selectedApprovable.length})`}
+                  </Button>
+                  <Button size="sm" className="h-7 px-2 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                    disabled={selectedReceivable.length === 0 || bulkBusy !== null}
+                    onClick={() => { setReceiveBatch(selectedReceivable); setSelectedOrder(null); setShowReceiveModal(true); }}>
+                    <Package className="h-3 w-3 mr-1" />
+                    {bulkBusy === "receive" ? "Receiving..." : `Receive All (${selectedReceivable.length})`}
+                  </Button>
+                </div>
+              </div>
+            )}
             <div className="overflow-x-auto">
               <table className="w-full text-sm border-collapse">
                 <thead>
                   <tr className="border-b border-border bg-muted/40">
+                    {canModify && (
+                      <th className="px-4 py-3 w-10">
+                        <input
+                          type="checkbox"
+                          aria-label="Select all orders"
+                          className="h-3.5 w-3.5 cursor-pointer accent-primary align-middle"
+                          disabled={selectableOrders.length === 0}
+                          checked={allSelectableChecked}
+                          onChange={toggleSelectAll}
+                        />
+                      </th>
+                    )}
                     <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">PO ID</th>
                     <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Vendor</th>
                     <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Priority</th>
@@ -447,13 +563,25 @@ export default function Procurement() {
                 </thead>
                 <tbody className="divide-y divide-border">
                   {filteredOrders.length === 0 && (
-                    <tr><td colSpan={6} className="px-4 py-10 text-center text-sm text-muted-foreground">No orders found</td></tr>
+                    <tr><td colSpan={canModify ? 7 : 6} className="px-4 py-10 text-center text-sm text-muted-foreground">No orders found</td></tr>
                   )}
                   {filteredOrders.map((order: any) => {
                     const sc = statusConfig[order.status] || statusConfig.draft;
                     const pc = priorityConfig[order.priority] || priorityConfig.normal;
                     return (
                       <tr key={order.id} className="hover:bg-muted/30 transition-colors">
+                        {canModify && (
+                          <td className="px-4 py-3">
+                            <input
+                              type="checkbox"
+                              aria-label={`Select PO-${String(order.id).padStart(4, "0")}`}
+                              className="h-3.5 w-3.5 cursor-pointer accent-primary align-middle disabled:cursor-not-allowed disabled:opacity-40"
+                              disabled={!isApprovable(order) && !isReceivable(order)}
+                              checked={selectedOrderIds.includes(order.id)}
+                              onChange={() => toggleOrderSelected(order.id)}
+                            />
+                          </td>
+                        )}
                         <td className="px-4 py-3 font-mono text-xs text-muted-foreground">PO-{String(order.id).padStart(4, "0")}</td>
                         <td className="px-4 py-3">
                           <p className="text-sm font-medium text-foreground">{order.vendor_name}</p>
@@ -472,14 +600,15 @@ export default function Procurement() {
                           <div className="flex items-center justify-end gap-2">
                             {(order.status === "pending" || order.status === "draft") && (
                               <Button size="sm" className="h-7 px-2 text-xs bg-primary hover:bg-primary/90 text-white"
-                                disabled={approvingOrderId === order.id}
+                                disabled={approvingOrderId === order.id || bulkBusy !== null}
                                 onClick={() => approveOrderMutation.mutate(order.id)}>
                                 <CheckCircle className="h-3 w-3 mr-1" /> {approvingOrderId === order.id ? "Approving..." : "Approve"}
                               </Button>
                             )}
                             {(order.status === "approved" || order.status === "ordered") && (
                               <Button size="sm" className="h-7 px-2 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
-                                onClick={() => { setSelectedOrder(order); setShowReceiveModal(true); }}>
+                                disabled={bulkBusy !== null}
+                                onClick={() => { setSelectedOrder(order); setReceiveBatch(null); setShowReceiveModal(true); }}>
                                 <Package className="h-3 w-3 mr-1" /> Receive
                               </Button>
                             )}
@@ -701,9 +830,13 @@ export default function Procurement() {
               <div className="flex items-center justify-between mb-5">
                 <div>
                   <h3 className="text-base font-semibold text-foreground">Receive Goods</h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">PO-{String(selectedOrder?.id).padStart(4, "0")} · {selectedOrder?.vendor_name}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {receiveBatch
+                      ? `${receiveBatch.length} order${receiveBatch.length === 1 ? "" : "s"} · ${receiveBatch.map((o: any) => `PO-${String(o.id).padStart(4, "0")}`).join(", ")}`
+                      : `PO-${String(selectedOrder?.id).padStart(4, "0")} · ${selectedOrder?.vendor_name}`}
+                  </p>
                 </div>
-                <button onClick={() => setShowReceiveModal(false)} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
+                <button onClick={() => { setShowReceiveModal(false); setReceiveBatch(null); }} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
               </div>
               <div className="space-y-4">
                 <div className="space-y-1.5">
@@ -716,8 +849,10 @@ export default function Procurement() {
                   </Select>
                 </div>
                 <div className="flex gap-2 pt-2">
-                  <Button variant="outline" className="flex-1 h-9 text-sm text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white" onClick={() => setShowReceiveModal(false)}>Cancel</Button>
-                  <Button className="flex-1 h-9 text-sm bg-emerald-600 hover:bg-emerald-700 text-white" onClick={handleReceiveOrder}>Confirm Receipt</Button>
+                  <Button variant="outline" className="flex-1 h-9 text-sm text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white" onClick={() => { setShowReceiveModal(false); setReceiveBatch(null); }}>Cancel</Button>
+                  <Button className="flex-1 h-9 text-sm bg-emerald-600 hover:bg-emerald-700 text-white" disabled={bulkBusy === "receive"} onClick={handleReceiveOrder}>
+                    {bulkBusy === "receive" ? "Receiving..." : "Confirm Receipt"}
+                  </Button>
                 </div>
               </div>
             </motion.div>
