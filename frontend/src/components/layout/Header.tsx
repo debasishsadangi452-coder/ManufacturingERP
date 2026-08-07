@@ -1,11 +1,13 @@
 import { useState } from "react";
+import { useLocation } from "react-router-dom";
 import { Bell, Search, Moon, Sun, ChevronDown, CheckCircle2, AlertCircle, Info } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getNotifications, markNotificationRead } from "@/lib/api";
+import { getNotifications, markNotificationRead, markAllNotificationsRead } from "@/lib/api";
+import { moduleParamForRoute, modulesForRoute, MODULE_LABELS } from "@/lib/notificationModules";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 
@@ -24,16 +26,28 @@ export function Header({ title, subtitle }: HeaderProps) {
   const [isDark, setIsDark] = useState(false);
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const user_role = user?.role || 'all';
+  const { pathname } = useLocation();
+
+  // The page decides which notifications belong here. Overview pages (dashboard,
+  // settings) map to nothing and therefore show the full feed.
+  const moduleParam = moduleParamForRoute(pathname);
+  const modules = modulesForRoute(pathname);
+  const scopeLabel = modules?.map((m) => MODULE_LABELS[m] ?? m).join(" or ");
 
   const { data: notifications = [] } = useQuery({
-    queryKey: ['notifications', user_role],
-    queryFn: async () => (await getNotifications(user_role)).data,
+    queryKey: ['notifications', user?.role ?? 'all', moduleParam ?? 'all'],
+    queryFn: async () => (await getNotifications(moduleParam)).data,
     refetchInterval: 15000
   });
 
   const markReadMutation = useMutation({
     mutationFn: markNotificationRead,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] })
+  });
+
+  const markAllMutation = useMutation({
+    // Scoped to this page, so clearing Production leaves Sales alerts unread.
+    mutationFn: () => markAllNotificationsRead(moduleParam),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] })
   });
 
@@ -100,16 +114,25 @@ export function Header({ title, subtitle }: HeaderProps) {
             sideOffset={8}
           >
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-border">
-              <span className="text-base font-semibold text-foreground">Notifications</span>
+              <div className="min-w-0">
+                <span className="text-base font-semibold text-foreground">Notifications</span>
+                {scopeLabel && (
+                  <p className="text-xs text-muted-foreground capitalize leading-none mt-0.5">
+                    {scopeLabel}
+                  </p>
+                )}
+              </div>
               {unreadCount > 0 && (
                 <span className="erp-count-badge">{unreadCount}</span>
               )}
             </div>
             <div className="max-h-80 overflow-y-auto">
               {notifications.length === 0 ? (
-                <div className="py-10 text-center">
+                <div className="py-10 text-center px-5">
                   <Bell className="h-9 w-9 mx-auto text-muted-foreground/30 mb-2" />
-                  <p className="text-sm text-muted-foreground">No notifications</p>
+                  <p className="text-sm text-muted-foreground">
+                    {scopeLabel ? `No ${scopeLabel} notifications` : "No notifications"}
+                  </p>
                 </div>
               ) : (
                 notifications.map((n: any) => (
@@ -133,11 +156,21 @@ export function Header({ title, subtitle }: HeaderProps) {
                 ))
               )}
             </div>
-            <div className="px-5 py-3 border-t border-border">
-              <button className="text-sm font-medium text-primary hover:underline w-full text-center">
-                View all notifications
-              </button>
-            </div>
+            {unreadCount > 0 && (
+              <div className="px-5 py-3 border-t border-border">
+                <button
+                  onClick={() => markAllMutation.mutate()}
+                  disabled={markAllMutation.isPending}
+                  className="text-sm font-medium text-primary hover:underline w-full text-center disabled:opacity-50"
+                >
+                  {markAllMutation.isPending
+                    ? "Marking…"
+                    : scopeLabel
+                      ? `Mark ${scopeLabel} as read`
+                      : "Mark all as read"}
+                </button>
+              </div>
+            )}
           </PopoverContent>
         </Popover>
 

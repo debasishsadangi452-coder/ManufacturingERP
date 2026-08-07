@@ -123,9 +123,10 @@ export default function Inventory() {
   };
   const [newItem, setNewItem] = useState(emptyItemForm);
   const [newWarehouse, setNewWarehouse] = useState({ name: "", location: "", capacity: "" });
-  const [fulfillingId, setFulfillingId] = useState<number | null>(null);
   const [procuringId, setProcuringId] = useState<number | null>(null);
   const [procuringAll, setProcuringAll] = useState(false);
+  // Bulk selection on the requests table
+  const [selectedRequestIds, setSelectedRequestIds] = useState<number[]>([]);
   const [historyItem, setHistoryItem] = useState<any | null>(null);
 
   // Queries
@@ -279,21 +280,6 @@ export default function Inventory() {
     },
   });
 
-  const fulfillRequestMutation = useMutation({
-    mutationFn: (requestId: number) => api.post(`/api/inventory/requests/${requestId}/supply/`),
-    onMutate: (requestId) => { setFulfillingId(requestId); },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['inventory-requests'] });
-      queryClient.invalidateQueries({ queryKey: ['stock'] });
-      toast.success("Request Fulfilled", { description: "Materials supplied successfully." });
-    },
-    onError: (err: any) => {
-      const msg = err?.response?.data?.error || err?.response?.data?.detail || "Could not fulfill request.";
-      toast.error("Failed to fulfill", { description: msg });
-    },
-    onSettled: () => { setFulfillingId(null); },
-  });
-
   const procureRequestMutation = useMutation({
     mutationFn: (requestId: number) => procureRequest(requestId),
     onMutate: (requestId) => { setProcuringId(requestId); },
@@ -310,21 +296,45 @@ export default function Inventory() {
     onSettled: () => { setProcuringId(null); },
   });
 
-  // Every pending raw-material request is eligible for one-click procurement —
-  // same rule the per-row "Procure" button uses.
-  const procurableRequests = useMemo(
-    () => requests.filter((r: any) => r.status === 'pending' && r.item_category === 'raw_material'),
+  // Once a request has been sent to procurement it is tracked on the
+  // Procurement page, so it drops off this queue. Only work still owned by
+  // Inventory stays visible.
+  const openRequests = useMemo(
+    () => requests.filter((r: any) => r.status === 'pending'),
     [requests]
   );
 
+  // Every pending raw-material request is eligible for one-click procurement —
+  // same rule the per-row "Procure" button uses.
+  const procurableRequests = useMemo(
+    () => openRequests.filter((r: any) => r.item_category === 'raw_material'),
+    [openRequests]
+  );
+
+  const selectedRequests = useMemo(
+    () => procurableRequests.filter((r: any) => selectedRequestIds.includes(r.id)),
+    [procurableRequests, selectedRequestIds]
+  );
+  const allRequestsChecked =
+    procurableRequests.length > 0 &&
+    procurableRequests.every((r: any) => selectedRequestIds.includes(r.id));
+
+  const toggleRequestSelected = (id: number) =>
+    setSelectedRequestIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+
+  const toggleSelectAllRequests = () =>
+    setSelectedRequestIds(allRequestsChecked ? [] : procurableRequests.map((r: any) => r.id));
+
   // Bulk procure: one PO per request, sequentially so vendor selection and
   // budget checks on the server see each other's effects.
-  const handleProcureAll = async () => {
-    if (procurableRequests.length === 0) return;
+  const handleProcureAll = async (targets: any[] = procurableRequests) => {
+    if (targets.length === 0) return;
     setProcuringAll(true);
     let succeeded = 0;
     const failures: string[] = [];
-    for (const request of procurableRequests) {
+    for (const request of targets) {
       try {
         await procureRequest(request.id);
         succeeded += 1;
@@ -334,11 +344,12 @@ export default function Inventory() {
       }
     }
     queryClient.invalidateQueries({ queryKey: ['inventory-requests'] });
+    setSelectedRequestIds([]);
     setProcuringAll(false);
 
     if (succeeded > 0) {
       toast.success("Procurement Initiated", {
-        description: `${succeeded} purchase order${succeeded === 1 ? '' : 's'} created.`,
+        description: `${succeeded} purchase order${succeeded === 1 ? '' : 's'} created. Track them on the Procurement page.`,
       });
     }
     if (failures.length > 0) {
@@ -786,17 +797,33 @@ export default function Inventory() {
               {canModifyInventory && procurableRequests.length > 0 && (
                 <div className="flex items-center justify-between gap-3 rounded-xl border border-blue-100 dark:border-blue-900/20 bg-blue-50/40 dark:bg-blue-900/10 px-4 py-3">
                   <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                    {procurableRequests.length} raw-material request{procurableRequests.length === 1 ? '' : 's'} awaiting procurement
+                    {selectedRequests.length > 0 ? (
+                      <>
+                        {selectedRequests.length} request{selectedRequests.length === 1 ? '' : 's'} selected
+                        <button
+                          onClick={() => setSelectedRequestIds([])}
+                          className="ml-2 text-slate-400 hover:text-blue-600 underline"
+                        >
+                          Clear
+                        </button>
+                      </>
+                    ) : (
+                      <>{procurableRequests.length} raw-material request{procurableRequests.length === 1 ? '' : 's'} awaiting procurement</>
+                    )}
                   </p>
                   <Button
                     size="sm"
                     variant="outline"
                     className="h-8 rounded-lg text-xs border-blue-200 text-blue-600 hover:bg-blue-50"
                     disabled={procuringAll}
-                    onClick={handleProcureAll}
+                    onClick={() => handleProcureAll(selectedRequests.length > 0 ? selectedRequests : procurableRequests)}
                   >
                     {procuringAll ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Truck className="h-3 w-3 mr-1" />}
-                    {procuringAll ? "Procuring All..." : `Procure All (${procurableRequests.length})`}
+                    {procuringAll
+                      ? "Procuring..."
+                      : selectedRequests.length > 0
+                        ? `Procure Selected (${selectedRequests.length})`
+                        : `Procure All (${procurableRequests.length})`}
                   </Button>
                 </div>
               )}
@@ -807,16 +834,51 @@ export default function Inventory() {
                     <table className="w-full text-left border-collapse">
                       <thead>
                         <tr className="bg-slate-50/50 dark:bg-slate-900/50 border-b border-blue-50 dark:border-blue-900/10">
+                          {canModifyInventory && (
+                            <th className="px-6 py-4 w-10">
+                              <input
+                                type="checkbox"
+                                aria-label="Select all procurable requests"
+                                className="h-3.5 w-3.5 cursor-pointer accent-blue-600 align-middle disabled:cursor-not-allowed disabled:opacity-40"
+                                disabled={procurableRequests.length === 0 || procuringAll}
+                                checked={allRequestsChecked}
+                                onChange={toggleSelectAllRequests}
+                              />
+                            </th>
+                          )}
                           <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400">Request Details</th>
-                          <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400">Origin / Facility</th>
+                          <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400">Requested For</th>
                           <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400">Quantity</th>
                           <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400">Status</th>
                           <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400 text-right">Actions</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-blue-50 dark:divide-blue-900/10">
-                        {requests.map((request: any) => (
+                        {openRequests.length === 0 && (
+                          <tr>
+                            <td colSpan={canModifyInventory ? 6 : 5} className="px-6 py-12 text-center">
+                              <CheckCircle className="h-8 w-8 mx-auto text-emerald-500/30 mb-2" />
+                              <p className="text-sm text-muted-foreground">No open material requests</p>
+                              <p className="text-xs text-slate-400 mt-1">
+                                Procured requests move to the Procurement page.
+                              </p>
+                            </td>
+                          </tr>
+                        )}
+                        {openRequests.map((request: any) => (
                           <motion.tr key={request.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="hover:bg-blue-50/20 dark:hover:bg-blue-900/10 transition-colors group">
+                            {canModifyInventory && (
+                              <td className="px-6 py-5">
+                                <input
+                                  type="checkbox"
+                                  aria-label={`Select request #${request.id}`}
+                                  className="h-3.5 w-3.5 cursor-pointer accent-blue-600 align-middle disabled:cursor-not-allowed disabled:opacity-40"
+                                  disabled={request.item_category !== 'raw_material' || procuringAll}
+                                  checked={selectedRequestIds.includes(request.id)}
+                                  onChange={() => toggleRequestSelected(request.id)}
+                                />
+                              </td>
+                            )}
                             <td className="px-6 py-5">
                               <div className="flex flex-col">
                                 <span className="text-sm font-semibold text-slate-900 dark:text-white uppercase tracking-tight">{request.item_name}</span>
@@ -824,9 +886,39 @@ export default function Inventory() {
                               </div>
                             </td>
                             <td className="px-6 py-5">
-                              <div className="flex flex-col">
-                                <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">{request.warehouse_name || 'Global Stock'}</span>
-                                <span className="text-[9px] font-bold text-slate-400 uppercase">Production Order #{request.production_order}</span>
+                              <div className="flex flex-col gap-0.5">
+                                {/* What this material is for. A customer order is
+                                    the strongest reason, so it leads; make-to-stock
+                                    batches name the product instead. */}
+                                {request.sales_order_id ? (
+                                  <>
+                                    <span className="text-xs font-bold text-blue-700 dark:text-blue-400 uppercase">
+                                      Sales Order #{request.sales_order_id}
+                                    </span>
+                                    {request.customer_name && (
+                                      <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                                        {request.customer_name}
+                                      </span>
+                                    )}
+                                  </>
+                                ) : request.product_name ? (
+                                  <>
+                                    <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">
+                                      {request.product_name}
+                                    </span>
+                                    <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                                      Make to stock
+                                    </span>
+                                  </>
+                                ) : (
+                                  <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">
+                                    {request.production_order ? `Production Order #${request.production_order}` : "Manual request"}
+                                  </span>
+                                )}
+                                <span className="text-[9px] font-bold text-slate-400 uppercase">
+                                  {request.production_order && <>PROD #{request.production_order} · </>}
+                                  {request.warehouse_name || 'Global Stock'}
+                                </span>
                               </div>
                             </td>
                             <td className="px-6 py-5">
@@ -854,36 +946,21 @@ export default function Inventory() {
                               </div>
                             </td>
                             <td className="px-6 py-5 text-right">
-                              {request.status === 'supplied' ? (
-                                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200">
-                                  <CheckCircle className="h-3.5 w-3.5" /> Fulfilled
-                                </span>
-                              ) : canModifyInventory ? (
-                                <div className="flex items-center justify-end gap-2">
-                                  {request.status === 'pending' && request.item_category === 'raw_material' && (
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      className="h-8 rounded-lg text-xs border-blue-200 text-blue-600 hover:bg-blue-50"
-                                      disabled={procuringId === request.id || procuringAll}
-                                      onClick={() => procureRequestMutation.mutate(request.id)}
-                                    >
-                                      {procuringId === request.id ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Truck className="h-3 w-3 mr-1" />}
-                                      {procuringId === request.id ? "Procuring..." : "Procure"}
-                                    </Button>
-                                  )}
-                                  {(request.status === 'pending' || request.status === 'procuring') && (
-                                    <Button
-                                      size="sm"
-                                      className="h-8 rounded-lg text-xs bg-primary hover:bg-primary/90"
-                                      disabled={fulfillingId === request.id}
-                                      onClick={() => fulfillRequestMutation.mutate(request.id)}
-                                    >
-                                      {fulfillingId === request.id ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : null}
-                                      {fulfillingId === request.id ? "Fulfilling..." : "Fulfill"}
-                                    </Button>
-                                  )}
-                                </div>
+                              {canModifyInventory ? (
+                                request.item_category === 'raw_material' ? (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-8 rounded-lg text-xs border-blue-200 text-blue-600 hover:bg-blue-50"
+                                    disabled={procuringId === request.id || procuringAll}
+                                    onClick={() => procureRequestMutation.mutate(request.id)}
+                                  >
+                                    {procuringId === request.id ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Truck className="h-3 w-3 mr-1" />}
+                                    {procuringId === request.id ? "Procuring..." : "Procure"}
+                                  </Button>
+                                ) : (
+                                  <span className="text-[10px] text-slate-400 uppercase font-bold">Not procurable</span>
+                                )
                               ) : (
                                 <span className="text-[10px] text-slate-400 uppercase font-bold">View only</span>
                               )}

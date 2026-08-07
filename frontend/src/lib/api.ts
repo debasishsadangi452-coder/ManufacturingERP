@@ -192,6 +192,27 @@ export const createVendor = (data: any) => api.post('/api/procurement/vendors/',
 export const getPurchaseOrders = () => api.get('/api/procurement/purchase-orders/');
 export const createPurchaseOrder = (data: any) => api.post('/api/procurement/purchase-orders/', data);
 export const approvePurchaseOrder = (id: number) => api.patch(`/api/procurement/purchase-orders/${id}/`, { status: 'ordered' });
+export const updatePurchaseOrder = (id: number, data: any) => api.patch(`/api/procurement/purchase-orders/${id}/`, data);
+// Places several orders as ONE action, so the server can group them into a
+// single email per vendor. Per-order PATCHes cannot do that — each is blind to
+// the rest of the selection.
+export const bulkOrderPurchaseOrders = (ids: number[]) =>
+    api.post('/api/procurement/purchase-orders/bulk_order/', { ids });
+
+// Vendor emails (Mail Center). Drafts are generated server-side when a PO is
+// raised; these endpoints edit and (eventually) send them.
+export const getVendorEmails = (params?: { vendor?: number; status?: string; purchase_orders?: number }) =>
+    api.get('/api/procurement/emails/', { params });
+export const getVendorEmail = (id: number) => api.get(`/api/procurement/emails/${id}/`);
+export const updateVendorEmail = (id: number, data: any) => api.patch(`/api/procurement/emails/${id}/`, data);
+export const regenerateVendorEmail = (id: number) => api.post(`/api/procurement/emails/${id}/regenerate/`);
+// Returns 501 until SMTP is configured — callers must surface that, not assume success.
+export const sendVendorEmail = (id: number) => api.post(`/api/procurement/emails/${id}/send/`);
+export const deleteVendorEmail = (id: number) => api.delete(`/api/procurement/emails/${id}/`);
+// Pass ids to delete a selection, or all_drafts to clear every draft. Sent
+// emails are always kept — the server refuses to delete them.
+export const bulkDeleteVendorEmails = (payload: { ids?: number[]; all_drafts?: boolean }) =>
+    api.post('/api/procurement/emails/bulk_delete/', payload);
 export const getPurchaseOrderItems = () => api.get('/api/procurement/purchase-order-items/');
 export const createPurchaseOrderItem = (data: any) => api.post('/api/procurement/purchase-order-items/', data);
 export const getGoodsReceipts = () => api.get('/api/procurement/goods-receipts/');
@@ -215,6 +236,10 @@ export const createCustomer = (data: any) => api.post('/api/sales/customers/', d
 // P0-B: Orders from email (inbound order inbox)
 export const getInboundOrders = () => api.get('/api/sales/inbound-orders/');
 export const confirmInboundOrder = (id: number) => api.post(`/api/sales/inbound-orders/${id}/confirm/`);
+export const deleteInboundOrder = (id: number) => api.delete(`/api/sales/inbound-orders/${id}/`);
+// Confirmed emails are the order's audit record — the server always keeps them.
+export const bulkDeleteInboundOrders = (payload: { ids?: number[]; all_unconfirmed?: boolean }) =>
+    api.post('/api/sales/inbound-orders/bulk_delete/', payload);
 
 export const getSalesOrders = () => api.get('/api/sales/sales-orders/');
 export const createSalesOrder = (data: any) => api.post('/api/sales/sales-orders/', data);
@@ -372,8 +397,14 @@ export const createBillFromPO = (payload: {
 }) => api.post('/api/procurement/bills/from_purchase_order/', payload);
 
 // Core
-export const getNotifications = (role: string) => api.get(`/api/core/notifications/?role=${role}`);
+// `module` scopes notifications to the page in view (comma-separated for pages
+// that span more than one). Omit it to fetch everything the role can see.
+export const getNotifications = (module?: string) =>
+    api.get('/api/core/notifications/', { params: module ? { module } : {} });
 export const markNotificationRead = (id: number) => api.post(`/api/core/notifications/${id}/mark_as_read/`);
+export const markAllNotificationsRead = (module?: string) =>
+    api.post('/api/core/notifications/mark_all_read/', null, { params: module ? { module } : {} });
+export const getNotificationCounts = () => api.get('/api/core/notifications/unread_count/');
 
 // AI Assistant
 export const sendAIChat = (message: string, history: {role: string; content: string}[] = [], imageBase64?: string, agent?: string) =>

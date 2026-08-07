@@ -329,7 +329,14 @@ export default function Quality() {
                                     "text-xs font-semibold uppercase tracking-widest",
                                     status === 'pass' ? "text-emerald-500" : status === 'fail' ? "text-rose-500" : "text-amber-500"
                                   )}>
-                                    {test.remarks || 'Pending Analysis'}
+                                    {/* Remarks when the inspector left any; otherwise
+                                        report the outcome. "Pending Analysis" is only
+                                        true while the check is genuinely undecided —
+                                        a sealed batch has been analysed. */}
+                                    {test.remarks
+                                      || (status === 'pass' ? 'Analysis Completed'
+                                        : status === 'fail' ? 'Analysis Completed — Rejected'
+                                        : 'Pending Analysis')}
                                   </span>
                                </td>
                                <td className="px-6 py-5 text-center">

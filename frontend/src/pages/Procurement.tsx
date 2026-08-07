@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -16,6 +16,7 @@ import {
   Phone,
   Mail,
   Eye,
+  Trash2,
   Package,
   X,
   Tag,
@@ -55,7 +56,12 @@ import api, {
   createPurchaseOrderItem,
   requestPurchaseOrderApproval,
   createGoodsReceipt,
+  getVendorEmails,
+  updatePurchaseOrder,
+  bulkOrderPurchaseOrders,
+  bulkDeleteVendorEmails,
 } from "@/lib/api";
+import { EmailEditor } from "@/components/procurement/EmailEditor";
 
 const statusConfig: Record<string, { label: string; color: string }> = {
   draft:     { label: "Draft",     color: "bg-slate-100 text-slate-500 border-slate-200" },
@@ -78,7 +84,10 @@ export default function Procurement() {
   const canModify = user?.role === "admin" || user?.role === "store";
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeTab, setActiveTab] = useState<"orders" | "vendors" | "prices">("orders");
+  const [activeTab, setActiveTab] = useState<"orders" | "history" | "mail" | "vendors" | "prices">("orders");
+  // Mail Center filters
+  const [mailStatusFilter, setMailStatusFilter] = useState<"all" | "draft" | "sent">("all");
+  const [mailVendorFilter, setMailVendorFilter] = useState<string>("all");
 
   // Order modal
   const [showNewOrderModal, setShowNewOrderModal] = useState(false);
@@ -108,6 +117,17 @@ export default function Procurement() {
     payment_terms: "net30",
   });
 
+  // Order detail modal: tab, notes draft, and which email is open
+  const [orderTab, setOrderTab] = useState<"details" | "emails">("details");
+  const [orderNotes, setOrderNotes] = useState("");
+  const [notesDirty, setNotesDirty] = useState(false);
+  const [activeEmailId, setActiveEmailId] = useState<number | null>(null);
+  // Mail Center opens an email in its own modal, independent of the order modal.
+  const [mailCenterEmailId, setMailCenterEmailId] = useState<number | null>(null);
+  const [selectedEmailIds, setSelectedEmailIds] = useState<number[]>([]);
+  // Confirmation for destructive clears: null, an id, or "selected"/"all".
+  const [confirmDelete, setConfirmDelete] = useState<null | number | "selected" | "all">(null);
+
   const [approvingOrderId, setApprovingOrderId] = useState<number | null>(null);
   // Bulk selection on the orders table
   const [selectedOrderIds, setSelectedOrderIds] = useState<number[]>([]);
@@ -122,6 +142,107 @@ export default function Procurement() {
   const { data: purchaseOrders = [], isLoading: ordersLoading } = useQuery({ queryKey: ["purchase-orders"], queryFn: async () => (await getPurchaseOrders()).data });
   const { data: items = [] } = useQuery({ queryKey: ["items"], queryFn: async () => (await getItems()).data });
   const { data: warehouses = [] } = useQuery({ queryKey: ["warehouses"], queryFn: async () => (await getWarehouses()).data });
+
+  // All vendor emails, for both the order-detail Emails tab and the Mail Center.
+  const { data: vendorEmails = [] } = useQuery({
+    queryKey: ["vendor-emails"],
+    queryFn: async () => (await getVendorEmails()).data,
+  });
+
+  // Emails covering the order currently open in the detail modal. An email can
+  // cover several orders, so match on membership rather than equality.
+  const orderEmails = useMemo(
+    () =>
+      selectedOrder
+        ? vendorEmails.filter((em: any) =>
+            (em.purchase_orders ?? []).includes(selectedOrder.id))
+        : [],
+    [vendorEmails, selectedOrder]
+  );
+  const activeEmail = vendorEmails.find((em: any) => em.id === activeEmailId) ?? null;
+  const mailCenterEmail = vendorEmails.find((em: any) => em.id === mailCenterEmailId) ?? null;
+
+  const openOrderModal = (order: any) => {
+    setSelectedOrder(order);
+    setOrderTab("details");
+    setOrderNotes(order.notes || "");
+    setNotesDirty(false);
+    const first = vendorEmails.find((em: any) => (em.purchase_orders ?? []).includes(order.id));
+    setActiveEmailId(first?.id ?? null);
+    setShowViewOrderModal(true);
+  };
+
+  const closeOrderModal = () => {
+    setShowViewOrderModal(false);
+    setActiveEmailId(null);
+    setNotesDirty(false);
+  };
+
+  // Mail Center list: searchable by subject, vendor or PO number, then filtered
+  // by status and vendor.
+  const filteredEmails = useMemo(() => {
+    const q = searchQuery.toLowerCase();
+    return vendorEmails.filter((em: any) => {
+      if (mailStatusFilter !== "all" && em.status !== mailStatusFilter) return false;
+      if (mailVendorFilter !== "all" && String(em.vendor) !== mailVendorFilter) return false;
+      if (!q) return true;
+      return (
+        em.subject?.toLowerCase().includes(q) ||
+        em.vendor_name?.toLowerCase().includes(q) ||
+        em.to_email?.toLowerCase().includes(q) ||
+        (em.purchase_order_numbers ?? []).some((n: string) => n.toLowerCase().includes(q))
+      );
+    });
+  }, [vendorEmails, searchQuery, mailStatusFilter, mailVendorFilter]);
+
+  const draftCount = vendorEmails.filter((em: any) => em.status === "draft").length;
+
+  // Only drafts are deletable; sent mail is part of the order's record.
+  const selectedDeletableEmails = filteredEmails.filter(
+    (em: any) => em.status !== "sent" && selectedEmailIds.includes(em.id)
+  );
+  const deletableInView = filteredEmails.filter((em: any) => em.status !== "sent");
+  const allEmailsChecked =
+    deletableInView.length > 0 &&
+    deletableInView.every((em: any) => selectedEmailIds.includes(em.id));
+
+  const toggleEmailSelected = (id: number) =>
+    setSelectedEmailIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+
+  const toggleSelectAllEmails = () =>
+    setSelectedEmailIds(allEmailsChecked ? [] : deletableInView.map((em: any) => em.id));
+
+  const deleteEmailsMutation = useMutation({
+    mutationFn: (payload: { ids?: number[]; all_drafts?: boolean }) =>
+      bulkDeleteVendorEmails(payload),
+    onSuccess: (res: any) => {
+      const { deleted = 0, protected_sent = [] } = res.data ?? {};
+      queryClient.invalidateQueries({ queryKey: ["vendor-emails"] });
+      setSelectedEmailIds([]);
+      setMailCenterEmailId(null);
+      toast.success(`${deleted} draft${deleted === 1 ? "" : "s"} deleted`, {
+        description: protected_sent.length
+          ? `${protected_sent.length} sent email${protected_sent.length === 1 ? "" : "s"} kept — sent mail cannot be deleted.`
+          : undefined,
+      });
+    },
+    onError: (err: any) =>
+      toast.error("Could not delete", {
+        description: err?.response?.data?.error || "Unknown error",
+      }),
+  });
+
+  const saveNotesMutation = useMutation({
+    mutationFn: () => updatePurchaseOrder(selectedOrder.id, { notes: orderNotes }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
+      setNotesDirty(false);
+      toast.success("Note saved");
+    },
+    onError: () => toast.error("Could not save note"),
+  });
 
   // Procurement department budget (top panel)
   const { data: procurementBudgets = [] } = useQuery({
@@ -233,39 +354,57 @@ export default function Procurement() {
         old.map((o) => o.id === id ? { ...o, status: "ordered" } : o)
       );
       queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
-      toast.success("Purchase Order Approved", { description: "Status updated to Ordered." });
+      // Placing a single order is its own ordering action and drafts its own
+      // email, so the Mail Center list needs refreshing too.
+      queryClient.invalidateQueries({ queryKey: ["vendor-emails"] });
+      toast.success("Purchase Order Placed", { description: "Draft email created for the vendor." });
     },
     onError: () => toast.error("Failed to approve order"),
     onSettled: () => { setApprovingOrderId(null); },
   });
 
-  // Approves each selected order that is still awaiting approval.
+  // Places the selected orders in ONE request, so the server groups them into a
+  // single email per vendor. Sending them one at a time would produce a separate
+  // email per order, since each request cannot see the rest of the selection.
   const handleApproveSelected = async (orders: any[]) => {
     if (orders.length === 0) return;
     setBulkBusy("approve");
-    let succeeded = 0;
-    const failures: string[] = [];
-    for (const order of orders) {
-      try {
-        await approvePurchaseOrder(order.id);
-        succeeded += 1;
-      } catch (err: any) {
-        const msg = err?.response?.data?.error || err?.response?.data?.detail || "Approval failed";
-        failures.push(`PO-${String(order.id).padStart(4, "0")}: ${msg}`);
-      }
-    }
-    queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
-    setBulkBusy(null);
+    try {
+      const res = await bulkOrderPurchaseOrders(orders.map((o) => o.id));
+      const { ordered = [], rejected = [], emails_created = [] } = res.data ?? {};
 
-    if (succeeded > 0) {
-      toast.success("Purchase Orders Approved", {
-        description: `${succeeded} order${succeeded === 1 ? "" : "s"} moved to Ordered.`,
+      queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
+      queryClient.invalidateQueries({ queryKey: ["vendor-emails"] });
+      setSelectedOrderIds([]);
+
+      if (ordered.length > 0) {
+        // Report the grouping explicitly — it is the whole point of the batch
+        // call, and otherwise invisible until the user opens Mail Center.
+        const emailNote =
+          emails_created.length === 0
+            ? "No vendor emails drafted (check vendor email addresses)."
+            : emails_created.length === 1
+              ? `1 draft email created for ${emails_created[0].vendor}.`
+              : `${emails_created.length} draft emails created, one per vendor.`;
+        toast.success(
+          `${ordered.length} order${ordered.length === 1 ? "" : "s"} placed`,
+          { description: emailNote }
+        );
+      }
+      if (rejected.length > 0) {
+        toast.error(`${rejected.length} order${rejected.length === 1 ? "" : "s"} could not be placed`, {
+          description: rejected
+            .slice(0, 3)
+            .map((r: any) => `PO-${String(r.id).padStart(4, "0")}: ${r.error}`)
+            .join(" • "),
+        });
+      }
+    } catch (err: any) {
+      toast.error("Could not place orders", {
+        description: err?.response?.data?.error || err?.response?.data?.detail || "Unknown error",
       });
-    }
-    if (failures.length > 0) {
-      toast.error(`${failures.length} order${failures.length === 1 ? "" : "s"} could not be approved`, {
-        description: failures.slice(0, 3).join(" • "),
-      });
+    } finally {
+      setBulkBusy(null);
     }
   };
 
@@ -327,15 +466,28 @@ export default function Procurement() {
     toast.success("Exported to CSV");
   };
 
-  const filteredOrders = purchaseOrders.filter((o: any) =>
+  const matchesSearch = (o: any) =>
     o.id?.toString().includes(searchQuery) ||
-    o.vendor_name?.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+    o.vendor_name?.toLowerCase().includes(searchQuery.toLowerCase());
 
   // Only rows with an action available can be checked, so "select all" never
   // picks up already-received or cancelled orders.
   const isApprovable = (o: any) => o.status === "pending" || o.status === "draft";
   const isReceivable = (o: any) => o.status === "approved" || o.status === "ordered";
+
+  // An order leaves the working queue once it is received or cancelled —
+  // there is nothing left to do on it, so it belongs in History. Anything
+  // still awaiting approval or delivery stays on the Orders tab.
+  const isHistorical = (o: any) => o.status === "received" || o.status === "cancelled";
+
+  const activeOrders = purchaseOrders.filter((o: any) => !isHistorical(o));
+  const historyOrders = purchaseOrders
+    .filter(isHistorical)
+    .sort((a: any, b: any) => (b.id ?? 0) - (a.id ?? 0));
+
+  const filteredOrders = activeOrders.filter(matchesSearch);
+  const filteredHistory = historyOrders.filter(matchesSearch);
+
   const selectableOrders = filteredOrders.filter((o: any) => isApprovable(o) || isReceivable(o));
   const selectedOrders = purchaseOrders.filter((o: any) => selectedOrderIds.includes(o.id));
   const selectedApprovable = selectedOrders.filter(isApprovable);
@@ -476,9 +628,11 @@ export default function Procurement() {
             </div>
             <div className="flex rounded border border-border overflow-hidden">
               {([
-                { id: "orders", label: "Orders", icon: FileText },
-                { id: "vendors", label: "Vendors", icon: Building2 },
-                { id: "prices", label: "Catalog", icon: Tag },
+                { id: "orders", label: "Orders", icon: FileText, count: activeOrders.length },
+                { id: "history", label: "History", icon: Clock, count: historyOrders.length },
+                { id: "mail", label: "Mail Center", icon: Mail, count: draftCount },
+                { id: "vendors", label: "Vendors", icon: Building2, count: null },
+                { id: "prices", label: "Catalog", icon: Tag, count: null },
               ] as const).map((tab) => (
                 <button
                   key={tab.id}
@@ -492,6 +646,14 @@ export default function Procurement() {
                 >
                   <tab.icon className="h-3.5 w-3.5" />
                   {tab.label}
+                  {tab.count !== null && tab.count > 0 && (
+                    <span className={cn(
+                      "text-[10px] font-semibold rounded px-1",
+                      activeTab === tab.id ? "bg-white/20" : "bg-muted"
+                    )}>
+                      {tab.count}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>
@@ -504,7 +666,7 @@ export default function Procurement() {
               <Button size="sm" onClick={() => setShowAddVendorModal(true)} className="h-8 text-xs gap-1.5 bg-primary hover:bg-primary/90">
                 <Plus className="h-3.5 w-3.5" /> Add Vendor
               </Button>
-            ) : activeTab === "prices" ? null : (
+            ) : activeTab === "prices" || activeTab === "history" || activeTab === "mail" ? null : (
               <Button size="sm" onClick={() => setShowNewOrderModal(true)} className="h-8 text-xs gap-1.5 bg-primary hover:bg-primary/90">
                 <Plus className="h-3.5 w-3.5" /> New PO
               </Button>
@@ -613,7 +775,7 @@ export default function Procurement() {
                               </Button>
                             )}
                             <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-primary"
-                              onClick={() => { setSelectedOrder(order); setShowViewOrderModal(true); }}>
+                              onClick={() => openOrderModal(order)}>
                               <Eye className="h-3.5 w-3.5" />
                             </Button>
                           </div>
@@ -621,6 +783,237 @@ export default function Procurement() {
                       </tr>
                     );
                   })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* ── HISTORY TAB ── */}
+        {/* Completed work: received and cancelled orders, newest first. Read-only
+            by design — these have no remaining action, so no selection column. */}
+        {activeTab === "history" && (
+          <div className="bg-white dark:bg-card border border-border rounded-md shadow-sm overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm border-collapse">
+                <thead>
+                  <tr className="border-b border-border bg-muted/40">
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">PO ID</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Vendor</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Items</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Ordered</th>
+                    <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">Total</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Status</th>
+                    <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {filteredHistory.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="px-4 py-12 text-center">
+                        <Clock className="h-8 w-8 mx-auto text-muted-foreground/30 mb-2" />
+                        <p className="text-sm text-muted-foreground">No completed orders yet</p>
+                        <p className="text-xs text-muted-foreground/70 mt-1">
+                          Orders move here once received or cancelled.
+                        </p>
+                      </td>
+                    </tr>
+                  )}
+                  {filteredHistory.map((order: any) => {
+                    const sc = statusConfig[order.status] || statusConfig.draft;
+                    const itemCount = order.items?.length ?? 0;
+                    return (
+                      <tr key={order.id} className="hover:bg-muted/30 transition-colors">
+                        <td className="px-4 py-3 font-mono text-xs text-muted-foreground">PO-{String(order.id).padStart(4, "0")}</td>
+                        <td className="px-4 py-3">
+                          <p className="text-sm font-medium text-foreground">{order.vendor_name}</p>
+                        </td>
+                        <td className="px-4 py-3 text-xs text-muted-foreground">
+                          {itemCount > 0
+                            ? `${itemCount} line${itemCount === 1 ? "" : "s"}`
+                            : "—"}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-muted-foreground tabular-nums">
+                          {order.created_at
+                            ? new Date(order.created_at).toLocaleDateString(undefined, {
+                                day: "2-digit", month: "short", year: "numeric",
+                              })
+                            : "—"}
+                        </td>
+                        <td className="px-4 py-3 text-right font-semibold tabular-nums">
+                          ${parseFloat(order.total_amount || 0).toLocaleString()}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className={cn("text-[10px] font-semibold px-2 py-0.5 rounded border", sc.color)}>{sc.label}</span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center justify-end">
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-primary"
+                              onClick={() => openOrderModal(order)}>
+                              <Eye className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* ── MAIL CENTER TAB ── */}
+        {activeTab === "mail" && (
+          <div className="bg-white dark:bg-card border border-border rounded-md shadow-sm overflow-hidden">
+            <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 border-b border-border bg-muted/30">
+              <span className="text-xs font-medium text-muted-foreground mr-1">Status</span>
+              {(["all", "draft", "sent"] as const).map((s) => (
+                <button
+                  key={s}
+                  onClick={() => setMailStatusFilter(s)}
+                  className={cn(
+                    "text-xs px-2 py-1 rounded border capitalize transition-colors",
+                    mailStatusFilter === s
+                      ? "bg-primary text-white border-primary"
+                      : "bg-white dark:bg-card text-muted-foreground border-border hover:bg-muted"
+                  )}
+                >
+                  {s}
+                </button>
+              ))}
+              <span className="text-xs font-medium text-muted-foreground ml-3 mr-1">Vendor</span>
+              <select
+                value={mailVendorFilter}
+                onChange={(e) => setMailVendorFilter(e.target.value)}
+                className="text-xs h-7 rounded border border-border bg-white dark:bg-card px-2 text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+              >
+                <option value="all">All vendors</option>
+                {vendors.map((v: any) => (
+                  <option key={v.id} value={String(v.id)}>{v.name}</option>
+                ))}
+              </select>
+              <div className="ml-auto flex items-center gap-2">
+                <span className="text-xs text-muted-foreground">
+                  {filteredEmails.length} email{filteredEmails.length === 1 ? "" : "s"}
+                </span>
+                {canModify && selectedDeletableEmails.length > 0 && (
+                  <Button size="sm" variant="outline"
+                    className="h-7 px-2 text-xs border-red-200 text-red-600 hover:bg-red-50"
+                    disabled={deleteEmailsMutation.isPending}
+                    onClick={() => setConfirmDelete("selected")}>
+                    <Trash2 className="h-3 w-3 mr-1" />
+                    Delete Selected ({selectedDeletableEmails.length})
+                  </Button>
+                )}
+                {canModify && draftCount > 0 && selectedDeletableEmails.length === 0 && (
+                  <Button size="sm" variant="outline"
+                    className="h-7 px-2 text-xs border-red-200 text-red-600 hover:bg-red-50"
+                    disabled={deleteEmailsMutation.isPending}
+                    onClick={() => setConfirmDelete("all")}>
+                    <Trash2 className="h-3 w-3 mr-1" />
+                    Clear All Drafts ({draftCount})
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm border-collapse">
+                <thead>
+                  <tr className="border-b border-border bg-muted/40">
+                    {canModify && (
+                      <th className="px-4 py-3 w-10">
+                        <input
+                          type="checkbox"
+                          aria-label="Select all drafts"
+                          className="h-3.5 w-3.5 cursor-pointer accent-primary align-middle disabled:cursor-not-allowed disabled:opacity-40"
+                          disabled={deletableInView.length === 0}
+                          checked={allEmailsChecked}
+                          onChange={toggleSelectAllEmails}
+                        />
+                      </th>
+                    )}
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Subject</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Vendor</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Recipient</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Orders</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Date</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Status</th>
+                    <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {filteredEmails.length === 0 && (
+                    <tr>
+                      <td colSpan={canModify ? 8 : 7} className="px-4 py-12 text-center">
+                        <Mail className="h-8 w-8 mx-auto text-muted-foreground/30 mb-2" />
+                        <p className="text-sm text-muted-foreground">No emails found</p>
+                        <p className="text-xs text-muted-foreground/70 mt-1">
+                          Drafts are created automatically when purchase orders are placed.
+                        </p>
+                      </td>
+                    </tr>
+                  )}
+                  {filteredEmails.map((em: any) => (
+                    <tr key={em.id} className="hover:bg-muted/30 transition-colors">
+                      {canModify && (
+                        <td className="px-4 py-3">
+                          <input
+                            type="checkbox"
+                            aria-label={`Select email ${em.subject || em.id}`}
+                            className="h-3.5 w-3.5 cursor-pointer accent-primary align-middle disabled:cursor-not-allowed disabled:opacity-40"
+                            disabled={em.status === "sent"}
+                            title={em.status === "sent" ? "Sent emails cannot be deleted" : undefined}
+                            checked={selectedEmailIds.includes(em.id)}
+                            onChange={() => toggleEmailSelected(em.id)}
+                          />
+                        </td>
+                      )}
+                      <td className="px-4 py-3">
+                        <p className="text-sm font-medium text-foreground truncate max-w-xs">
+                          {em.subject || "Untitled draft"}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3 text-sm text-foreground">{em.vendor_name}</td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground">{em.to_email || "—"}</td>
+                      <td className="px-4 py-3 text-xs font-mono text-muted-foreground">
+                        {(em.purchase_order_numbers ?? []).join(", ") || "—"}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground tabular-nums">
+                        {new Date(em.created_at).toLocaleDateString(undefined, {
+                          day: "2-digit", month: "short", year: "numeric",
+                        })}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className={cn(
+                          "text-[10px] font-semibold px-2 py-0.5 rounded border capitalize",
+                          em.status === "sent"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : em.status === "failed"
+                              ? "bg-red-50 text-red-700 border-red-200"
+                              : "bg-amber-50 text-amber-700 border-amber-200"
+                        )}>{em.status}</span>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground hover:text-primary"
+                            onClick={() => setMailCenterEmailId(em.id)}>
+                            <Eye className="h-3.5 w-3.5 mr-1" /> Open
+                          </Button>
+                          {canModify && em.status !== "sent" && (
+                            <Button variant="ghost" size="icon"
+                              className="h-7 w-7 text-muted-foreground hover:text-red-600"
+                              title="Delete draft"
+                              disabled={deleteEmailsMutation.isPending}
+                              onClick={() => setConfirmDelete(em.id)}>
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -860,50 +1253,276 @@ export default function Procurement() {
         )}
       </AnimatePresence>
 
-      {/* ── MODAL: View Order ── */}
+      {/* ── MODAL: Confirm draft deletion ── */}
+      <AnimatePresence>
+        {confirmDelete !== null && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4">
+            <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
+              className="w-full max-w-sm bg-white dark:bg-card border border-border rounded-md shadow-xl p-5">
+              <h3 className="text-base font-semibold text-foreground">
+                {confirmDelete === "all"
+                  ? `Delete all ${draftCount} drafts?`
+                  : confirmDelete === "selected"
+                    ? `Delete ${selectedDeletableEmails.length} draft${selectedDeletableEmails.length === 1 ? "" : "s"}?`
+                    : "Delete this draft?"}
+              </h3>
+              <p className="text-xs text-muted-foreground mt-2">
+                This cannot be undone. The purchase orders themselves are not affected —
+                only the draft email is removed.
+              </p>
+              <div className="flex gap-2 mt-5">
+                <Button variant="outline" className="flex-1 h-9 text-sm"
+                  onClick={() => setConfirmDelete(null)}>
+                  Cancel
+                </Button>
+                <Button className="flex-1 h-9 text-sm bg-red-600 hover:bg-red-700 text-white"
+                  disabled={deleteEmailsMutation.isPending}
+                  onClick={() => {
+                    if (confirmDelete === "all") {
+                      deleteEmailsMutation.mutate({ all_drafts: true });
+                    } else if (confirmDelete === "selected") {
+                      deleteEmailsMutation.mutate({ ids: selectedDeletableEmails.map((e: any) => e.id) });
+                    } else {
+                      deleteEmailsMutation.mutate({ ids: [confirmDelete as number] });
+                    }
+                    setConfirmDelete(null);
+                  }}>
+                  {deleteEmailsMutation.isPending ? "Deleting..." : "Delete"}
+                </Button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ── MODAL: Mail Center email ── */}
+      <AnimatePresence>
+        {mailCenterEmail && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+            <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
+              className="w-full max-w-3xl h-[85vh] flex flex-col bg-white dark:bg-card border border-border rounded-md shadow-xl overflow-hidden">
+              <EmailEditor email={mailCenterEmail} onClose={() => setMailCenterEmailId(null)} />
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ── MODAL: Order Detail (Details / Emails tabs) ── */}
       <AnimatePresence>
         {showViewOrderModal && selectedOrder && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
             <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
-              className="w-full max-w-md bg-white dark:bg-card border border-border rounded-md shadow-xl">
-              <div className="flex items-center justify-between p-5 border-b border-border">
+              className="w-full max-w-4xl h-[85vh] flex flex-col bg-white dark:bg-card border border-border rounded-md shadow-xl overflow-hidden">
+
+              <div className="flex items-center justify-between px-5 pt-5 pb-0 shrink-0">
                 <div>
                   <h3 className="text-base font-semibold text-foreground">PO-{String(selectedOrder.id).padStart(4, "0")}</h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">{selectedOrder.vendor_name}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {selectedOrder.vendor_name}
+                    {selectedOrder.vendor_email && <> · {selectedOrder.vendor_email}</>}
+                  </p>
                 </div>
-                <button onClick={() => setShowViewOrderModal(false)} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
+                <button onClick={closeOrderModal} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
               </div>
-              <div className="p-5 space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  {[
-                    { label: "Status", value: statusConfig[selectedOrder.status]?.label || selectedOrder.status },
-                    { label: "Priority", value: selectedOrder.priority },
-                    { label: "Total", value: `$${parseFloat(selectedOrder.total_amount || 0).toLocaleString()}` },
-                    { label: "Expected Delivery", value: selectedOrder.expected_delivery || "—" },
-                  ].map((f) => (
-                    <div key={f.label}>
-                      <p className="text-[10px] text-muted-foreground font-medium">{f.label}</p>
-                      <p className="text-sm font-semibold text-foreground mt-0.5 capitalize">{f.value}</p>
-                    </div>
-                  ))}
-                </div>
-                {selectedOrder.items?.length > 0 && (
+
+              {/* Tabs */}
+              <div className="flex gap-1 px-5 pt-4 border-b border-border shrink-0">
+                {([
+                  { id: "details", label: "Order Details", icon: FileText },
+                  { id: "emails", label: "Emails", icon: Mail, count: orderEmails.length },
+                ] as const).map((t) => (
+                  <button
+                    key={t.id}
+                    onClick={() => setOrderTab(t.id)}
+                    className={cn(
+                      "flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 -mb-px transition-colors",
+                      orderTab === t.id
+                        ? "border-primary text-primary"
+                        : "border-transparent text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <t.icon className="h-3.5 w-3.5" />
+                    {t.label}
+                    {"count" in t && t.count > 0 && (
+                      <span className="text-[10px] font-semibold bg-muted rounded px-1">{t.count}</span>
+                    )}
+                  </button>
+                ))}
+              </div>
+
+              {/* ── TAB: Order Details ── */}
+              {orderTab === "details" && (
+                <div className="flex-1 overflow-y-auto min-h-0 p-5 space-y-5">
                   <div>
-                    <p className="text-xs font-medium text-muted-foreground mb-2">Line Items</p>
-                    <div className="border border-border rounded divide-y divide-border">
-                      {selectedOrder.items.map((it: any, i: number) => (
-                        <div key={i} className="flex justify-between px-3 py-2 text-xs">
-                          <span className="text-foreground">{it.item_name || `Item #${it.item}`}</span>
-                          <span className="tabular-nums text-muted-foreground">{it.quantity} × ${it.unit_price}</span>
+                    <p className="text-xs font-semibold text-muted-foreground mb-2">Vendor</p>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 rounded border border-border p-3">
+                      {[
+                        { label: "Name", value: selectedOrder.vendor_name },
+                        { label: "Email", value: selectedOrder.vendor_email || "—" },
+                        { label: "Payment Terms", value: selectedOrder.vendor_payment_terms || "—" },
+                        { label: "Status", value: statusConfig[selectedOrder.status]?.label || selectedOrder.status },
+                      ].map((f) => (
+                        <div key={f.label}>
+                          <p className="text-[10px] text-muted-foreground font-medium">{f.label}</p>
+                          <p className="text-sm font-medium text-foreground mt-0.5 break-words">{f.value}</p>
                         </div>
                       ))}
                     </div>
                   </div>
-                )}
-              </div>
-              <div className="p-5 border-t border-border">
-                <Button variant="outline" className="w-full h-9 text-sm text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white" onClick={() => setShowViewOrderModal(false)}>Close</Button>
-              </div>
+
+                  <div>
+                    <p className="text-xs font-semibold text-muted-foreground mb-2">Delivery</p>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 rounded border border-border p-3">
+                      {[
+                        { label: "Order Date", value: selectedOrder.created_at ? new Date(selectedOrder.created_at).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "—" },
+                        { label: "Expected Delivery", value: selectedOrder.expected_delivery || "—" },
+                        { label: "Priority", value: selectedOrder.priority || "normal" },
+                        { label: "Line Items", value: String(selectedOrder.items?.length ?? 0) },
+                      ].map((f) => (
+                        <div key={f.label}>
+                          <p className="text-[10px] text-muted-foreground font-medium">{f.label}</p>
+                          <p className="text-sm font-medium text-foreground mt-0.5 capitalize">{f.value}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Ordered items — the centrepiece, always visible */}
+                  <div>
+                    <p className="text-xs font-semibold text-muted-foreground mb-2">Ordered Items</p>
+                    <div className="border border-border rounded overflow-hidden">
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm border-collapse">
+                          <thead>
+                            <tr className="bg-muted/40 border-b border-border">
+                              <th className="px-3 py-2 text-left text-[11px] font-semibold text-muted-foreground">Item</th>
+                              <th className="px-3 py-2 text-left text-[11px] font-semibold text-muted-foreground">SKU</th>
+                              <th className="px-3 py-2 text-right text-[11px] font-semibold text-muted-foreground">Qty</th>
+                              <th className="px-3 py-2 text-left text-[11px] font-semibold text-muted-foreground">Unit</th>
+                              <th className="px-3 py-2 text-right text-[11px] font-semibold text-muted-foreground">Unit Price</th>
+                              <th className="px-3 py-2 text-right text-[11px] font-semibold text-muted-foreground">Total</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-border">
+                            {(selectedOrder.items ?? []).length === 0 && (
+                              <tr><td colSpan={6} className="px-3 py-6 text-center text-xs text-muted-foreground">No items on this order</td></tr>
+                            )}
+                            {(selectedOrder.items ?? []).map((it: any) => (
+                              <tr key={it.id} className="hover:bg-muted/20">
+                                <td className="px-3 py-2 text-foreground">{it.item_name || `Item #${it.item}`}</td>
+                                <td className="px-3 py-2 text-xs text-muted-foreground font-mono">{it.item_sku || "—"}</td>
+                                <td className="px-3 py-2 text-right tabular-nums">{it.quantity}</td>
+                                <td className="px-3 py-2 text-xs text-muted-foreground">{it.item_unit || "unit"}</td>
+                                <td className="px-3 py-2 text-right tabular-nums">${parseFloat(it.unit_price || 0).toFixed(2)}</td>
+                                <td className="px-3 py-2 text-right tabular-nums font-medium">${parseFloat(it.total_price || 0).toFixed(2)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Pricing summary. Tax is not modelled on PurchaseOrder, so it
+                      is shown as not applicable rather than invented. */}
+                  <div className="flex justify-end">
+                    <div className="w-full max-w-xs space-y-1.5 text-sm">
+                      <div className="flex justify-between text-muted-foreground">
+                        <span>Subtotal</span>
+                        <span className="tabular-nums">${parseFloat(selectedOrder.total_amount || 0).toLocaleString()}</span>
+                      </div>
+                      <div className="flex justify-between text-muted-foreground">
+                        <span>Tax</span>
+                        <span className="tabular-nums">Not applied</span>
+                      </div>
+                      <div className="flex justify-between font-semibold text-foreground pt-1.5 border-t border-border">
+                        <span>Total</span>
+                        <span className="tabular-nums">${parseFloat(selectedOrder.total_amount || 0).toLocaleString()}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Internal notes */}
+                  <div>
+                    <p className="text-xs font-semibold text-muted-foreground mb-2">
+                      Internal Notes <span className="font-normal">(not sent to the vendor)</span>
+                    </p>
+                    <textarea
+                      value={orderNotes}
+                      onChange={(e) => { setOrderNotes(e.target.value); setNotesDirty(true); }}
+                      rows={3}
+                      placeholder="Add a note for your team…"
+                      className="w-full rounded border border-border bg-white dark:bg-card px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+                    />
+                    {notesDirty && (
+                      <Button size="sm" className="h-7 mt-2 text-xs"
+                        disabled={saveNotesMutation.isPending}
+                        onClick={() => saveNotesMutation.mutate()}>
+                        {saveNotesMutation.isPending ? "Saving..." : "Save note"}
+                      </Button>
+                    )}
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-semibold text-muted-foreground mb-2">Attachments</p>
+                    <p className="text-xs text-muted-foreground rounded border border-dashed border-border px-3 py-4 text-center">
+                      No attachments on this order.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* ── TAB: Emails ── */}
+              {orderTab === "emails" && (
+                <div className="flex-1 min-h-0 flex">
+                  <div className="w-64 border-r border-border overflow-y-auto shrink-0">
+                    {orderEmails.length === 0 && (
+                      <div className="p-5 text-center">
+                        <Mail className="h-7 w-7 mx-auto text-muted-foreground/30 mb-2" />
+                        <p className="text-xs text-muted-foreground">No emails yet</p>
+                        <p className="text-[11px] text-muted-foreground/70 mt-1">
+                          {selectedOrder.vendor_email
+                            ? "A draft is created when the order has line items."
+                            : "Add an email address to this vendor to generate a draft."}
+                        </p>
+                      </div>
+                    )}
+                    {orderEmails.map((em: any) => (
+                      <button
+                        key={em.id}
+                        onClick={() => setActiveEmailId(em.id)}
+                        className={cn(
+                          "w-full text-left px-3 py-2.5 border-b border-border hover:bg-muted/40 transition-colors",
+                          activeEmailId === em.id && "bg-primary/5 border-l-2 border-l-primary"
+                        )}
+                      >
+                        <p className="text-xs font-medium text-foreground truncate">{em.subject || "Untitled draft"}</p>
+                        <p className="text-[10px] text-muted-foreground mt-0.5 truncate">{em.to_email}</p>
+                        <div className="flex items-center gap-1.5 mt-1">
+                          <span className={cn(
+                            "text-[9px] font-semibold px-1 py-0.5 rounded border capitalize",
+                            em.status === "sent"
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                              : "bg-amber-50 text-amber-700 border-amber-200"
+                          )}>{em.status}</span>
+                          <span className="text-[9px] text-muted-foreground">
+                            {new Date(em.created_at).toLocaleDateString(undefined, { day: "2-digit", month: "short" })}
+                          </span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    {activeEmail ? (
+                      <EmailEditor email={activeEmail} />
+                    ) : (
+                      <div className="h-full flex items-center justify-center text-xs text-muted-foreground">
+                        Select an email to view it
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </motion.div>
           </div>
         )}
