@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -106,8 +105,12 @@ const AI_NAV: Record<string, { title: string; agent?: string }> = {
   "/finance": { title: "AI Finance", agent: "finance" },
 };
 
-export function Sidebar() {
-  const [collapsed, setCollapsed] = useState(false);
+interface SidebarProps {
+  collapsed: boolean;
+  onToggleCollapsed: () => void;
+}
+
+export function Sidebar({ collapsed, onToggleCollapsed }: SidebarProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const { logout, user } = useAuth();
@@ -149,7 +152,7 @@ export function Sidebar() {
           </div>
         )}
         <button
-          onClick={() => setCollapsed(!collapsed)}
+          onClick={onToggleCollapsed}
           className={cn(
             "flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[hsl(var(--sidebar-foreground))] opacity-50 hover:opacity-100 hover:bg-[hsl(var(--sidebar-accent))] transition-all",
             collapsed && "hidden"
@@ -161,7 +164,7 @@ export function Sidebar() {
 
       {collapsed && (
         <button
-          onClick={() => setCollapsed(false)}
+          onClick={onToggleCollapsed}
           className="flex h-9 items-center justify-center text-[hsl(var(--sidebar-foreground))] opacity-50 hover:opacity-100 hover:bg-[hsl(var(--sidebar-accent))] transition-all border-b border-[hsl(var(--sidebar-border))]"
         >
           <ChevronRight className="h-4 w-4" />
@@ -212,7 +215,7 @@ export function Sidebar() {
                       >
                         <item.icon className={cn(
                           "h-4.5 w-4.5 shrink-0",
-                          isActive ? "text-white" : "opacity-70 group-hover:opacity-100"
+                          isActive ? "text-[hsl(var(--sidebar-background))]" : "opacity-70 group-hover:opacity-100"
                         )} />
                         {!collapsed && (
                           <span className="truncate flex-1 text-[0.875rem]">{displayTitle}</span>
