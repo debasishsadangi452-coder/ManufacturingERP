@@ -210,7 +210,7 @@ EMAIL_HOST_PASSWORD = os.getenv("ZOHO_EMAIL_HOST_PASSWORD", "")
 DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
 CONTACT_RECIPIENT_EMAILS = [
     e.strip() for e in os.getenv(
-        "CONTACT_RECIPIENT_EMAILS", "jivan@venushiring.com hello@venusglobaltech.com"
+        "CONTACT_RECIPIENT_EMAILS", "hello@venusglobaltech.com"
     ).split()
     if e.strip()
 ]

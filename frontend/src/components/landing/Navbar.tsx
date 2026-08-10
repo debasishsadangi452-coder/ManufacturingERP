@@ -41,10 +41,10 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenContact, onNavigate, activ
         </button>
 
         {/* Desktop Navigation Links */}
-        <nav className="hidden md:flex items-center gap-8">
+        <nav className="hidden md:flex items-center gap-9">
           <button
             onClick={() => onNavigate('home')}
-            className={`text-sm font-semibold transition-colors py-1 ${
+            className={`text-base font-semibold transition-colors py-1 ${
               activeView === 'home' ? 'text-[#0066CC]' : 'text-slate-700 hover:text-[#1D1D1F]'
             }`}
           >
@@ -52,7 +52,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenContact, onNavigate, activ
           </button>
           <button
             onClick={() => onNavigate('crm')}
-            className={`text-sm font-semibold transition-colors py-1 ${
+            className={`text-base font-semibold transition-colors py-1 ${
               activeView === 'crm' ? 'text-[#0066CC]' : 'text-slate-700 hover:text-[#1D1D1F]'
             }`}
           >
@@ -60,7 +60,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenContact, onNavigate, activ
           </button>
           <button
             onClick={() => onNavigate('industries')}
-            className={`text-sm font-semibold transition-colors py-1 ${
+            className={`text-base font-semibold transition-colors py-1 ${
               activeView === 'industries' ? 'text-[#0066CC]' : 'text-slate-700 hover:text-[#1D1D1F]'
             }`}
           >
@@ -70,12 +70,12 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenContact, onNavigate, activ
           {/* Microsoft Partnership Link */}
           <button
             onClick={() => onNavigate('partnership')}
-            className={`flex items-center gap-1.5 text-sm font-semibold transition-colors py-1 ${
+            className={`flex items-center gap-1.5 text-base font-semibold transition-colors py-1 ${
               activeView === 'partnership' ? 'text-[#0066CC]' : 'text-slate-700 hover:text-[#1D1D1F]'
             }`}
           >
             <span>Microsoft Partnership</span>
-            <ShieldCheck className="w-4 h-4 text-[#0066CC]" />
+            <ShieldCheck className="w-4.5 h-4.5 text-[#0066CC]" />
           </button>
         </nav>
 
