@@ -11,7 +11,6 @@ import { SubscriptionProvider, useSubscription } from "@/contexts/SubscriptionCo
 import { AIChatbot } from "@/components/ai/AIChatbot";
 import Onboarding from "./pages/Onboarding";
 import Landing from "./pages/Landing";
-import IndustriesLanding from "./pages/IndustriesLanding";
 import PartnershipLanding from "./pages/PartnershipLanding";
 import Index from "./pages/Index";
 import Production from "./pages/Production";
@@ -201,7 +200,7 @@ const AuthWrapper = () => {
         <Route path="/quickbooks-onboarding" element={<QBOnboardingRoute><QuickBooksOnboarding /></QBOnboardingRoute>} />
         <Route path="/" element={isAuthenticated ? <ProtectedRoute><Index /></ProtectedRoute> : <Landing />} />
         <Route path="/crm" element={<Navigate to="/" replace />} />
-        <Route path="/industries" element={<IndustriesLanding />} />
+        <Route path="/industries" element={<Navigate to="/" replace />} />
         <Route path="/partnership" element={<PartnershipLanding />} />
         <Route path="/production" element={<ProtectedRoute roles={["admin", "production"]}><Production /></ProtectedRoute>} />
         <Route path="/projection" element={<ProtectedRoute roles={["admin", "production", "quality"]}><Projection /></ProtectedRoute>} />
