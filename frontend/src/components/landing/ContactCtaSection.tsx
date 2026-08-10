@@ -115,7 +115,7 @@ export const ContactCtaSection: React.FC<ContactCtaProps> = ({ onShowToast }) =>
                   <input
                     type="text"
                     required
-                    placeholder="Paresh Patel"
+                    placeholder="John Miller"
                     value={formData.fullName}
                     onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
                     className="w-full px-4 py-3.5 rounded-2xl bg-white border border-slate-200/90 text-[#1D1D1F] placeholder-slate-400 text-sm focus:outline-none focus:border-[#5E5CE6] focus:ring-4 focus:ring-indigo-100 transition-all shadow-xs"
@@ -158,7 +158,7 @@ export const ContactCtaSection: React.FC<ContactCtaProps> = ({ onShowToast }) =>
                   </label>
                   <input
                     type="tel"
-                    placeholder="+91 98765 43210"
+                    placeholder="+1 (555) 123-4567"
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                     className="w-full px-4 py-3.5 rounded-2xl bg-white border border-slate-200/90 text-[#1D1D1F] placeholder-slate-400 text-sm focus:outline-none focus:border-[#5E5CE6] focus:ring-4 focus:ring-indigo-100 transition-all shadow-xs"

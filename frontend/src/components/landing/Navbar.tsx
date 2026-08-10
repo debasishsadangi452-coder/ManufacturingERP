@@ -51,14 +51,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenContact, onNavigate, activ
             Home
           </button>
           <button
-            onClick={() => onNavigate('crm')}
-            className={`text-base font-semibold transition-colors py-1 ${
-              activeView === 'crm' ? 'text-[#0066CC]' : 'text-slate-700 hover:text-[#1D1D1F]'
-            }`}
-          >
-            CRM Page
-          </button>
-          <button
             onClick={() => onNavigate('industries')}
             className={`text-base font-semibold transition-colors py-1 ${
               activeView === 'industries' ? 'text-[#0066CC]' : 'text-slate-700 hover:text-[#1D1D1F]'
@@ -112,15 +104,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenContact, onNavigate, activ
               className="px-4 py-3 text-base font-bold text-[#1D1D1F] hover:bg-[#F5F5F7] rounded-xl text-left"
             >
               Home
-            </button>
-            <button
-              onClick={() => {
-                onNavigate('crm');
-                setMobileMenuOpen(false);
-              }}
-              className="px-4 py-3 text-base font-medium text-slate-700 hover:bg-[#F5F5F7] rounded-xl text-left"
-            >
-              CRM Page
             </button>
             <button
               onClick={() => {
