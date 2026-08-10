@@ -13,7 +13,7 @@ export const StartingPointsSection: React.FC = () => {
       title: 'STILL RUNNING ON SPREADSHEETS, WHATSAPP AND MEMORY?',
       description:
         "You don't need to spend two years installing legacy software first. Start directly on an AI-native platform — structured operations from week one, intelligence from day one.",
-      bgImage: '/images/frustrated_business_owner_whatsapp.png',
+      bgImage: '/images/hero-light-BSoeQu0h.jpg',
       highlights: [],
     },
     {

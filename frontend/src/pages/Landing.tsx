@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Navbar } from "@/components/landing/Navbar";
 import { HeroSection } from "@/components/landing/HeroSection";
+import { IndustryStrip } from "@/components/landing/IndustryStrip";
 import { StartingPointsSection } from "@/components/landing/StartingPointsSection";
 import { WhyVgtSection } from "@/components/landing/WhyVgtSection";
 import { ErpComparisonSection } from "@/components/landing/ErpComparisonSection";
@@ -50,6 +51,7 @@ const Landing = () => {
       <Navbar onOpenContact={scrollToContact} onNavigate={handleNavigate} activeView="home" />
 
       <HeroSection onOpenTrial={() => navigate("/register-company")} onWatchDemo={scrollToContact} />
+      <IndustryStrip />
       <StartingPointsSection />
       <WhyVgtSection />
       <ErpComparisonSection />
