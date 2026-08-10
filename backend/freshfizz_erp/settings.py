@@ -200,14 +200,13 @@ TEMPLATES = [
 WSGI_APPLICATION = "freshfizz_erp.wsgi.application"
 
 
-# Zoho Mail SMTP (contact / demo request form on the marketing site)
-EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-EMAIL_HOST = os.getenv("ZOHO_EMAIL_HOST", "smtppro.zoho.in")
-EMAIL_PORT = int(os.getenv("ZOHO_EMAIL_PORT", "465"))
-EMAIL_USE_SSL = True
-EMAIL_HOST_USER = os.getenv("ZOHO_EMAIL_HOST_USER", "")
-EMAIL_HOST_PASSWORD = os.getenv("ZOHO_EMAIL_HOST_PASSWORD", "")
-DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
+# SendGrid (contact / demo request form on the marketing site).
+# Sent over HTTPS instead of raw SMTP — Railway (and most PaaS hosts) block
+# outbound SMTP ports by default, which used to hang requests until gunicorn's
+# worker timeout killed them. `from` must be a Single Sender verified in the
+# SendGrid dashboard, or sends are rejected.
+SENDGRID_API_KEY = os.getenv("SENDGRID_API_KEY", "")
+SENDGRID_FROM_EMAIL = os.getenv("SENDGRID_FROM_EMAIL", "hello@venusglobaltech.com")
 CONTACT_RECIPIENT_EMAILS = [
     e.strip() for e in os.getenv(
         "CONTACT_RECIPIENT_EMAILS", "hello@venusglobaltech.com"

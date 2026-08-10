@@ -1,5 +1,8 @@
+import json
+import urllib.request
+import urllib.error
+
 from django.conf import settings
-from django.core.mail import send_mail
 from django.db.utils import NotSupportedError
 from rest_framework import viewsets, status
 from rest_framework.decorators import action, api_view, permission_classes
@@ -113,14 +116,30 @@ def contact_request(request):
         f"Focus area: {focus_area}\n"
     )
 
+    payload = json.dumps({
+        'personalizations': [{
+            'to': [{'email': email} for email in settings.CONTACT_RECIPIENT_EMAILS],
+        }],
+        'from': {'email': settings.SENDGRID_FROM_EMAIL, 'name': 'VGT ERP AI'},
+        'subject': subject,
+        'content': [{'type': 'text/plain', 'value': body}],
+    }).encode('utf-8')
+
+    req = urllib.request.Request(
+        'https://api.sendgrid.com/v3/mail/send',
+        data=payload,
+        method='POST',
+        headers={
+            'Authorization': f'Bearer {settings.SENDGRID_API_KEY}',
+            'Content-Type': 'application/json',
+        },
+    )
+
     try:
-        send_mail(
-            subject,
-            body,
-            settings.DEFAULT_FROM_EMAIL,
-            settings.CONTACT_RECIPIENT_EMAILS,
-            fail_silently=False,
-        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            resp.read()
         return Response({'success': True})
+    except urllib.error.HTTPError as exc:
+        return Response({'success': False, 'error': exc.read().decode('utf-8', 'ignore')}, status=502)
     except Exception as exc:
         return Response({'success': False, 'error': str(exc)}, status=502)
