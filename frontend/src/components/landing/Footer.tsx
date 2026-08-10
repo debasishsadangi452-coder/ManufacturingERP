@@ -1,5 +1,5 @@
 import React from 'react';
-import { Shield, Globe, ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 
 export const Footer: React.FC = () => {
   return (
@@ -17,14 +17,6 @@ export const Footer: React.FC = () => {
             <p className="text-xs text-slate-500 leading-relaxed max-w-sm font-normal">
               Next-generation autonomous enterprise ERP suite powering predictive logistics, plant telemetry, multi-currency sub-ledgers, and AI CRM.
             </p>
-            <div className="flex items-center gap-3 pt-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100/80 border border-emerald-200 text-emerald-800 text-[11px] font-mono font-medium">
-                <Shield className="w-3.5 h-3.5" /> SOC2 Type II Certified
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-100/80 border border-blue-200 text-[#0066CC] text-[11px] font-mono font-medium">
-                <Globe className="w-3.5 h-3.5" /> ISO-27001
-              </span>
-            </div>
           </div>
 
           {/* Solutions Column */}
