@@ -30,8 +30,8 @@ const Index = () => {
   });
 
   const { data: notifications = [] } = useQuery({
-    queryKey: ['notifications', user?.role],
-    queryFn: async () => (await getNotifications(user?.role || 'all')).data,
+    queryKey: ['notifications', 'all'],
+    queryFn: async () => (await getNotifications()).data,
     enabled: !!user,
   });
 
