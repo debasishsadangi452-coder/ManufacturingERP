@@ -13,7 +13,7 @@ FreshFizz is a state-of-the-art Enterprise Resource Planning (ERP) and Manufactu
 - **Finance**: Integrated budgeting and spend analysis by department
 ## 🚀 Getting Started
 ### Prerequi
-- Node.js (v18 or higher)
+- Node.js (v18 or higher
 - np
 
 ### Installatio
