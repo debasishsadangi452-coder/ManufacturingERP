@@ -28,15 +28,36 @@ const Landing = () => {
     window.setTimeout(() => setToast(null), 4000);
   }, []);
 
-  const scrollToContact = useCallback(() => {
-    document.getElementById("contact")?.scrollIntoView({ behavior: "smooth" });
+  const scrollToSection = useCallback((sectionId: string) => {
+    if (sectionId === "home") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth" });
+    }
   }, []);
 
+  const scrollToContact = useCallback(() => {
+    scrollToSection("contact");
+  }, [scrollToSection]);
+
   useEffect(() => {
-    if (location.hash === "#contact") {
-      setTimeout(() => scrollToContact(), 100);
+    if (location.hash) {
+      const targetId = location.hash.replace("#", "");
+      setTimeout(() => {
+        if (targetId === "home") {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        } else {
+          const el = document.getElementById(targetId);
+          if (el) {
+            el.scrollIntoView({ behavior: "smooth" });
+          }
+        }
+      }, 100);
     }
-  }, [location.hash, scrollToContact]);
+  }, [location.hash]);
 
   const handleNavigate = useCallback(
     (view: "home" | "crm" | "industries" | "partnership") => {
@@ -48,7 +69,12 @@ const Landing = () => {
 
   return (
     <div className="min-h-screen bg-white font-absans">
-      <Navbar onOpenContact={scrollToContact} onNavigate={handleNavigate} activeView="home" />
+      <Navbar
+        onOpenContact={scrollToContact}
+        onNavigate={handleNavigate}
+        activeView="home"
+        onScrollToSection={scrollToSection}
+      />
 
       <HeroSection onOpenTrial={() => navigate("/register-company")} onWatchDemo={scrollToContact} />
       <IndustryStrip />

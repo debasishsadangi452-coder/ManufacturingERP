@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Navbar } from "@/components/landing/Navbar";
 import { Footer } from "@/components/landing/Footer";
@@ -6,6 +6,10 @@ import { PartnershipPage } from "@/pages/landing/PartnershipPage";
 
 const PartnershipLanding = () => {
   const navigate = useNavigate();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
 
   const handleNavigate = useCallback(
     (view: "home" | "crm" | "industries" | "partnership") => {

@@ -70,7 +70,7 @@ export const IndustryGrid: React.FC = () => {
   ];
 
   return (
-    <section id="industries" className="w-full py-24 sm:py-32 bg-white relative overflow-hidden">
+    <section id="industries" className="w-full py-24 sm:py-32 bg-white relative overflow-hidden scroll-mt-20">
       {/* Lustrous edge glows */}
       <div className="absolute top-10 left-0 -translate-x-1/2 w-[260px] h-[260px] bg-[radial-gradient(circle,rgba(244,114,182,0.25)_0%,rgba(232,121,249,0.12)_45%,transparent_75%)] blur-[70px] rounded-full pointer-events-none z-0" />
       <div className="absolute bottom-10 right-0 translate-x-1/2 w-[260px] h-[260px] bg-[radial-gradient(circle,rgba(0,102,204,0.28)_0%,rgba(41,151,255,0.12)_45%,transparent_75%)] blur-[70px] rounded-full pointer-events-none z-0" />

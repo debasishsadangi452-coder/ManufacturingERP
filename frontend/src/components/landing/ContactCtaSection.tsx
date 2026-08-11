@@ -53,7 +53,7 @@ export const ContactCtaSection: React.FC<ContactCtaProps> = ({ onShowToast }) =>
   };
 
   return (
-    <section id="contact" className="w-full pt-0 pb-20 sm:pb-28 bg-white relative overflow-hidden">
+    <section id="contact" className="w-full pt-0 pb-20 sm:pb-28 bg-white relative overflow-hidden scroll-mt-20">
       {/* Background ambient lighting aura */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[900px] h-[550px] bg-gradient-to-tr from-indigo-100/40 via-blue-100/30 to-purple-100/40 blur-[170px] rounded-full pointer-events-none z-0" />
 
