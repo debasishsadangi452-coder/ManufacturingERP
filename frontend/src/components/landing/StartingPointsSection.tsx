@@ -47,8 +47,8 @@ export const StartingPointsSection: React.FC = () => {
         </p>
       </div>
 
-      {/* 100% Full-Bleed Video Container with 35vh Height on Mobile & 16:9 on Desktop */}
-      <div className="relative w-full h-[35vh] sm:h-auto sm:aspect-video sm:max-h-[85vh] overflow-hidden border-t border-slate-200 shadow-2xl transition-all duration-700 group bg-slate-950">
+      {/* 100% Full-Bleed Video Container with 27vh Height on Mobile & 16:9 on Desktop */}
+      <div className="relative w-full h-[27vh] sm:h-auto sm:aspect-video sm:max-h-[85vh] overflow-hidden border-t border-slate-200 shadow-2xl transition-all duration-700 group bg-slate-950">
         {/* Full-Bleed Uncropped Video */}
         <video
           ref={videoRef}
