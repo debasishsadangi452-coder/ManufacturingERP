@@ -21,8 +21,8 @@ export const FeatureTabs: React.FC<{ onOpenTrial: () => void }> = ({ onOpenTrial
       title: 'Zero-Human Intervention Multi-Subledger Billing',
       description:
         'Automate high-volume enterprise invoicing with real-time tax calculation, currency hedging, and instantaneous ERP subledger synchronization.',
-      image: '/images/autonomous billing.png',
-      urlPill: 'app.vgterp.ai / billing-subledger',
+      image: '/images/vgt_finance_billing_dashboard.png',
+      urlPill: 'app.vgterp.ai / finance-billing',
       highlights: [
         'Automated 140+ currency conversion ledgers',
         'ISO & SOC2 audit-ready compliance tracking',
@@ -36,8 +36,8 @@ export const FeatureTabs: React.FC<{ onOpenTrial: () => void }> = ({ onOpenTrial
       title: 'Real-Time Industrial IoT Telemetry & Control',
       description:
         'Connect manufacturing floors, automated robotics, and assembly lines directly to predictive AI models to maximize overall equipment effectiveness (OEE).',
-      image: '/images/plant management.png',
-      urlPill: 'app.vgterp.ai / plant-operations',
+      image: '/images/vgt_procurement_dashboard.png',
+      urlPill: 'app.vgterp.ai / procurement',
       highlights: [
         '48-hour predictive equipment maintenance alerts',
         'Dynamic energy consumption optimization',

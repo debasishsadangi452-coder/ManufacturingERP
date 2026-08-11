@@ -64,7 +64,7 @@ export const OneScreenSection: React.FC = () => {
               {/* URL Pill */}
               <div className="bg-[#1C1C1E] px-5 py-1 rounded-full text-xs font-mono text-slate-300 border border-white/10 flex items-center gap-2 shadow-inner">
                 <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                <span>app.vgterp.ai / quality</span>
+                <span>app.vgterp.ai / workforce</span>
               </div>
 
               <div className="w-12" />
@@ -73,8 +73,8 @@ export const OneScreenSection: React.FC = () => {
             {/* Uncropped Full Screen Dashboard Image */}
             <div className="bg-white rounded-b-2xl overflow-hidden shadow-inner">
               <img
-                src="/images/vgt_quality_matrix_dashboard.png"
-                alt="VGT ERP AI Quality Matrix Command Centre"
+                src="/images/vgt_human_intelligence_dashboard.png"
+                alt="VGT ERP AI Human Intelligence & Workforce Operational Readiness Command Centre"
                 className="w-full h-auto object-contain block transition-transform duration-700 group-hover:scale-[1.01]"
               />
             </div>
