@@ -47,9 +47,9 @@ export const StartingPointsSection: React.FC = () => {
         </p>
       </div>
 
-      {/* 100% Full-Bleed Stretched Video Container */}
-      <div className="relative w-full overflow-hidden min-h-[680px] sm:min-h-[850px] lg:min-h-[1000px] xl:min-h-[1100px] border-t border-slate-200 shadow-2xl transition-all duration-700 group bg-slate-950">
-        {/* Full-Bleed Stretched Video */}
+      {/* 100% Full-Bleed Video Container with 35vh Height on Mobile & 16:9 on Desktop */}
+      <div className="relative w-full h-[35vh] sm:h-auto sm:aspect-video sm:max-h-[85vh] overflow-hidden border-t border-slate-200 shadow-2xl transition-all duration-700 group bg-slate-950">
+        {/* Full-Bleed Uncropped Video */}
         <video
           ref={videoRef}
           src="https://res.cloudinary.com/dtjm9y9wz/video/upload/v1786468747/WhatsApp_Video_2026-08-11_at_10.39.29_PM_s4dozg.mp4"
@@ -61,29 +61,29 @@ export const StartingPointsSection: React.FC = () => {
         />
 
         {/* Top Vignette Gradient Overlay */}
-        <div className="absolute top-0 left-0 right-0 h-28 bg-gradient-to-b from-slate-950/60 to-transparent pointer-events-none" />
+        <div className="absolute top-0 left-0 right-0 h-12 sm:h-24 bg-gradient-to-b from-slate-950/50 to-transparent pointer-events-none" />
 
         {/* Bottom Vignette Gradient Overlay */}
-        <div className="absolute bottom-0 left-0 right-0 h-28 bg-gradient-to-t from-slate-950/60 to-transparent pointer-events-none" />
+        <div className="absolute bottom-0 left-0 right-0 h-12 sm:h-24 bg-gradient-to-t from-slate-950/50 to-transparent pointer-events-none" />
 
         {/* Floating Glassmorphic Video Controls */}
-        <div className="absolute bottom-6 right-6 sm:bottom-8 sm:right-8 z-20 flex items-center gap-2.5 bg-slate-950/75 backdrop-blur-xl border border-white/20 p-2 rounded-2xl shadow-2xl">
+        <div className="absolute bottom-3 right-3 sm:bottom-6 sm:right-6 z-20 flex items-center gap-1.5 sm:gap-2.5 bg-slate-950/75 backdrop-blur-xl border border-white/20 p-1.5 sm:p-2 rounded-xl sm:rounded-2xl shadow-2xl">
           <button
             onClick={togglePlay}
-            className="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-all active:scale-95 cursor-pointer"
+            className="p-1.5 sm:p-2.5 rounded-lg sm:rounded-xl bg-white/10 hover:bg-white/20 text-white transition-all active:scale-95 cursor-pointer"
             title={isPlaying ? 'Pause Video' : 'Play Video'}
             aria-label={isPlaying ? 'Pause Video' : 'Play Video'}
           >
-            {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 fill-white" />}
+            {isPlaying ? <Pause className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-white" />}
           </button>
 
           <button
             onClick={toggleMute}
-            className="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-all active:scale-95 cursor-pointer"
+            className="p-1.5 sm:p-2.5 rounded-lg sm:rounded-xl bg-white/10 hover:bg-white/20 text-white transition-all active:scale-95 cursor-pointer"
             title={isMuted ? 'Unmute Video' : 'Mute Video'}
             aria-label={isMuted ? 'Unmute Video' : 'Mute Video'}
           >
-            {isMuted ? <VolumeX className="w-4 h-4 text-slate-300" /> : <Volume2 className="w-4 h-4 text-emerald-400" />}
+            {isMuted ? <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-300" /> : <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400" />}
           </button>
         </div>
       </div>
