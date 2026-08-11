@@ -109,38 +109,42 @@ export const ErpComparisonSection: React.FC = () => {
         </div>
 
         {/* Business Area Matrix Table */}
-        <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
-          {/* Table Header */}
-          <div className="grid grid-cols-12 px-6 sm:px-10 py-5 bg-[#FAFAFC] border-b border-slate-100 text-xs sm:text-sm font-bold tracking-widest uppercase">
-            <div className="col-span-5 sm:col-span-5 text-slate-400">
-              BUSINESS AREA
-            </div>
-            <div className="col-span-3 sm:col-span-3 text-slate-400">
-              TRADITIONAL ERP
-            </div>
-            <div className="col-span-4 sm:col-span-4 text-[#5E5CE6]">
-              VGT ERP AI
-            </div>
-          </div>
-
-          {/* Table Body Rows */}
-          <div className="divide-y divide-slate-100">
-            {matrixData.map((row, idx) => (
-              <div
-                key={idx}
-                className="grid grid-cols-12 px-6 sm:px-10 py-4.5 sm:py-5 items-center text-xs sm:text-base transition-colors hover:bg-slate-50/60"
-              >
-                <div className="col-span-5 sm:col-span-5 font-bold text-[#1D1D1F] pr-2">
-                  {row.area}
+        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <div className="min-w-[540px] sm:min-w-full">
+              {/* Table Header */}
+              <div className="grid grid-cols-12 px-6 sm:px-10 py-4.5 sm:py-5 bg-[#FAFAFC] border-b border-slate-100 text-xs sm:text-sm font-bold tracking-wider sm:tracking-widest uppercase">
+                <div className="col-span-4 text-slate-400">
+                  BUSINESS AREA
                 </div>
-                <div className="col-span-3 sm:col-span-3 font-normal text-slate-500 pr-2">
-                  {row.traditional}
+                <div className="col-span-4 text-slate-400">
+                  TRADITIONAL ERP
                 </div>
-                <div className="col-span-4 sm:col-span-4 font-semibold text-[#5E5CE6]">
-                  {row.vgt}
+                <div className="col-span-4 text-[#5E5CE6]">
+                  VGT ERP AI
                 </div>
               </div>
-            ))}
+
+              {/* Table Body Rows */}
+              <div className="divide-y divide-slate-100">
+                {matrixData.map((row, idx) => (
+                  <div
+                    key={idx}
+                    className="grid grid-cols-12 px-6 sm:px-10 py-4 sm:py-5 items-center text-xs sm:text-base transition-colors hover:bg-slate-50/60"
+                  >
+                    <div className="col-span-4 font-bold text-[#1D1D1F] pr-3 leading-snug">
+                      {row.area}
+                    </div>
+                    <div className="col-span-4 font-normal text-slate-500 pr-3 leading-snug">
+                      {row.traditional}
+                    </div>
+                    <div className="col-span-4 font-semibold text-[#5E5CE6] leading-snug">
+                      {row.vgt}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
 
