@@ -76,14 +76,14 @@ const Landing = () => {
         onScrollToSection={scrollToSection}
       />
 
-      <HeroSection onOpenTrial={() => navigate("/register-company")} onWatchDemo={scrollToContact} />
+      <HeroSection onContactSales={scrollToContact} />
       <IndustryStrip />
       <StartingPointsSection />
       <WhyVgtSection />
       <ErpComparisonSection />
       <OneScreenSection />
       <RolloutSection />
-      <FeatureTabs onOpenTrial={() => navigate("/register-company")} />
+      <FeatureTabs onOpenContact={scrollToContact} />
       <AiTeamSection onShowToast={showToast} />
       <CoreModulesSection />
       <IndustryGrid />

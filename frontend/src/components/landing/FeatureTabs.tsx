@@ -12,7 +12,7 @@ interface FeatureBlock {
   highlights: string[];
 }
 
-export const FeatureTabs: React.FC<{ onOpenTrial: () => void }> = ({ onOpenTrial }) => {
+export const FeatureTabs: React.FC<{ onOpenContact: () => void }> = ({ onOpenContact }) => {
   const featureBlocks: FeatureBlock[] = [
     {
       id: 'billing',
@@ -103,10 +103,10 @@ export const FeatureTabs: React.FC<{ onOpenTrial: () => void }> = ({ onOpenTrial
 
                 <div className="pt-4">
                   <button
-                    onClick={onOpenTrial}
+                    onClick={onOpenContact}
                     className="inline-flex items-center justify-center px-8 py-3.5 text-sm font-semibold text-white bg-[#0066CC] hover:bg-[#0071E3] rounded-full shadow-md hover:shadow-lg transition-all group cursor-pointer"
                   >
-                    <span>Deploy {block.moduleName} Module</span>
+                    <span>Contact Sales for {block.moduleName}</span>
                     <ArrowRight className="w-4 h-4 ml-2 transition-transform group-hover:translate-x-1" />
                   </button>
                 </div>

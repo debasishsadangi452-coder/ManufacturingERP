@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Menu, X, ArrowRight, ShieldCheck, LogIn } from 'lucide-react';
+import { Menu, X, ArrowRight, ShieldCheck } from 'lucide-react';
 
 interface NavbarProps {
   onOpenContact: () => void;
@@ -106,15 +106,6 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Action Buttons */}
         <div className="hidden sm:flex items-center gap-3">
-          {/* Sign In button */}
-          <button
-            onClick={() => navigate('/login')}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-slate-700 hover:text-[#0066CC] hover:bg-slate-100/80 active:scale-[0.98] rounded-full transition-all duration-200 cursor-pointer"
-          >
-            <LogIn className="w-4 h-4 text-slate-500" />
-            <span>Sign In</span>
-          </button>
-
           {/* Contact Sales Primary CTA */}
           <button
             onClick={onOpenContact}
@@ -161,17 +152,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
 
             <div className="h-px bg-slate-200 my-2" />
-
-            <button
-              onClick={() => {
-                setMobileMenuOpen(false);
-                navigate('/login');
-              }}
-              className="w-full py-3 px-6 rounded-full border border-slate-300 hover:border-slate-400 text-slate-800 font-semibold text-base text-center flex items-center justify-center gap-2 hover:bg-slate-50 transition-all"
-            >
-              <LogIn className="w-4 h-4" />
-              <span>Sign In to ERP</span>
-            </button>
 
             <button
               onClick={() => {

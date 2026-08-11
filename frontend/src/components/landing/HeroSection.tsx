@@ -3,8 +3,7 @@ import { ArrowRight, Play } from 'lucide-react';
 import { LaptopMockup } from './LaptopMockup';
 
 interface HeroSectionProps {
-  onOpenTrial: () => void;
-  onWatchDemo: () => void;
+  onContactSales: () => void;
 }
 
 const TypewriterText: React.FC = () => {
@@ -51,7 +50,7 @@ const TypewriterText: React.FC = () => {
   );
 };
 
-export const HeroSection: React.FC<HeroSectionProps> = ({ onOpenTrial, onWatchDemo }) => {
+export const HeroSection: React.FC<HeroSectionProps> = ({ onContactSales }) => {
   return (
     <section id="home" className="w-full relative pt-32 pb-10 sm:pt-40 sm:pb-10 lg:pt-48 lg:pb-10 overflow-hidden bg-white">
       {/* Checkered Grid Pattern Depth Layer */}
@@ -73,22 +72,14 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onOpenTrial, onWatchDe
           Streamline plant management, logistics, automated billing, and predictive procurement with VGT ERP AI — the next-generation autonomous enterprise platform.
         </p>
 
-        {/* Giant Dual Action Blue Pill CTAs */}
-        <div className="flex flex-wrap items-center justify-center gap-4 mb-12">
+        {/* Primary Contact Sales Pill CTA */}
+        <div className="flex items-center justify-center mb-12">
           <button
-            onClick={onOpenTrial}
-            className="inline-flex items-center justify-center px-11 py-6 text-lg font-semibold text-white bg-[#0066CC] hover:bg-[#0071E3] active:scale-[0.98] rounded-full shadow-xl hover:shadow-2xl hover:scale-105 transition-all duration-300 group"
+            onClick={onContactSales}
+            className="inline-flex items-center justify-center px-11 py-5 text-lg font-semibold text-white bg-[#0066CC] hover:bg-[#0071E3] active:scale-[0.98] rounded-full shadow-xl hover:shadow-2xl hover:scale-105 transition-all duration-300 group cursor-pointer"
           >
-            <span>Start Free Trial</span>
+            <span>Contact Sales</span>
             <ArrowRight className="w-5 h-5 ml-2 transition-transform group-hover:translate-x-1" />
-          </button>
-
-          <button
-            onClick={onWatchDemo}
-            className="inline-flex items-center justify-center px-11 py-6 text-lg font-semibold text-[#0066CC] bg-[#F5F5F7] hover:bg-[#E8E8ED] border border-[#E0E0E0] active:scale-[0.98] rounded-full transition-all duration-300 group"
-          >
-            <Play className="w-5 h-5 mr-2 text-[#0066CC] fill-[#0066CC] group-hover:scale-110 transition-transform" />
-            <span>Watch AI Demo</span>
           </button>
         </div>
 
