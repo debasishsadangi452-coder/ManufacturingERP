@@ -10,7 +10,15 @@
  * URL displays, so any URL is deterministic and shareable.
  */
 
-export const LOCALES = ['en', 'es'] as const;
+/**
+ * `es` is European Spanish and `es-mx` is Mexican Spanish. They are separate
+ * locales rather than one "Spanish" because the vocabulary genuinely differs
+ * in this domain: coste/costo, albarán/nota de remisión, escandallo/lista de
+ * materiales, previsión/pronóstico, tesorería/flujo de efectivo,
+ * informe/reporte, expedición/embarque. Shipping one variant to both markets
+ * reads as foreign to whichever audience did not get its own.
+ */
+export const LOCALES = ['en', 'es', 'es-mx'] as const;
 
 export type Locale = (typeof LOCALES)[number];
 
@@ -21,13 +29,15 @@ export const PREFIXED_LOCALES = LOCALES.filter((l) => l !== DEFAULT_LOCALE);
 
 export const LOCALE_LABELS: Record<Locale, string> = {
   en: 'English',
-  es: 'Español',
+  es: 'Español (España)',
+  'es-mx': 'Español (México)',
 };
 
 /** BCP 47 tags used for the `lang` attribute and hreflang annotations. */
 export const LOCALE_TAGS: Record<Locale, string> = {
   en: 'en',
   es: 'es',
+  'es-mx': 'es-MX',
 };
 
 export const SITE_ORIGIN = 'https://erp.venusglobaltech.com';

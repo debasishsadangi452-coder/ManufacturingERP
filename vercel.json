@@ -5,6 +5,25 @@
   "redirects": [
     {
       "source": "/",
+      "destination": "/es-mx",
+      "permanent": false,
+      "has": [
+        {
+          "type": "cookie",
+          "key": "lang",
+          "value": "es-mx"
+        }
+      ],
+      "missing": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(GPTBot|OAI-SearchBot|ChatGPT-User|Googlebot|bingbot|PerplexityBot|ClaudeBot|Applebot|facebookexternalhit|Twitterbot).*"
+        }
+      ]
+    },
+    {
+      "source": "/",
       "destination": "/es",
       "permanent": false,
       "has": [
@@ -24,6 +43,29 @@
     },
     {
       "source": "/",
+      "destination": "/es-mx",
+      "permanent": false,
+      "has": [
+        {
+          "type": "header",
+          "key": "accept-language",
+          "value": "es-(MX|419|US|AR|CO|CL|PE|EC|GT|BO|DO|HN|PY|SV|NI|CR|PA|UY|VE)([;,].*)?"
+        }
+      ],
+      "missing": [
+        {
+          "type": "cookie",
+          "key": "lang"
+        },
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(GPTBot|OAI-SearchBot|ChatGPT-User|Googlebot|bingbot|PerplexityBot|ClaudeBot|Applebot|facebookexternalhit|Twitterbot).*"
+        }
+      ]
+    },
+    {
+      "source": "/",
       "destination": "/es",
       "permanent": false,
       "has": [
@@ -31,6 +73,29 @@
           "type": "header",
           "key": "accept-language",
           "value": "es(-[A-Za-z0-9]+)?([;,].*)?"
+        }
+      ],
+      "missing": [
+        {
+          "type": "cookie",
+          "key": "lang"
+        },
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(GPTBot|OAI-SearchBot|ChatGPT-User|Googlebot|bingbot|PerplexityBot|ClaudeBot|Applebot|facebookexternalhit|Twitterbot).*"
+        }
+      ]
+    },
+    {
+      "source": "/",
+      "destination": "/es-mx",
+      "permanent": false,
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "MX|AR|CO|CL|PE|EC|GT|CU|BO|DO|HN|PY|SV|NI|CR|PA|UY|VE|PR"
         }
       ],
       "missing": [
@@ -77,6 +142,22 @@
     {
       "source": "/replace-legacy-erp",
       "destination": "/replace-legacy-erp.html"
+    },
+    {
+      "source": "/es-mx",
+      "destination": "/es-mx/index.html"
+    },
+    {
+      "source": "/es-mx/erp-for-first-time-buyers",
+      "destination": "/es-mx/erp-for-first-time-buyers.html"
+    },
+    {
+      "source": "/es-mx/replace-legacy-erp",
+      "destination": "/es-mx/replace-legacy-erp.html"
+    },
+    {
+      "source": "/es-mx/(.*)",
+      "destination": "/es-mx/index.html"
     },
     {
       "source": "/es",

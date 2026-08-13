@@ -17,3 +17,4 @@ export { LocaleProvider, useLocale, useContent } from './LocaleContext';
 export type { LandingContent, CampaignVariant } from './types';
 export { en } from './en';
 export { es } from './es';
+export { esMX } from './esMX';

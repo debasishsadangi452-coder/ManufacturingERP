@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { en } from './en';
 import { es } from './es';
+import { esMX } from './esMX';
 import type { LandingContent } from './types';
 import {
   DEFAULT_LOCALE,
@@ -15,6 +16,7 @@ import {
 const CONTENT: Record<Locale, LandingContent> = {
   en: en as unknown as LandingContent,
   es,
+  'es-mx': esMX,
 };
 
 interface LocaleContextValue {

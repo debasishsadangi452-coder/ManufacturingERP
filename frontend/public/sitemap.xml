@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
         xmlns:xhtml="http://www.w3.org/1999/xhtml">
-  <!-- Every page lists its language variants, so crawlers see the
+  <!-- Every page lists all three language variants, so crawlers see the
        relationships from the sitemap as well as from the page markup. -->
   <url>
     <loc>https://erp.venusglobaltech.com/</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://erp.venusglobaltech.com/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://erp.venusglobaltech.com/es"/>
+    <xhtml:link rel="alternate" hreflang="es-ES" href="https://erp.venusglobaltech.com/es"/>
+    <xhtml:link rel="alternate" hreflang="es-MX" href="https://erp.venusglobaltech.com/es-mx"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://erp.venusglobaltech.com/"/>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
@@ -15,6 +17,18 @@
     <loc>https://erp.venusglobaltech.com/es</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://erp.venusglobaltech.com/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://erp.venusglobaltech.com/es"/>
+    <xhtml:link rel="alternate" hreflang="es-ES" href="https://erp.venusglobaltech.com/es"/>
+    <xhtml:link rel="alternate" hreflang="es-MX" href="https://erp.venusglobaltech.com/es-mx"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://erp.venusglobaltech.com/"/>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://erp.venusglobaltech.com/es-mx</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://erp.venusglobaltech.com/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://erp.venusglobaltech.com/es"/>
+    <xhtml:link rel="alternate" hreflang="es-ES" href="https://erp.venusglobaltech.com/es"/>
+    <xhtml:link rel="alternate" hreflang="es-MX" href="https://erp.venusglobaltech.com/es-mx"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://erp.venusglobaltech.com/"/>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
@@ -23,6 +37,8 @@
     <loc>https://erp.venusglobaltech.com/erp-for-first-time-buyers</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://erp.venusglobaltech.com/erp-for-first-time-buyers"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://erp.venusglobaltech.com/es/erp-for-first-time-buyers"/>
+    <xhtml:link rel="alternate" hreflang="es-ES" href="https://erp.venusglobaltech.com/es/erp-for-first-time-buyers"/>
+    <xhtml:link rel="alternate" hreflang="es-MX" href="https://erp.venusglobaltech.com/es-mx/erp-for-first-time-buyers"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://erp.venusglobaltech.com/erp-for-first-time-buyers"/>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
@@ -31,6 +47,18 @@
     <loc>https://erp.venusglobaltech.com/es/erp-for-first-time-buyers</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://erp.venusglobaltech.com/erp-for-first-time-buyers"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://erp.venusglobaltech.com/es/erp-for-first-time-buyers"/>
+    <xhtml:link rel="alternate" hreflang="es-ES" href="https://erp.venusglobaltech.com/es/erp-for-first-time-buyers"/>
+    <xhtml:link rel="alternate" hreflang="es-MX" href="https://erp.venusglobaltech.com/es-mx/erp-for-first-time-buyers"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://erp.venusglobaltech.com/erp-for-first-time-buyers"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://erp.venusglobaltech.com/es-mx/erp-for-first-time-buyers</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://erp.venusglobaltech.com/erp-for-first-time-buyers"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://erp.venusglobaltech.com/es/erp-for-first-time-buyers"/>
+    <xhtml:link rel="alternate" hreflang="es-ES" href="https://erp.venusglobaltech.com/es/erp-for-first-time-buyers"/>
+    <xhtml:link rel="alternate" hreflang="es-MX" href="https://erp.venusglobaltech.com/es-mx/erp-for-first-time-buyers"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://erp.venusglobaltech.com/erp-for-first-time-buyers"/>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
@@ -39,6 +67,8 @@
     <loc>https://erp.venusglobaltech.com/replace-legacy-erp</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://erp.venusglobaltech.com/replace-legacy-erp"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://erp.venusglobaltech.com/es/replace-legacy-erp"/>
+    <xhtml:link rel="alternate" hreflang="es-ES" href="https://erp.venusglobaltech.com/es/replace-legacy-erp"/>
+    <xhtml:link rel="alternate" hreflang="es-MX" href="https://erp.venusglobaltech.com/es-mx/replace-legacy-erp"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://erp.venusglobaltech.com/replace-legacy-erp"/>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
@@ -47,6 +77,18 @@
     <loc>https://erp.venusglobaltech.com/es/replace-legacy-erp</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://erp.venusglobaltech.com/replace-legacy-erp"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://erp.venusglobaltech.com/es/replace-legacy-erp"/>
+    <xhtml:link rel="alternate" hreflang="es-ES" href="https://erp.venusglobaltech.com/es/replace-legacy-erp"/>
+    <xhtml:link rel="alternate" hreflang="es-MX" href="https://erp.venusglobaltech.com/es-mx/replace-legacy-erp"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://erp.venusglobaltech.com/replace-legacy-erp"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://erp.venusglobaltech.com/es-mx/replace-legacy-erp</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://erp.venusglobaltech.com/replace-legacy-erp"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://erp.venusglobaltech.com/es/replace-legacy-erp"/>
+    <xhtml:link rel="alternate" hreflang="es-ES" href="https://erp.venusglobaltech.com/es/replace-legacy-erp"/>
+    <xhtml:link rel="alternate" hreflang="es-MX" href="https://erp.venusglobaltech.com/es-mx/replace-legacy-erp"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://erp.venusglobaltech.com/replace-legacy-erp"/>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
