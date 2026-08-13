@@ -1,58 +1,19 @@
 import React from 'react';
 import { Brain, MessageSquare, Plug, Gauge, Coins, ShieldCheck } from 'lucide-react';
+import { useContent } from '@/i18n';
 
-interface ReasonItem {
-  id: string;
-  icon: React.ReactNode;
-  title: string;
-  description: string;
-}
+const REASON_ICONS: Record<string, React.ReactNode> = {
+  'native-ai': <Brain className="w-6 h-6" />,
+  'ask-anything': <MessageSquare className="w-6 h-6" />,
+  'migrate-fresh': <Plug className="w-6 h-6" />,
+  'weeks-to-value': <Gauge className="w-6 h-6" />,
+  'cost-visible': <Coins className="w-6 h-6" />,
+  'anomaly-watch': <ShieldCheck className="w-6 h-6" />,
+};
 
 export const WhyVgtSection: React.FC = () => {
-  const reasons: ReasonItem[] = [
-    {
-      id: 'native-ai',
-      icon: <Brain className="w-6 h-6" />,
-      title: 'AI that is native, not bolted on',
-      description:
-        "Prediction and recommendation live inside every module — not in a separate analytics add-on you'll never open.",
-    },
-    {
-      id: 'ask-anything',
-      icon: <MessageSquare className="w-6 h-6" />,
-      title: 'Ask your company anything',
-      description:
-        'The internal-intelligence chatbot answers stock, margin, order and machine questions in plain language, instantly.',
-    },
-    {
-      id: 'migrate-fresh',
-      icon: <Plug className="w-6 h-6" />,
-      title: 'Migrate or start fresh',
-      description:
-        "Import masters and history from your existing ERP, or begin clean if you've never used one. Both paths go live fast.",
-    },
-    {
-      id: 'weeks-to-value',
-      icon: <Gauge className="w-6 h-6" />,
-      title: 'Weeks to value, not years',
-      description:
-        'Modular rollout means the first module is producing results while the rest is still being configured.',
-    },
-    {
-      id: 'cost-visible',
-      icon: <Coins className="w-6 h-6" />,
-      title: 'Cost you can see',
-      description:
-        'Purchase price drift, idle capacity, overtime and dead stock surfaced as rupee-value opportunities, not raw tables.',
-    },
-    {
-      id: 'anomaly-watch',
-      icon: <ShieldCheck className="w-6 h-6" />,
-      title: 'Anomaly & fraud watch',
-      description:
-        'Continuous monitoring flags unusual entries, duplicate billing and consumption spikes before they become losses.',
-    },
-  ];
+  const { whyVgt } = useContent();
+  const reasons = whyVgt.reasons;
 
   return (
     <section id="why-vgt" className="w-full py-20 sm:py-28 bg-white relative overflow-hidden border-b border-[#E5E5EA] scroll-mt-20">
@@ -65,9 +26,9 @@ export const WhyVgtSection: React.FC = () => {
         <div className="flex flex-col items-center text-center max-w-3xl mx-auto mb-14 sm:mb-20">
           {/* Headline */}
           <h2 className="text-3xl sm:text-5xl font-extrabold text-[#1D1D1F] tracking-tight leading-tight mb-4">
-            Six reasons teams pick{' '}
+            {whyVgt.headline}{' '}
             <span className="bg-gradient-to-r from-[#0066CC] via-[#5E5CE6] to-[#A259FF] bg-clip-text text-transparent">
-              VGT ERP AI
+              {whyVgt.headlineAccent}
             </span>
           </h2>
         </div>
@@ -91,7 +52,7 @@ export const WhyVgtSection: React.FC = () => {
 
                 {/* Icon Container */}
                 <div className="w-12 h-12 rounded-2xl bg-blue-50/80 border border-blue-100/80 flex items-center justify-center text-[#0066CC] mb-6 group-hover:scale-110 group-hover:bg-[#0066CC] group-hover:text-white group-hover:shadow-md group-hover:shadow-blue-500/20 transition-all duration-300">
-                  {item.icon}
+                  {REASON_ICONS[item.id]}
                 </div>
 
                 {/* Title */}

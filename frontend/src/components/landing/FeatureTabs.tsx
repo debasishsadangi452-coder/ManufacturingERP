@@ -1,5 +1,6 @@
 import React from 'react';
 import { CreditCard, Factory, ArrowRight, Check } from 'lucide-react';
+import { useContent } from '@/i18n';
 
 interface FeatureBlock {
   id: string;
@@ -12,39 +13,20 @@ interface FeatureBlock {
   highlights: string[];
 }
 
+/** Per-block imagery, kept out of the content files. */
+const BLOCK_MEDIA = [
+  { image: '/images/vgt_finance_billing_dashboard.png', urlPill: 'app.vgterp.ai / finance-billing' },
+  { image: '/images/erp_operations_dashboard.png', urlPill: 'app.vgterp.ai / procurement' },
+];
+
 export const FeatureTabs: React.FC<{ onOpenContact: () => void }> = ({ onOpenContact }) => {
-  const featureBlocks: FeatureBlock[] = [
-    {
-      id: 'billing',
-      moduleName: 'Autonomous Billing',
-      icon: <CreditCard className="w-5 h-5 text-[#0066CC]" />,
-      title: 'Zero-Human Intervention Multi-Subledger Billing',
-      description:
-        'Automate high-volume enterprise invoicing with real-time tax calculation, currency hedging, and instantaneous ERP subledger synchronization.',
-      image: '/images/vgt_finance_billing_dashboard.png',
-      urlPill: 'app.vgterp.ai / finance-billing',
-      highlights: [
-        'Automated 140+ currency conversion ledgers',
-        'ISO & SOC2 audit-ready compliance tracking',
-        'Sub-second dispute detection & resolution',
-      ],
-    },
-    {
-      id: 'plant',
-      moduleName: 'Plant Management',
-      icon: <Factory className="w-5 h-5 text-[#5E5CE6]" />,
-      title: 'Real-Time Industrial IoT Telemetry & Control',
-      description:
-        'Connect manufacturing floors, automated robotics, and assembly lines directly to predictive AI models to maximize overall equipment effectiveness (OEE).',
-      image: '/images/vgt_procurement_dashboard.png',
-      urlPill: 'app.vgterp.ai / procurement',
-      highlights: [
-        '48-hour predictive equipment maintenance alerts',
-        'Dynamic energy consumption optimization',
-        'Automated inventory replenishment triggers',
-      ],
-    },
-  ];
+  const { featureTabs } = useContent();
+  // Screenshots and URL pills are presentation, not copy — matched by index.
+  const featureBlocks = featureTabs.blocks.map((b, i) => ({
+    ...b,
+    image: BLOCK_MEDIA[i].image,
+    urlPill: BLOCK_MEDIA[i].urlPill,
+  }));
 
   return (
     <section id="services" className="w-full py-24 sm:py-32 bg-white relative overflow-hidden border-b border-[#E5E5EA]">
@@ -57,10 +39,10 @@ export const FeatureTabs: React.FC<{ onOpenContact: () => void }> = ({ onOpenCon
         {/* Section Title Header */}
         <div className="text-center max-w-4xl mx-auto mb-16">
           <h2 className="display-lg-text text-[#1D1D1F] mb-6">
-            Built for High-Velocity Operations.
+            {featureTabs.headline}
           </h2>
           <p className="lead-text text-slate-600 font-normal">
-            Automated multi-subledger billing and industrial plant management operating together seamlessly.
+            {featureTabs.subhead}
           </p>
         </div>
 
@@ -106,7 +88,7 @@ export const FeatureTabs: React.FC<{ onOpenContact: () => void }> = ({ onOpenCon
                     onClick={onOpenContact}
                     className="inline-flex items-center justify-center px-8 py-3.5 text-sm font-semibold text-white bg-[#0066CC] hover:bg-[#0071E3] rounded-full shadow-md hover:shadow-lg transition-all group cursor-pointer"
                   >
-                    <span>Contact Sales for {block.moduleName}</span>
+                    <span>{featureTabs.ctaPrefix} {block.moduleName}</span>
                     <ArrowRight className="w-4 h-4 ml-2 transition-transform group-hover:translate-x-1" />
                   </button>
                 </div>

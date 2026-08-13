@@ -1,7 +1,9 @@
 import React, { useState, useRef } from 'react';
 import { Play, Pause, Volume2, VolumeX } from 'lucide-react';
+import { useContent } from '@/i18n';
 
 export const StartingPointsSection: React.FC = () => {
+  const { startingPoints } = useContent();
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
   const [isMuted, setIsMuted] = useState<boolean>(true);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -35,15 +37,15 @@ export const StartingPointsSection: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 flex flex-col items-center text-center relative z-10 mb-10 sm:mb-14">
         {/* Section Headline */}
         <h2 className="display-lg-text text-[#1D1D1F] max-w-5xl mb-6 tracking-tight">
-          Wherever you are today, <br />
+          {startingPoints.headline} <br />
           <span className="bg-gradient-to-r from-[#0066CC] via-[#5E5CE6] to-[#00C7BE] bg-clip-text text-transparent">
-            the jump is the same
+            {startingPoints.headlineAccent}
           </span>
         </h2>
 
         {/* Section Subtitle */}
         <p className="lead-text max-w-3xl text-slate-600 font-normal">
-          VGT ERP AI is built for businesses with no ERP at all — and for those stuck with an ERP that only stores data.
+          {startingPoints.subhead}
         </p>
       </div>
 
@@ -71,8 +73,8 @@ export const StartingPointsSection: React.FC = () => {
           <button
             onClick={togglePlay}
             className="p-1.5 sm:p-2.5 rounded-lg sm:rounded-xl bg-white/10 hover:bg-white/20 text-white transition-all active:scale-95 cursor-pointer"
-            title={isPlaying ? 'Pause Video' : 'Play Video'}
-            aria-label={isPlaying ? 'Pause Video' : 'Play Video'}
+            title={isPlaying ? startingPoints.pauseVideo : startingPoints.playVideo}
+            aria-label={isPlaying ? startingPoints.pauseVideo : startingPoints.playVideo}
           >
             {isPlaying ? <Pause className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-white" />}
           </button>
@@ -80,8 +82,8 @@ export const StartingPointsSection: React.FC = () => {
           <button
             onClick={toggleMute}
             className="p-1.5 sm:p-2.5 rounded-lg sm:rounded-xl bg-white/10 hover:bg-white/20 text-white transition-all active:scale-95 cursor-pointer"
-            title={isMuted ? 'Unmute Video' : 'Mute Video'}
-            aria-label={isMuted ? 'Unmute Video' : 'Mute Video'}
+            title={isMuted ? startingPoints.unmuteVideo : startingPoints.muteVideo}
+            aria-label={isMuted ? startingPoints.unmuteVideo : startingPoints.muteVideo}
           >
             {isMuted ? <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-300" /> : <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400" />}
           </button>

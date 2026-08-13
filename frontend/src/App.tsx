@@ -4,7 +4,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from "react-router-dom";
 import { AIProvider, useAI } from "@/contexts/AIContext";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { SubscriptionProvider, useSubscription } from "@/contexts/SubscriptionContext";
@@ -12,6 +12,7 @@ import { AIChatbot } from "@/components/ai/AIChatbot";
 import Onboarding from "./pages/Onboarding";
 import Landing from "./pages/Landing";
 import CampaignLanding from "./pages/landing/CampaignLanding";
+import { LocaleProvider, PREFIXED_LOCALES } from "@/i18n";
 import PartnershipLanding from "./pages/PartnershipLanding";
 import Index from "./pages/Index";
 import Production from "./pages/Production";
@@ -207,15 +208,32 @@ const AuthWrapper = () => {
   return (
     <BrowserRouter>
       <ScrollToTop />
+      <LocaleProvider>
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/register-company" element={<RegisterCompany />} />
         <Route path="/onboarding" element={<OnboardingRoute><Onboarding /></OnboardingRoute>} />
         <Route path="/quickbooks-onboarding" element={<QBOnboardingRoute><QuickBooksOnboarding /></QBOnboardingRoute>} />
         <Route path="/" element={isAuthenticated ? <ProtectedRoute><Index /></ProtectedRoute> : <Landing />} />
-        {/* Ad-group specific landing pages (see CAMPAIGNS in CampaignLanding) */}
+        {/* Ad-group specific landing pages. Copy lives in src/i18n. */}
         <Route path="/erp-for-first-time-buyers" element={<CampaignLanding variant="first-time" />} />
         <Route path="/replace-legacy-erp" element={<CampaignLanding variant="legacy" />} />
+
+        {/*
+          Translated landing pages, one route subtree per prefixed locale.
+          Generated from LOCALES so adding a language needs no routing change.
+          Language is a path prefix on the same domain — never a subdomain.
+          These are public marketing pages, so they are not auth-gated: /es
+          always renders the Spanish landing page.
+        */}
+        {PREFIXED_LOCALES.map((loc) => (
+          <Route key={loc} path={`/${loc}`} element={<LocaleProvider locale={loc}><Outlet /></LocaleProvider>}>
+            <Route index element={<Landing />} />
+            <Route path="erp-for-first-time-buyers" element={<CampaignLanding variant="first-time" />} />
+            <Route path="replace-legacy-erp" element={<CampaignLanding variant="legacy" />} />
+            <Route path="*" element={<NotFound />} />
+          </Route>
+        ))}
         <Route path="/crm" element={<Navigate to="/" replace />} />
         <Route path="/industries" element={<Navigate to="/" replace />} />
         <Route path="/partnership" element={<PartnershipLanding />} />
@@ -241,6 +259,7 @@ const AuthWrapper = () => {
         <Route path="/help" element={<ProtectedRoute><Placeholder title="Help & Support" subtitle="Get help and documentation" /></ProtectedRoute>} />
         <Route path="*" element={<NotFound />} />
       </Routes>
+      </LocaleProvider>
       <PlanGatedChatbot />
     </BrowserRouter>
   );

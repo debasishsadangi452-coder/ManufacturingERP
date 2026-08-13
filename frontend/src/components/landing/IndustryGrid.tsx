@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowUpRight, Factory, Zap, HeartPulse, Truck, ShoppingBag, Landmark } from 'lucide-react';
+import { useContent } from '@/i18n';
 
 interface IndustryItem {
   id: string;
@@ -12,7 +13,8 @@ interface IndustryItem {
 }
 
 export const IndustryGrid: React.FC = () => {
-  const industries: IndustryItem[] = [
+  const { industryGrid } = useContent();
+  const baseIndustries: IndustryItem[] = [
     {
       id: 'manufacturing',
       name: 'Manufacturing & Robotics',
@@ -69,6 +71,12 @@ export const IndustryGrid: React.FC = () => {
     },
   ];
 
+  // Imagery and stats are presentation; names and copy come from i18n.
+  const industries = baseIndustries.map((i) => {
+    const t = industryGrid.items.find((x) => x.id === i.id);
+    return t ? { ...i, name: t.name, statLabel: t.statLabel, description: t.description } : i;
+  });
+
   return (
     <section id="industries" className="w-full py-24 sm:py-32 bg-white relative overflow-hidden scroll-mt-20">
       {/* Lustrous edge glows */}
@@ -80,14 +88,14 @@ export const IndustryGrid: React.FC = () => {
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-16 gap-8">
           <div>
             <span className="text-xs font-bold uppercase tracking-widest text-[#0066CC] bg-blue-50 px-4 py-1.5 rounded-full border border-blue-200 mb-6 inline-block">
-              Target Verticals
+              {industryGrid.eyebrow}
             </span>
             <h2 className="display-lg-text text-[#1D1D1F]">
-              Tailored for Complex Industries.
+              {industryGrid.headline}
             </h2>
           </div>
           <p className="lead-text text-slate-600 max-w-md">
-            Pre-packaged industrial AI modules tailored to strict regulatory compliance, extreme load volumes, and legacy ERP migrations.
+            {industryGrid.subhead}
           </p>
         </div>
 

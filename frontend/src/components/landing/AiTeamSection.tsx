@@ -10,6 +10,7 @@ import {
   MessageSquare,
   Sparkles
 } from 'lucide-react';
+import { useContent } from '@/i18n';
 
 interface AiAgent {
   id: string;
@@ -26,7 +27,9 @@ interface AiAgent {
 }
 
 export const AiTeamSection: React.FC<{ onShowToast: (msg: string) => void }> = ({ onShowToast }) => {
-  const agents: AiAgent[] = [
+  const content = useContent();
+  const aiTeam = content.aiTeam;
+  const baseAgents: AiAgent[] = [
     {
       id: 'plant_manager',
       name: 'AI Plant Manager',
@@ -108,6 +111,13 @@ export const AiTeamSection: React.FC<{ onShowToast: (msg: string) => void }> = (
     },
   ];
 
+  // Icons, colours and layout stay here; the words come from the content
+  // modules, merged by id so a new locale never touches this file.
+  const agents: AiAgent[] = baseAgents.map((a) => {
+    const t = content.aiAgents.find((x) => x.id === a.id);
+    return t ? { ...a, name: t.name, tagline: t.tagline, role: t.role, prompts: t.prompts } : a;
+  });
+
   const [activeAgent, setActiveAgent] = useState<AiAgent>(agents[0]);
 
   return (
@@ -121,16 +131,16 @@ export const AiTeamSection: React.FC<{ onShowToast: (msg: string) => void }> = (
         {/* Section Header */}
         <div className="text-center max-w-4xl mx-auto mb-16">
           <span className="text-xs font-bold uppercase tracking-widest text-[#0066CC] bg-blue-50 px-4 py-1.5 rounded-full border border-blue-200 mb-6 inline-flex items-center gap-2">
-            <Sparkles className="w-3.5 h-3.5" /> Autonomous Workforce
+            <Sparkles className="w-3.5 h-3.5" /> {aiTeam.eyebrow}
           </span>
           <h2 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold text-[#1D1D1F] tracking-tight leading-tight mb-6">
-            Meet Your{' '}
+            {aiTeam.headline}{' '}
             <span className="bg-gradient-to-r from-[#0066CC] via-[#5E5CE6] to-[#A259FF] bg-clip-text text-transparent">
-              AI Team
+              {aiTeam.headlineAccent}
             </span>
           </h2>
           <p className="text-base sm:text-xl text-slate-600 font-normal max-w-3xl mx-auto">
-            7 specialized AI copilot agents working 24/7 across plant operations, finance, quality, procurement, maintenance, production, and sales.
+            {aiTeam.subhead}
           </p>
         </div>
 
@@ -229,7 +239,7 @@ export const AiTeamSection: React.FC<{ onShowToast: (msg: string) => void }> = (
             <div className="relative w-full bg-slate-950 overflow-hidden flex items-center justify-center">
               <img
                 src="/images/ai team.png"
-                alt="VGT ERP AI copilot agents working across production, inventory, procurement and finance"
+                alt={aiTeam.imageAlt}
                 className="w-full h-auto object-contain block group-hover:scale-[1.005] transition-transform duration-500"
               />
             </div>

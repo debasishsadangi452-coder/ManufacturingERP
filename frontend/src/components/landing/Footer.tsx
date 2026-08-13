@@ -1,9 +1,12 @@
 import React from 'react';
 import { ArrowUpRight, Mail } from 'lucide-react';
 import { CONTACT_EMAIL, WHATSAPP_DISPLAY, WHATSAPP_URL } from '@/lib/contact';
+import { useContent, useLocale, LOCALES, LOCALE_LABELS } from '@/i18n';
 import { WhatsAppIcon } from './WhatsAppIcon';
 
 export const Footer: React.FC = () => {
+  const { footer } = useContent();
+  const { locale, switchTo } = useLocale();
   return (
     <footer className="w-full bg-[#F5F5F7] text-[#7A7A7A] border-t border-[#E0E0E0] pt-16 pb-12 fine-print-apple">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12">
@@ -17,7 +20,7 @@ export const Footer: React.FC = () => {
               </span>
             </a>
             <p className="text-xs text-slate-500 leading-relaxed max-w-sm font-normal">
-              Next-generation autonomous enterprise ERP suite powering predictive logistics, plant telemetry, multi-currency sub-ledgers, and AI CRM.
+              {footer.tagline}
             </p>
 
             {/* Direct Contact Channels */}
@@ -52,47 +55,66 @@ export const Footer: React.FC = () => {
 
           {/* Solutions Column */}
           <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[#1D1D1F] font-display">Platform Modules</h4>
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#1D1D1F] font-display">{footer.columns.modules}</h4>
             <ul className="space-y-2 text-xs font-normal">
-              <li><a href="#services" className="hover:text-[#0066CC] transition-colors">Autonomous Invoicing</a></li>
-              <li><a href="#services" className="hover:text-[#0066CC] transition-colors">Plant Management IoT</a></li>
-              <li><a href="#services" className="hover:text-[#0066CC] transition-colors">Predictive Logistics</a></li>
-              <li><a href="#crm" className="hover:text-[#0066CC] transition-colors">Executive CRM Forecasting</a></li>
-              <li><a href="#services" className="hover:text-[#0066CC] transition-colors">Multitenant DB Security</a></li>
+              {footer.moduleLinks.map((label) => (
+                <li key={label}><a href="#modules" className="hover:text-[#0066CC] transition-colors">{label}</a></li>
+              ))}
             </ul>
           </div>
 
           {/* Verticals Column */}
           <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[#1D1D1F] font-display">Target Verticals</h4>
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#1D1D1F] font-display">{footer.columns.verticals}</h4>
             <ul className="space-y-2 text-xs font-normal">
-              <li><a href="#industries" className="hover:text-[#0066CC] transition-colors">Manufacturing & Robotics</a></li>
-              <li><a href="#industries" className="hover:text-[#0066CC] transition-colors">Energy & Utilities</a></li>
-              <li><a href="#industries" className="hover:text-[#0066CC] transition-colors">Healthcare & Pharma</a></li>
-              <li><a href="#industries" className="hover:text-[#0066CC] transition-colors">Global Freight & Logistics</a></li>
-              <li><a href="#industries" className="hover:text-[#0066CC] transition-colors">Omnichannel Retail</a></li>
+              {footer.verticalLinks.map((label) => (
+                <li key={label}><a href="#industries" className="hover:text-[#0066CC] transition-colors">{label}</a></li>
+              ))}
             </ul>
           </div>
 
           {/* Company Column */}
           <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[#1D1D1F] font-display">Enterprise</h4>
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#1D1D1F] font-display">{footer.columns.enterprise}</h4>
             <ul className="space-y-2 text-xs font-normal">
-              <li><a href="#partnership" className="hover:text-[#0066CC] transition-colors flex items-center gap-1">Microsoft Partnership <ArrowUpRight className="w-3 h-3 text-[#0066CC]" /></a></li>
-              <li><a href="#faq" className="hover:text-[#0066CC] transition-colors">Security & SLA Uptime</a></li>
-              <li><a href="#contact" className="hover:text-[#0066CC] transition-colors">Book Architectural Demo</a></li>
-              <li><a href="#contact" className="hover:text-[#0066CC] transition-colors">Careers & Research</a></li>
+              {footer.enterpriseLinks.map((label, i) => (
+                <li key={label}>
+                  <a
+                    href={i === 0 ? '#partnership' : i === 1 ? '#faq' : '#contact'}
+                    className="hover:text-[#0066CC] transition-colors flex items-center gap-1"
+                  >
+                    {label}
+                    {i === 0 && <ArrowUpRight className="w-3 h-3 text-[#0066CC]" />}
+                  </a>
+                </li>
+              ))}
             </ul>
           </div>
         </div>
 
         {/* Bottom Bar */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
-          <p>© {new Date().getFullYear()} VGT ERP AI Technologies Inc. All rights reserved.</p>
+          <div className="flex items-center gap-4">
+            <p>© {new Date().getFullYear()} VGT ERP AI Technologies Inc. {footer.rights}</p>
+            <div className="flex items-center gap-1" role="group" aria-label="Language">
+              {LOCALES.map((l) => (
+                <button
+                  key={l}
+                  onClick={() => switchTo(l)}
+                  aria-current={l === locale ? 'true' : undefined}
+                  className={`px-2 py-0.5 rounded-full transition-colors cursor-pointer ${
+                    l === locale ? 'text-[#0066CC] font-bold' : 'hover:text-[#1D1D1F]'
+                  }`}
+                >
+                  {LOCALE_LABELS[l]}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="flex items-center gap-6">
-            <a href="#" className="hover:text-[#1D1D1F] transition-colors">Privacy Policy</a>
-            <a href="#" className="hover:text-[#1D1D1F] transition-colors">Terms of Service</a>
-            <a href="#" className="hover:text-[#1D1D1F] transition-colors">Trust Center</a>
+            {footer.legal.map((label) => (
+              <a key={label} href="#" className="hover:text-[#1D1D1F] transition-colors">{label}</a>
+            ))}
           </div>
         </div>
       </div>

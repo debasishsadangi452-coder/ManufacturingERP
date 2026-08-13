@@ -19,66 +19,20 @@ import { FaqAccordion } from "@/components/landing/FaqAccordion";
 import { ContactCtaSection } from "@/components/landing/ContactCtaSection";
 import { Footer } from "@/components/landing/Footer";
 import { Toast } from "@/components/landing/Toast";
+import { useContent, useLocale, localizedPath } from "@/i18n";
 import { WhatsAppWidget } from "@/components/landing/WhatsAppWidget";
 
-export type CampaignVariant = "first-time" | "legacy";
+export type CampaignVariant = 'first-time' | 'legacy';
 
-interface CampaignConfig {
-  path: string;
-  title: string;
-  description: string;
-  eyebrow: string;
-  headlineTop: string;
-  headlineAccent: string;
-  subhead: string;
-  bullets: string[];
-  ctaLabel: string;
-  mockupImage: string;
-}
+/** Route path per variant. Copy lives in the i18n content modules. */
+export const CAMPAIGN_PATHS: Record<CampaignVariant, string> = {
+  'first-time': '/erp-for-first-time-buyers',
+  legacy: '/replace-legacy-erp',
+};
 
-/**
- * Copy is intent-matched per ad group so the ad hint, ad creative and landing
- * page all reinforce the same intent. Keep these in sync with the static
- * pre-rendered shells (frontend/erp-for-first-time-buyers.html and
- * frontend/replace-legacy-erp.html) — those are what crawlers read.
- */
-export const CAMPAIGNS: Record<CampaignVariant, CampaignConfig> = {
-  "first-time": {
-    path: "/erp-for-first-time-buyers",
-    title: "First ERP System for Manufacturing & Distribution | VGT ERP AI",
-    description:
-      "Moving off spreadsheets, QuickBooks or paper? VGT ERP AI is a first ERP for manufacturing and distribution — inventory, purchasing, production planning and finance in one AI-powered system, live in weeks.",
-    eyebrow: "For teams with no ERP yet",
-    headlineTop: "Your first ERP, without",
-    headlineAccent: "the two-year project",
-    subhead:
-      "Still running the business on spreadsheets, QuickBooks or paper? VGT ERP AI brings manufacturing, distribution, inventory, purchasing and production planning into one AI-powered system — and the first module goes live in weeks, not years.",
-    bullets: [
-      "No ERP required to start",
-      "Import from spreadsheets or QuickBooks",
-      "First module live in 2–4 weeks",
-    ],
-    ctaLabel: "Book a 30-minute discovery",
-    mockupImage: "/images/erpdashboard.png",
-  },
-  legacy: {
-    path: "/replace-legacy-erp",
-    title: "Replace Your Legacy ERP with AI | VGT ERP AI",
-    description:
-      "Your legacy ERP stores data; VGT ERP AI predicts and acts. Replace it across production planning, inventory, purchasing, supply chain and finance — migrate masters and history without re-typing years of data.",
-    eyebrow: "For teams replacing a legacy ERP",
-    headlineTop: "Replace the ERP that",
-    headlineAccent: "only stores data",
-    subhead:
-      "A legacy ERP records what already happened. VGT ERP AI predicts, recommends and acts across production planning, inventory, purchasing, supply chain and finance — and imports your masters and history so nobody re-types years of data.",
-    bullets: [
-      "Migrate masters, BOMs and balances",
-      "Connectors for SAP, Dynamics 365, NetSuite",
-      "Module-by-module cutover, no big bang",
-    ],
-    ctaLabel: "Book a migration review",
-    mockupImage: "/images/erp_operations_dashboard.png",
-  },
+const CAMPAIGN_IMAGES: Record<CampaignVariant, string> = {
+  'first-time': '/images/erpdashboard.png',
+  legacy: '/images/erp_operations_dashboard.png',
 };
 
 interface CampaignLandingProps {
@@ -86,7 +40,10 @@ interface CampaignLandingProps {
 }
 
 const CampaignLanding = ({ variant }: CampaignLandingProps) => {
-  const config = CAMPAIGNS[variant];
+  const content = useContent();
+  const { locale } = useLocale();
+  const config = content.campaigns[variant];
+  const mockupImage = CAMPAIGN_IMAGES[variant];
   const navigate = useNavigate();
   const location = useLocation();
   const [toast, setToast] = useState<string | null>(null);
@@ -139,10 +96,10 @@ const CampaignLanding = ({ variant }: CampaignLandingProps) => {
 
   const handleNavigate = useCallback(
     (view: "home" | "crm" | "industries" | "partnership") => {
-      if (view === "home") navigate("/");
-      else navigate(`/${view}`);
+      // Keep the visitor in their current language when moving between pages.
+      navigate(localizedPath(view === "home" ? "/" : `/${view}`, locale));
     },
-    [navigate]
+    [navigate, locale]
   );
 
   return (
@@ -161,7 +118,7 @@ const CampaignLanding = ({ variant }: CampaignLandingProps) => {
         subhead={config.subhead}
         bullets={config.bullets}
         ctaLabel={config.ctaLabel}
-        mockupImage={config.mockupImage}
+        mockupImage={mockupImage}
         onContactSales={scrollToContact}
       />
       <IndustryStrip />

@@ -1,7 +1,9 @@
 import React from 'react';
 import { ShieldCheck } from 'lucide-react';
+import { useContent } from '@/i18n';
 
 export const MicrosoftPartnershipCallout: React.FC = () => {
+  const { microsoft } = useContent();
   const partnerLogos = [
     { name: 'Microsoft Dynamics 365', icon: '/images/logo_dynamics.svg' },
     { name: 'Amazon Web Services', icon: '/images/logo_aws.svg' },
@@ -47,22 +49,22 @@ export const MicrosoftPartnershipCallout: React.FC = () => {
             <div className="lg:col-span-7 space-y-6">
               <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-xs font-bold text-[#0066CC]">
                 <ShieldCheck className="w-4 h-4 text-[#0066CC]" />
-                <span>STRATEGIC MICROSOFT CO-SELL ALLIANCE</span>
+                <span>{microsoft.eyebrow}</span>
               </div>
 
               <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-[#1D1D1F] tracking-tight leading-[1.15]">
-                Deep Microsoft Azure & Dynamics 365 Integration.
+                {microsoft.headline}
               </h2>
 
               <p className="text-base sm:text-lg text-slate-600 leading-relaxed font-normal">
-                Deploy VGT ERP AI natively inside your existing Azure subscription. Seamlessly bridge Dynamics 365 Business Central, Power BI telemetry, and Azure OpenAI Service with zero data egress friction.
+                {microsoft.body}
               </p>
 
               {/* 3 Metric Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4">
                 <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:border-[#0066CC]/30 transition-all">
-                  <span className="text-[10px] font-mono font-bold text-slate-500 uppercase block mb-1">MARKETPLACE</span>
-                  <span className="text-base font-extrabold text-[#1D1D1F]">IP Co-Sell Ready</span>
+                  <span className="text-[10px] font-mono font-bold text-slate-500 uppercase block mb-1">{microsoft.marketplaceLabel}</span>
+                  <span className="text-base font-extrabold text-[#1D1D1F]">{microsoft.marketplaceValue}</span>
                 </div>
                 <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs hover:border-emerald-500/30 transition-all">
                   <span className="text-[10px] font-mono font-bold text-slate-500 uppercase block mb-1">SECURITY</span>
@@ -80,7 +82,7 @@ export const MicrosoftPartnershipCallout: React.FC = () => {
               <div className="relative rounded-2xl overflow-hidden border border-slate-200 shadow-xl bg-white group hover:shadow-2xl transition-all duration-500">
                 <img
                   src="/images/microsoft_dynamics_user.png"
-                  alt="Operations manager using VGT ERP AI alongside Microsoft Dynamics 365 and Azure AI"
+                  alt={microsoft.imageAlt}
                   className="w-full h-auto object-cover block group-hover:scale-[1.02] transition-transform duration-500"
                 />
               </div>

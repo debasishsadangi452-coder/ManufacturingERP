@@ -1,30 +1,17 @@
 import React from 'react';
 import { Sparkles, Gauge, Activity } from 'lucide-react';
+import { useContent } from '@/i18n';
+
+/** Icon and tint per feature — presentation, not copy. */
+const FEATURE_STYLES: Record<string, { icon: React.ReactNode; iconBg: string }> = {
+  'ai-first': { icon: <Sparkles className="w-5 h-5 text-indigo-600" />, iconBg: 'bg-indigo-50 border-indigo-100' },
+  'live-picture': { icon: <Gauge className="w-5 h-5 text-blue-600" />, iconBg: 'bg-blue-50 border-blue-100' },
+  'act-now': { icon: <Activity className="w-5 h-5 text-purple-600" />, iconBg: 'bg-purple-50 border-purple-100' },
+};
 
 export const OneScreenSection: React.FC = () => {
-  const features = [
-    {
-      icon: <Sparkles className="w-5 h-5 text-[#5E5CE6]" />,
-      iconBg: 'bg-indigo-50 border-indigo-100',
-      title: 'AI-first navigation',
-      description:
-        'Every module — production, inventory, procurement, quality and demand — powered by native intelligence.',
-    },
-    {
-      icon: <Gauge className="w-5 h-5 text-[#0066CC]" />,
-      iconBg: 'bg-blue-50 border-blue-100',
-      title: 'Live operating picture',
-      description:
-        'OEE, on-time delivery, quality pass rate and plant utilization updated second by second.',
-    },
-    {
-      icon: <Activity className="w-5 h-5 text-purple-600" />,
-      iconBg: 'bg-purple-50 border-purple-100',
-      title: 'Act from the dashboard',
-      description:
-        'Raise a work order, run a demand forecast or approve procurement directly from the screen.',
-    },
-  ];
+  const { oneScreen } = useContent();
+  const features = oneScreen.features;
 
   return (
     <section className="w-full py-20 sm:py-28 bg-white relative overflow-hidden border-b border-[#E5E5EA]">
@@ -37,13 +24,13 @@ export const OneScreenSection: React.FC = () => {
         {/* Section Headline */}
         <div className="flex flex-col items-center text-center max-w-4xl mx-auto mb-14 sm:mb-16">
           <h2 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold text-[#1D1D1F] tracking-tight leading-tight mb-5">
-            Your whole operation,{' '}
+            {oneScreen.headline}{' '}
             <span className="bg-gradient-to-r from-[#3B38A6] via-[#5E5CE6] to-[#A259FF] bg-clip-text text-transparent">
-              on one intelligent screen
+              {oneScreen.headlineAccent}
             </span>
           </h2>
           <p className="text-base sm:text-xl text-slate-600 font-normal tracking-tight max-w-3xl">
-            No hunting through menus or waiting for a report. The command centre shows what's happening now — and what the AI suggests you do next.
+            {oneScreen.subhead}
           </p>
         </div>
 
@@ -74,7 +61,7 @@ export const OneScreenSection: React.FC = () => {
             <div className="bg-white rounded-b-2xl overflow-hidden shadow-inner">
               <img
                 src="/images/vgt_human_intelligence_dashboard.png"
-                alt="VGT ERP AI workforce dashboard showing shift planning, productivity analytics and skill-based allocation"
+                alt={oneScreen.imageAlt}
                 className="w-full h-auto object-contain block transition-transform duration-700 group-hover:scale-[1.01]"
               />
             </div>
@@ -97,8 +84,8 @@ export const OneScreenSection: React.FC = () => {
               className="bg-white rounded-3xl p-8 border border-slate-200/90 shadow-sm transition-all duration-300 hover:shadow-md hover:border-slate-300 flex flex-col justify-between"
             >
               <div>
-                <div className={`w-11 h-11 rounded-2xl ${item.iconBg} border flex items-center justify-center mb-6`}>
-                  {item.icon}
+                <div className={`w-11 h-11 rounded-2xl ${FEATURE_STYLES[item.id]?.iconBg ?? ''} border flex items-center justify-center mb-6`}>
+                  {FEATURE_STYLES[item.id]?.icon}
                 </div>
                 <h3 className="text-xl font-bold text-[#1D1D1F] mb-3 tracking-tight">
                   {item.title}

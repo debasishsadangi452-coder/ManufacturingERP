@@ -11,77 +11,25 @@ import {
   Wallet,
   Sparkles,
 } from 'lucide-react';
+import { useContent } from '@/i18n';
 
-interface ModuleCard {
-  id: string;
-  title: string;
-  description: string;
-  icon: React.ReactNode;
-}
+/** Icons live here, not in the content files — they are not translatable. */
+const MODULE_ICONS: Record<string, React.ReactNode> = {
+  production: <Factory className="w-5 h-5" />,
+  inventory: <Boxes className="w-5 h-5" />,
+  purchase: <ShoppingCart className="w-5 h-5" />,
+  'sales-crm': <Handshake className="w-5 h-5" />,
+  quality: <ShieldCheck className="w-5 h-5" />,
+  maintenance: <Wrench className="w-5 h-5" />,
+  logistics: <Truck className="w-5 h-5" />,
+  workforce: <Users className="w-5 h-5" />,
+  finance: <Wallet className="w-5 h-5" />,
+  'ai-chatbot': <Sparkles className="w-5 h-5" />,
+};
 
 export const CoreModulesSection: React.FC = () => {
-  const modules: ModuleCard[] = [
-    {
-      id: 'production',
-      title: 'Production',
-      description: 'AI-optimised scheduling, live OEE and bottleneck prediction before the line stalls.',
-      icon: <Factory className="w-5 h-5" />,
-    },
-    {
-      id: 'inventory',
-      title: 'Inventory',
-      description: 'Demand-driven stock levels, auto reorder points, zero dead-stock creep.',
-      icon: <Boxes className="w-5 h-5" />,
-    },
-    {
-      id: 'purchase',
-      title: 'Purchase',
-      description: 'Vendor scoring, price-trend alerts and AI-suggested purchase quantities.',
-      icon: <ShoppingCart className="w-5 h-5" />,
-    },
-    {
-      id: 'sales-crm',
-      title: 'Sales & CRM',
-      description: 'Quotation to dispatch in one thread, with win-probability and reorder nudges.',
-      icon: <Handshake className="w-5 h-5" />,
-    },
-    {
-      id: 'quality',
-      title: 'Quality',
-      description: 'Inspection plans, rejection analytics and root-cause patterns found automatically.',
-      icon: <ShieldCheck className="w-5 h-5" />,
-    },
-    {
-      id: 'maintenance',
-      title: 'Maintenance',
-      description: 'Predictive breakdown alerts from machine and service-history patterns.',
-      icon: <Wrench className="w-5 h-5" />,
-    },
-    {
-      id: 'logistics',
-      title: 'Dispatch & Logistics',
-      description: 'Load planning, delivery commitments and freight cost visibility per order.',
-      icon: <Truck className="w-5 h-5" />,
-    },
-    {
-      id: 'workforce',
-      title: 'Workforce',
-      description: 'Shift planning, productivity analytics and skill-based allocation.',
-      icon: <Users className="w-5 h-5" />,
-    },
-    {
-      id: 'finance',
-      title: 'Finance',
-      description: 'Live costing, margin leakage detection and cash-flow forecasting.',
-      icon: <Wallet className="w-5 h-5" />,
-    },
-    {
-      id: 'ai-chatbot',
-      title: 'AI Chatbot',
-      description: 'Ask your business anything — internal intelligence, answered in seconds.',
-      icon: <Sparkles className="w-5 h-5" />,
-    },
-  ];
+  const { coreModules } = useContent();
+  const modules = coreModules.modules;
 
   return (
     <section id="modules" className="w-full py-20 sm:py-28 bg-white relative overflow-hidden border-b border-[#E5E5EA] scroll-mt-20">
@@ -94,15 +42,15 @@ export const CoreModulesSection: React.FC = () => {
         <div className="text-center max-w-4xl mx-auto mb-16 sm:mb-20">
           {/* Headline */}
           <h2 className="display-lg-text text-[#1D1D1F] mb-6 font-extrabold tracking-tight">
-            Every core area, with{' '}
+            {coreModules.headline}{' '}
             <span className="bg-gradient-to-r from-[#0066CC] via-[#5E5CE6] to-[#A855F7] bg-clip-text text-transparent">
-              intelligence built in
+              {coreModules.headlineAccent}
             </span>
           </h2>
 
           {/* Subtitle */}
           <p className="lead-text text-slate-500 font-normal max-w-3xl mx-auto">
-            Not ten tools bolted together — one data model, one AI brain, one login across the whole operation.
+            {coreModules.subhead}
           </p>
         </div>
 
@@ -116,7 +64,7 @@ export const CoreModulesSection: React.FC = () => {
               <div>
                 {/* Top Left Icon Box */}
                 <div className="w-12 h-12 rounded-2xl bg-indigo-50/90 border border-indigo-100/90 text-[#5E5CE6] flex items-center justify-center mb-6 group-hover:scale-110 group-hover:bg-gradient-to-r group-hover:from-[#0066CC] group-hover:to-[#5E5CE6] group-hover:text-white group-hover:border-transparent transition-all duration-300 group-hover:shadow-md group-hover:shadow-indigo-500/30">
-                  {item.icon}
+                  {MODULE_ICONS[item.id]}
                 </div>
 
                 {/* Card Title */}

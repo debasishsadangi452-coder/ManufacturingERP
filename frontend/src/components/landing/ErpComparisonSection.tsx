@@ -1,39 +1,13 @@
 import React from 'react';
 import { X, Check } from 'lucide-react';
+import { useContent } from '@/i18n';
 
 export const ErpComparisonSection: React.FC = () => {
-  const traditionalFeatures = [
-    'Stores and organises business data',
-    'Standardises processes',
-    'Generates operational reports',
-    'Requires users to interpret data',
-    'Reactive to business events',
-    'Depends heavily on manual analysis',
-    'Slow, rigid module customisations',
-    'Siloed operational visibility',
-  ];
+  const { erpComparison } = useContent();
+  const { traditionalFeatures, aiFeatures } = erpComparison;
+  const matrixData = erpComparison.matrix;
 
-  const aiFeatures = [
-    'Learns continuously from your data',
-    'Predicts demand and business trends',
-    'Recommends the optimal decision',
-    'Automates repetitive processes',
-    'Detects anomalies and fraud',
-    'Finds cost-reduction opportunities',
-    'Optimises production and inventory',
-    'Supports executives with AI insights',
-  ];
 
-  const matrixData = [
-    { area: 'Productivity', traditional: 'Medium', vgt: 'Very high' },
-    { area: 'Automation', traditional: 'Moderate', vgt: 'Extensive' },
-    { area: 'Decision speed', traditional: 'Hours or days', vgt: 'Minutes or seconds' },
-    { area: 'Forecast accuracy', traditional: 'Moderate', vgt: 'High' },
-    { area: 'Cost reduction', traditional: 'Limited', vgt: 'Significant' },
-    { area: 'Customer experience', traditional: 'Standard', vgt: 'Personalised & proactive' },
-    { area: 'Executive support', traditional: 'Reports', vgt: 'AI recommendations' },
-    { area: 'ROI', traditional: '2–4 years', vgt: '12–24 months' },
-  ];
 
   return (
     <section className="w-full py-20 sm:py-28 bg-white relative overflow-hidden border-b border-[#E5E5EA]">
@@ -45,13 +19,13 @@ export const ErpComparisonSection: React.FC = () => {
         {/* Section Header */}
         <div className="flex flex-col items-center text-center max-w-3xl mx-auto mb-14 sm:mb-20">
           <h2 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold text-[#1D1D1F] tracking-tight leading-tight mb-5">
-            A basic ERP remembers. <br />
+            {erpComparison.headline} <br />
             <span className="bg-gradient-to-r from-[#3B38A6] via-[#5E5CE6] to-[#A259FF] bg-clip-text text-transparent">
-              ERP AI decides.
+              {erpComparison.headlineAccent}
             </span>
           </h2>
           <p className="text-base sm:text-xl text-slate-600 font-medium tracking-tight max-w-2xl">
-            Same operational backbone. A completely different return on it.
+            {erpComparison.subhead}
           </p>
         </div>
 

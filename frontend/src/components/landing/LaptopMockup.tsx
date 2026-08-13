@@ -2,10 +2,12 @@ import React from 'react';
 
 interface LaptopMockupProps {
   initialImage?: string;
+  alt?: string;
 }
 
 export const LaptopMockup: React.FC<LaptopMockupProps> = ({
   initialImage = '/images/erpdashboard.png',
+  alt = 'VGT ERP AI dashboard showing inventory, purchasing and production planning for manufacturing',
 }) => {
   return (
     <div className="relative w-full max-w-6xl xl:max-w-7xl mx-auto mt-8 mb-4 group">
@@ -46,7 +48,7 @@ export const LaptopMockup: React.FC<LaptopMockupProps> = ({
           <div className="relative w-full bg-slate-950 overflow-hidden flex items-center justify-center">
             <img
               src={initialImage}
-              alt="VGT ERP AI dashboard showing inventory, purchasing and production planning for manufacturing"
+              alt={alt}
               className="w-full h-auto object-contain block transition-all duration-500 group-hover:scale-[1.005]"
             />
 

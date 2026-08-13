@@ -1,6 +1,7 @@
 import React from 'react';
 import { WHATSAPP_URL, WHATSAPP_DISPLAY } from '@/lib/contact';
 import { WhatsAppIcon } from './WhatsAppIcon';
+import { useContent } from '@/i18n';
 
 /**
  * Floating WhatsApp launcher, bottom-right on every public landing page.
@@ -10,17 +11,19 @@ import { WhatsAppIcon } from './WhatsAppIcon';
  * gated behind login, so the two never appear together.
  */
 export const WhatsAppWidget: React.FC = () => {
+  const { whatsapp } = useContent();
+
   return (
     <a
       href={WHATSAPP_URL}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={`Chat with VGT ERP AI on WhatsApp at ${WHATSAPP_DISPLAY}`}
+      aria-label={`${whatsapp.aria} ${WHATSAPP_DISPLAY}`}
       className="fixed bottom-6 right-6 z-40 group flex items-center gap-3 outline-none"
     >
       {/* Hover Label (desktop only) */}
       <span className="hidden sm:flex items-center px-4 py-2.5 rounded-full bg-white border border-slate-200 shadow-lg text-sm font-semibold text-[#1D1D1F] whitespace-nowrap opacity-0 translate-x-3 pointer-events-none transition-all duration-300 group-hover:opacity-100 group-hover:translate-x-0 group-focus-visible:opacity-100 group-focus-visible:translate-x-0">
-        Chat on WhatsApp
+        {whatsapp.label}
       </span>
 
       {/* Launcher Button */}

@@ -1,44 +1,17 @@
 import React from 'react';
 import { Search, Database, Rocket, TrendingUp, ArrowRight } from 'lucide-react';
+import { useContent } from '@/i18n';
 
-interface StepItem {
-  step: string;
-  icon: React.ReactNode;
-  title: string;
-  description: string;
-}
+const STEP_ICONS_ORDER: React.ReactNode[] = [
+  <Search className="w-5 h-5" />,
+  <Database className="w-5 h-5" />,
+  <Rocket className="w-5 h-5" />,
+  <TrendingUp className="w-5 h-5" />,
+];
 
 export const RolloutSection: React.FC = () => {
-  const steps: StepItem[] = [
-    {
-      step: 'STEP 1',
-      icon: <Search className="w-5 h-5" />,
-      title: 'Discovery in 30 minutes',
-      description:
-        'We map your current flow — spreadsheets, legacy ERP or paper — and mark where time, stock and margin leak today.',
-    },
-    {
-      step: 'STEP 2',
-      icon: <Database className="w-5 h-5" />,
-      title: 'Data & masters ready',
-      description:
-        'Items, BOMs, vendors, customers and opening balances imported and validated. No re-typing years of history.',
-    },
-    {
-      step: 'STEP 3',
-      icon: <Rocket className="w-5 h-5" />,
-      title: 'Go live module by module',
-      description:
-        'The highest-pain module goes first and starts returning value while the rest is still being configured.',
-    },
-    {
-      step: 'STEP 4',
-      icon: <TrendingUp className="w-5 h-5" />,
-      title: 'AI starts compounding',
-      description:
-        'Forecasts sharpen, anomalies get caught and the copilot answers your team before they open a report.',
-    },
-  ];
+  const { rollout } = useContent();
+  const steps = rollout.steps;
 
   return (
     <section className="w-full py-20 sm:py-28 bg-white relative overflow-hidden border-b border-[#E5E5EA]">
@@ -53,21 +26,21 @@ export const RolloutSection: React.FC = () => {
           {/* Top Pill Badge */}
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-blue-50/80 border border-blue-200/60 shadow-xs mb-6">
             <span className="text-xs font-bold uppercase tracking-widest text-[#0066CC]">
-              ROLLOUT
+              {rollout.eyebrow}
             </span>
           </div>
 
           {/* Main Headline */}
           <h2 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold text-[#1D1D1F] tracking-tight leading-tight mb-5">
-            Live in weeks,{' '}
+            {rollout.headline}{' '}
             <span className="bg-gradient-to-r from-[#0066CC] via-[#5E5CE6] to-[#A259FF] bg-clip-text text-transparent">
-              not years
+              {rollout.headlineAccent}
             </span>
           </h2>
 
           {/* Subtitle */}
           <p className="text-base sm:text-xl text-slate-600 font-normal tracking-tight max-w-2xl">
-            A staged rollout designed so your team never stops working while the platform goes in.
+            {rollout.subhead}
           </p>
         </div>
 
@@ -81,7 +54,7 @@ export const RolloutSection: React.FC = () => {
               {/* Top Row: Icon Badge & Inter-Step Arrow Connector */}
               <div className="flex items-center justify-between mb-6">
                 <div className="w-12 h-12 rounded-full bg-gradient-to-tr from-[#0066CC] to-[#5E5CE6] text-white flex items-center justify-center shadow-md shadow-blue-500/20 group-hover:scale-110 transition-transform duration-300">
-                  {item.icon}
+                  {STEP_ICONS_ORDER[idx]}
                 </div>
 
                 {/* Desktop Connecting Arrow (Shown between steps 1->2, 2->3, 3->4) */}

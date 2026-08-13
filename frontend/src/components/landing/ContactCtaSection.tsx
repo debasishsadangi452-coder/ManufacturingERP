@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { sendContactRequest } from '@/lib/api';
+import { useContent } from '@/i18n';
 
 interface ContactCtaProps {
   onShowToast: (msg: string) => void;
 }
 
 export const ContactCtaSection: React.FC<ContactCtaProps> = ({ onShowToast }) => {
+  const { contact } = useContent();
   const [formData, setFormData] = useState({
     fullName: '',
     company: '',
@@ -92,11 +94,11 @@ export const ContactCtaSection: React.FC<ContactCtaProps> = ({ onShowToast }) =>
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="w-2 h-2 rounded-full bg-[#5E5CE6] shrink-0 mt-2" />
-                  <span>Works whether you have an ERP or none</span>
+                  <span>{contact.bullets[0]}</span>
                 </li>
                 <li className="flex items-start gap-3">
                   <span className="w-2 h-2 rounded-full bg-[#5E5CE6] shrink-0 mt-2" />
-                  <span>Rollout plan and ROI estimate shared after the call</span>
+                  <span>{contact.bullets[1]}</span>
                 </li>
               </ul>
             </div>
@@ -110,12 +112,12 @@ export const ContactCtaSection: React.FC<ContactCtaProps> = ({ onShowToast }) =>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-2">
-                    Full name
+                    {contact.fields.name}
                   </label>
                   <input
                     type="text"
                     required
-                    placeholder="John Miller"
+                    placeholder={contact.fields.namePlaceholder}
                     value={formData.fullName}
                     onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
                     className="w-full px-4 py-3.5 rounded-2xl bg-white border border-slate-200/90 text-[#1D1D1F] placeholder-slate-400 text-sm focus:outline-none focus:border-[#5E5CE6] focus:ring-4 focus:ring-indigo-100 transition-all shadow-xs"
@@ -124,11 +126,11 @@ export const ContactCtaSection: React.FC<ContactCtaProps> = ({ onShowToast }) =>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-2">
-                    Company
+                    {contact.fields.company}
                   </label>
                   <input
                     type="text"
-                    placeholder="VGT Industries"
+                    placeholder={contact.fields.companyPlaceholder}
                     value={formData.company}
                     onChange={(e) => setFormData({ ...formData, company: e.target.value })}
                     className="w-full px-4 py-3.5 rounded-2xl bg-white border border-slate-200/90 text-[#1D1D1F] placeholder-slate-400 text-sm focus:outline-none focus:border-[#5E5CE6] focus:ring-4 focus:ring-indigo-100 transition-all shadow-xs"
@@ -140,12 +142,12 @@ export const ContactCtaSection: React.FC<ContactCtaProps> = ({ onShowToast }) =>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-2">
-                    Work email
+                    {contact.fields.email}
                   </label>
                   <input
                     type="email"
                     required
-                    placeholder="you@company.com"
+                    placeholder={contact.fields.emailPlaceholder}
                     value={formData.workEmail}
                     onChange={(e) => setFormData({ ...formData, workEmail: e.target.value })}
                     className="w-full px-4 py-3.5 rounded-2xl bg-white border border-slate-200/90 text-[#1D1D1F] placeholder-slate-400 text-sm focus:outline-none focus:border-[#5E5CE6] focus:ring-4 focus:ring-indigo-100 transition-all shadow-xs"
@@ -154,11 +156,11 @@ export const ContactCtaSection: React.FC<ContactCtaProps> = ({ onShowToast }) =>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-2">
-                    Phone
+                    {contact.fields.phone}
                   </label>
                   <input
                     type="tel"
-                    placeholder="+1 (555) 123-4567"
+                    placeholder={contact.fields.phonePlaceholder}
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                     className="w-full px-4 py-3.5 rounded-2xl bg-white border border-slate-200/90 text-[#1D1D1F] placeholder-slate-400 text-sm focus:outline-none focus:border-[#5E5CE6] focus:ring-4 focus:ring-indigo-100 transition-all shadow-xs"
@@ -169,16 +171,16 @@ export const ContactCtaSection: React.FC<ContactCtaProps> = ({ onShowToast }) =>
               {/* Row 3: Where are you today? Dropdown */}
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-2">
-                  Where are you today?
+                  {contact.fields.situationLabel}
                 </label>
                 <select
                   value={formData.whereToday}
                   onChange={(e) => setFormData({ ...formData, whereToday: e.target.value })}
                   className="w-full px-4 py-3.5 rounded-2xl bg-white border border-slate-200/90 text-[#1D1D1F] text-sm focus:outline-none focus:border-[#5E5CE6] focus:ring-4 focus:ring-indigo-100 transition-all shadow-xs"
                 >
-                  <option value="We don't use any ERP yet">We don't use any ERP yet</option>
-                  <option value="Using a basic legacy ERP">Using a basic legacy ERP</option>
-                  <option value="Looking to upgrade our enterprise AI setup">Looking to upgrade our enterprise AI setup</option>
+                  <option value="We don't use any ERP yet">{contact.fields.situationOptions[0]}</option>
+                  <option value="Using a basic legacy ERP">{contact.fields.situationOptions[1]}</option>
+                  <option value="Looking to upgrade our enterprise AI setup">{contact.fields.situationOptions[2]}</option>
                 </select>
               </div>
 
@@ -189,7 +191,7 @@ export const ContactCtaSection: React.FC<ContactCtaProps> = ({ onShowToast }) =>
                 </label>
                 <textarea
                   rows={3}
-                  placeholder="Production planning, inventory accuracy, costing..."
+                  placeholder={contact.fields.messagePlaceholder}
                   value={formData.focusArea}
                   onChange={(e) => setFormData({ ...formData, focusArea: e.target.value })}
                   className="w-full px-4 py-3.5 rounded-2xl bg-white border border-slate-200/90 text-[#1D1D1F] placeholder-slate-400 text-sm focus:outline-none focus:border-[#5E5CE6] focus:ring-4 focus:ring-indigo-100 transition-all shadow-xs"
@@ -207,7 +209,7 @@ export const ContactCtaSection: React.FC<ContactCtaProps> = ({ onShowToast }) =>
                     <span>Submitting Request...</span>
                   ) : (
                     <>
-                      <span>Request my demo</span>
+                      <span>{contact.submit}</span>
                       <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
                     </>
                   )}

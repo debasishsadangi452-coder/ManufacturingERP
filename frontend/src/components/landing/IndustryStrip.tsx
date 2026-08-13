@@ -11,34 +11,35 @@ import {
   HeartPulse,
   Zap,
 } from 'lucide-react';
+import { useContent } from '@/i18n';
 
-interface IndustryPill {
-  name: string;
-  icon: React.ElementType;
-  color: string;
-}
-
-const industries: IndustryPill[] = [
-  { name: 'Manufacturing & Robotics', icon: Factory, color: 'text-[#0066CC]' },
-  { name: 'Food & Beverage', icon: UtensilsCrossed, color: 'text-amber-600' },
-  { name: 'Textile & Apparel', icon: Shirt, color: 'text-rose-500' },
-  { name: 'Chemicals & Process', icon: FlaskConical, color: 'text-purple-600' },
-  { name: 'Electronics', icon: Cpu, color: 'text-[#5E5CE6]' },
-  { name: 'Global Freight & Logistics', icon: Truck, color: 'text-[#0066CC]' },
-  { name: 'Distribution & Warehousing', icon: Package, color: 'text-[#00C7BE]' },
-  { name: 'Retail & Trading', icon: Store, color: 'text-emerald-600' },
-  { name: 'Healthcare & Pharma', icon: HeartPulse, color: 'text-red-500' },
-  { name: 'Energy & Utilities', icon: Zap, color: 'text-[#5E5CE6]' },
+/** Icon and colour per industry, in the same order as content.industryStrip.industries. */
+const INDUSTRY_STYLES: { icon: React.ElementType; color: string }[] = [
+  { icon: Factory, color: 'text-[#0066CC]' },
+  { icon: UtensilsCrossed, color: 'text-amber-600' },
+  { icon: Shirt, color: 'text-rose-500' },
+  { icon: FlaskConical, color: 'text-purple-600' },
+  { icon: Cpu, color: 'text-[#5E5CE6]' },
+  { icon: Truck, color: 'text-[#0066CC]' },
+  { icon: Package, color: 'text-[#00C7BE]' },
+  { icon: Store, color: 'text-emerald-600' },
+  { icon: HeartPulse, color: 'text-red-500' },
+  { icon: Zap, color: 'text-[#5E5CE6]' },
 ];
 
 export const IndustryStrip: React.FC = () => {
+  const { industryStrip } = useContent();
+  const industries = industryStrip.industries.map((name, i) => ({
+    name,
+    ...INDUSTRY_STYLES[i % INDUSTRY_STYLES.length],
+  }));
   const track = [...industries, ...industries];
 
   return (
     <section className="w-full py-10 sm:py-12 bg-white border-b border-[#E5E5EA] relative overflow-hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12">
         <p className="text-center text-xs font-bold uppercase tracking-[0.2em] text-slate-400 mb-6">
-          Built for every operation-heavy industry
+          {industryStrip.eyebrow}
         </p>
       </div>
 

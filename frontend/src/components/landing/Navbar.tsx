@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Menu, X, ArrowRight, ShieldCheck } from 'lucide-react';
+import { useContent } from '@/i18n';
 
 interface NavbarProps {
   onOpenContact: () => void;
@@ -48,13 +49,8 @@ export const Navbar: React.FC<NavbarProps> = ({
     }
   };
 
-  const navLinks = [
-    { label: 'Home', sectionId: 'home' },
-    { label: 'Modules', sectionId: 'modules' },
-    { label: 'AI Workforce', sectionId: 'ai-team' },
-    { label: 'Industries', sectionId: 'industries' },
-    { label: 'FAQ', sectionId: 'faq' },
-  ];
+  const { nav } = useContent();
+  const navLinks = nav.links;
 
   return (
     <header
@@ -99,19 +95,24 @@ export const Navbar: React.FC<NavbarProps> = ({
               activeView === 'partnership' ? 'text-[#0066CC]' : 'text-slate-700 hover:text-[#0066CC]'
             }`}
           >
-            <span>Microsoft Partnership</span>
+            <span>{nav.partnership}</span>
             <ShieldCheck className="w-4 h-4 text-[#0066CC]" />
           </button>
         </nav>
 
         {/* Action Buttons */}
         <div className="hidden sm:flex items-center gap-3">
+          {/* Language switching lives in the footer, not here — a row of
+              per-language buttons in the navbar does not scale once more
+              locales are added, and the Accept-Language redirect already puts
+              most visitors in the right language on arrival. */}
+
           {/* Contact Sales Primary CTA */}
           <button
             onClick={onOpenContact}
             className="inline-flex items-center justify-center px-5 py-2.5 text-sm font-semibold text-white bg-[#0066CC] hover:bg-[#0071E3] active:scale-[0.98] rounded-full shadow-md hover:shadow-lg hover:scale-105 transition-all duration-200 cursor-pointer"
           >
-            <span>Contact Sales</span>
+            <span>{nav.contactSales}</span>
             <ArrowRight className="w-4 h-4 ml-1.5" />
           </button>
         </div>
@@ -147,7 +148,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               }}
               className="px-4 py-3 text-base font-semibold text-[#1D1D1F] hover:text-[#0066CC] hover:bg-[#F5F5F7] rounded-xl text-left flex items-center justify-between transition-colors"
             >
-              <span>Microsoft Partnership</span>
+              <span>{nav.partnership}</span>
               <ShieldCheck className="w-4.5 h-4.5 text-[#0066CC]" />
             </button>
 
@@ -160,7 +161,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               }}
               className="w-full py-3.5 px-6 rounded-full bg-[#0066CC] hover:bg-[#0071E3] text-white font-semibold text-base text-center flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all"
             >
-              <span>Contact Sales</span>
+              <span>{nav.contactSales}</span>
               <ArrowRight className="w-5 h-5" />
             </button>
           </div>

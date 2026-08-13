@@ -1,19 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowRight, Play } from 'lucide-react';
 import { LaptopMockup } from './LaptopMockup';
+import { useContent } from '@/i18n';
 
 interface HeroSectionProps {
   onContactSales: () => void;
 }
 
-const TypewriterText: React.FC = () => {
-  const words = [
-    "Manufacturing ERP System",
-    "Distribution & Inventory ERP",
-    "Production Planning Engine",
-    "Autonomous Supply Chain",
-    "Real-Time Financial Intelligence"
-  ];
+const TypewriterText: React.FC<{ words: string[] }> = ({ words }) => {
 
   const [index, setIndex] = useState(0);
   const [subIndex, setSubIndex] = useState(0);
@@ -51,6 +45,8 @@ const TypewriterText: React.FC = () => {
 };
 
 export const HeroSection: React.FC<HeroSectionProps> = ({ onContactSales }) => {
+  const { hero } = useContent();
+
   return (
     <section id="home" className="w-full relative pt-32 pb-10 sm:pt-40 sm:pb-10 lg:pt-48 lg:pb-10 overflow-hidden bg-white">
       {/* Checkered Grid Pattern Depth Layer */}
@@ -63,13 +59,13 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onContactSales }) => {
 
         {/* Giant Keynote SF Display Headline (96px max) */}
         <h1 className="hero-display-text text-[#1D1D1F] max-w-6xl mb-6">
-          Autonomous, AI-Powered <br className="hidden sm:inline" />
-          <TypewriterText />
+          {hero.headlinePrefix} <br className="hidden sm:inline" />
+          <TypewriterText words={hero.rotatingWords} />
         </h1>
 
         {/* Lead Tagline */}
         <p className="lead-text max-w-4xl mb-12 text-slate-600 font-normal">
-          Run manufacturing, distribution, inventory, purchasing and production planning in one AI-powered ERP. Built for teams on spreadsheets, QuickBooks or no ERP at all — and for those replacing a legacy system.
+          {hero.subhead}
         </p>
 
         {/* Primary Contact Sales Pill CTA */}
@@ -78,14 +74,14 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onContactSales }) => {
             onClick={onContactSales}
             className="inline-flex items-center justify-center px-11 py-5 text-lg font-semibold text-white bg-[#0066CC] hover:bg-[#0071E3] active:scale-[0.98] rounded-full shadow-xl hover:shadow-2xl hover:scale-105 transition-all duration-300 group cursor-pointer"
           >
-            <span>Contact Sales</span>
+            <span>{hero.cta}</span>
             <ArrowRight className="w-5 h-5 ml-2 transition-transform group-hover:translate-x-1" />
           </button>
         </div>
 
         {/* COMPUTER MONITOR DISPLAY DEMO */}
         <div className="w-full max-w-[1400px] mx-auto px-0 sm:px-2">
-          <LaptopMockup initialImage="/images/erpdashboard.png" />
+          <LaptopMockup initialImage="/images/erpdashboard.png" alt={hero.dashboardAlt} />
         </div>
       </div>
     </section>

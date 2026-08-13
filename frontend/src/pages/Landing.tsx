@@ -19,9 +19,12 @@ import { FaqAccordion } from "@/components/landing/FaqAccordion";
 import { ContactCtaSection } from "@/components/landing/ContactCtaSection";
 import { Footer } from "@/components/landing/Footer";
 import { Toast } from "@/components/landing/Toast";
+import { useContent, useLocale, localizedPath } from "@/i18n";
 import { WhatsAppWidget } from "@/components/landing/WhatsAppWidget";
 
 const Landing = () => {
+  const content = useContent();
+  const { locale } = useLocale();
   const navigate = useNavigate();
   const location = useLocation();
   const [toast, setToast] = useState<string | null>(null);
@@ -47,6 +50,12 @@ const Landing = () => {
   }, [scrollToSection]);
 
   useEffect(() => {
+    document.title = content.home.title;
+    const meta = document.querySelector('meta[name="description"]');
+    if (meta) meta.setAttribute("content", content.home.description);
+  }, [content.home.title, content.home.description]);
+
+  useEffect(() => {
     if (location.hash) {
       const targetId = location.hash.replace("#", "");
       setTimeout(() => {
@@ -64,10 +73,10 @@ const Landing = () => {
 
   const handleNavigate = useCallback(
     (view: "home" | "crm" | "industries" | "partnership") => {
-      if (view === "home") navigate("/");
-      else navigate(`/${view}`);
+      // Keep the visitor in their current language when moving between pages.
+      navigate(localizedPath(view === "home" ? "/" : `/${view}`, locale));
     },
-    [navigate]
+    [navigate, locale]
   );
 
   return (

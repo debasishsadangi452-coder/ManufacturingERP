@@ -24,6 +24,12 @@ export default defineConfig(({ mode }) => ({
         main: path.resolve(__dirname, "index.html"),
         firstTimeErp: path.resolve(__dirname, "erp-for-first-time-buyers.html"),
         replaceLegacyErp: path.resolve(__dirname, "replace-legacy-erp.html"),
+        // Spanish. Language is a path prefix on the same domain, so each
+        // translated page needs its own pre-rendered shell for crawlers that
+        // do not execute JavaScript. Vite keeps the es/ directory in dist.
+        esMain: path.resolve(__dirname, "es/index.html"),
+        esFirstTimeErp: path.resolve(__dirname, "es/erp-for-first-time-buyers.html"),
+        esReplaceLegacyErp: path.resolve(__dirname, "es/replace-legacy-erp.html"),
       },
     },
   },
