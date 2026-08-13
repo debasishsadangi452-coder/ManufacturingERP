@@ -4,7 +4,6 @@
   "installCommand": "echo 'skip'",
   "redirects": [
     {
-      "_comment": "Sticky Spanish: a visitor who has actually viewed /es keeps landing there. Must come first — the detection rules below are suppressed once any lang cookie exists, so without this an es cookie would leave them on English.",
       "source": "/",
       "destination": "/es",
       "permanent": false,
@@ -24,7 +23,6 @@
       ]
     },
     {
-      "_comment": "Spanish-preferring browser anywhere in the world. Conditions inside one rule are ANDed, so the country case below is a separate rule to give us OR.",
       "source": "/",
       "destination": "/es",
       "permanent": false,
@@ -48,7 +46,6 @@
       ]
     },
     {
-      "_comment": "Visitor located in Spain whose browser is not set to Spanish. x-vercel-ip-country is set by Vercel's edge and cannot be spoofed by the client.",
       "source": "/",
       "destination": "/es",
       "permanent": false,
