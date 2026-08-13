@@ -8,7 +8,7 @@
  * erp-for-first-time-buyers.html, replace-legacy-erp.html) as visible copy and
  * Organization contactPoint schema — update those too when this changes.
  */
-export const WHATSAPP_NUMBER = '16477220837';
-export const WHATSAPP_DISPLAY = '+1 647-722-0837';
+export const WHATSAPP_NUMBER = '16477616277';
+export const WHATSAPP_DISPLAY = '+1 647-761-6277';
 export const WHATSAPP_URL = `https://wa.me/${WHATSAPP_NUMBER}`;
-export const CONTACT_EMAIL = 'info@venusglobaltech.com';
+export const CONTACT_EMAIL = 'hello@venusglobaltech.com';
