@@ -4,13 +4,42 @@
   "installCommand": "echo 'skip'",
   "redirects": [
     {
+      "_comment": "Sticky Spanish: a visitor who has actually viewed /es keeps landing there. Must come first — the detection rules below are suppressed once any lang cookie exists, so without this an es cookie would leave them on English.",
+      "source": "/",
+      "destination": "/es",
+      "permanent": false,
+      "has": [
+        {
+          "type": "cookie",
+          "key": "lang",
+          "value": "es"
+        }
+      ],
+      "missing": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(GPTBot|OAI-SearchBot|ChatGPT-User|Googlebot|bingbot|PerplexityBot|ClaudeBot|Applebot|facebookexternalhit|Twitterbot).*"
+        }
+      ]
+    },
+    {
       "_comment": "Spanish-preferring browser anywhere in the world. Conditions inside one rule are ANDed, so the country case below is a separate rule to give us OR.",
       "source": "/",
       "destination": "/es",
       "permanent": false,
-      "has": [{ "type": "header", "key": "accept-language", "value": "es(-[A-Za-z0-9]+)?([;,].*)?" }],
+      "has": [
+        {
+          "type": "header",
+          "key": "accept-language",
+          "value": "es(-[A-Za-z0-9]+)?([;,].*)?"
+        }
+      ],
       "missing": [
-        { "type": "cookie", "key": "lang" },
+        {
+          "type": "cookie",
+          "key": "lang"
+        },
         {
           "type": "header",
           "key": "user-agent",
@@ -23,9 +52,18 @@
       "source": "/",
       "destination": "/es",
       "permanent": false,
-      "has": [{ "type": "header", "key": "x-vercel-ip-country", "value": "ES" }],
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "ES"
+        }
+      ],
       "missing": [
-        { "type": "cookie", "key": "lang" },
+        {
+          "type": "cookie",
+          "key": "lang"
+        },
         {
           "type": "header",
           "key": "user-agent",

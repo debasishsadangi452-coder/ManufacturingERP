@@ -49,6 +49,20 @@ export const LocaleProvider: React.FC<LocaleProviderProps> = ({ locale, children
     document.documentElement.lang = LOCALE_TAGS[active];
   }, [active]);
 
+  // Remember a visit to a translated page, so someone who reaches /es — by
+  // redirect, by typing it, or from a shared link — keeps landing in that
+  // language on later visits to `/`.
+  //
+  // Only non-default locales set this. If viewing an English page also wrote
+  // the cookie, a Spanish speaker arriving on an English campaign URL would be
+  // pinned to English and never see the Spanish site again. Choosing English
+  // from the footer still pins it explicitly, via switchTo below.
+  useEffect(() => {
+    if (active !== DEFAULT_LOCALE) {
+      document.cookie = `${LOCALE_COOKIE}=${active}; path=/; max-age=31536000; samesite=lax`;
+    }
+  }, [active]);
+
   const value = useMemo<LocaleContextValue>(() => {
     const pathFor = (target: Locale) => localizedPath(location.pathname, target);
 
