@@ -11,7 +11,7 @@ FreshFizz is a state-of-the-art Enterprise Resource Planning (ERP) and Manufactu
 - **AI & Automtion**: Built-in AI engine for demand forecasting and automated order fulfillment
 - **Finance**: Integrated budgeting and spend analysis by department
 ## 🚀 Getting Start
-### Prerequi
+### Prerequ
 - Node.js (v18 or higher
 - np
 
