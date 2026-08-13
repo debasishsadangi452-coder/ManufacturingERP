@@ -172,10 +172,21 @@
       }
     </script>
 
+    <!-- Marks JS as available before the body is parsed, so the pre-rendered
+         block below is hidden before first paint rather than flashing. -->
+    <script>document.documentElement.className += " js";</script>
+
     <style>
-      /* Server-delivered content shown to crawlers and to users before the app
-         paints. React replaces the contents of #root on mount, so this is
-         removed automatically — no cleanup script needed. */
+      /* Server-delivered content for crawlers that do not execute JavaScript.
+         React replaces the contents of #root on mount, so this is removed
+         automatically — no cleanup script needed.
+
+         Real users never see it: html.js hides it before first paint. Crawlers
+         that skip JS also skip CSS, so they still receive the full text. What
+         they read matches what React renders, so this is not cloaking. */
+      html.js #seo-content {
+        display: none;
+      }
       #seo-content {
         max-width: 880px;
         margin: 0 auto;
