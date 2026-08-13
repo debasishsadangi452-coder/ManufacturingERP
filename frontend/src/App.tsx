@@ -11,6 +11,7 @@ import { SubscriptionProvider, useSubscription } from "@/contexts/SubscriptionCo
 import { AIChatbot } from "@/components/ai/AIChatbot";
 import Onboarding from "./pages/Onboarding";
 import Landing from "./pages/Landing";
+import CampaignLanding from "./pages/landing/CampaignLanding";
 import PartnershipLanding from "./pages/PartnershipLanding";
 import Index from "./pages/Index";
 import Production from "./pages/Production";
@@ -212,6 +213,9 @@ const AuthWrapper = () => {
         <Route path="/onboarding" element={<OnboardingRoute><Onboarding /></OnboardingRoute>} />
         <Route path="/quickbooks-onboarding" element={<QBOnboardingRoute><QuickBooksOnboarding /></QBOnboardingRoute>} />
         <Route path="/" element={isAuthenticated ? <ProtectedRoute><Index /></ProtectedRoute> : <Landing />} />
+        {/* Ad-group specific landing pages (see CAMPAIGNS in CampaignLanding) */}
+        <Route path="/erp-for-first-time-buyers" element={<CampaignLanding variant="first-time" />} />
+        <Route path="/replace-legacy-erp" element={<CampaignLanding variant="legacy" />} />
         <Route path="/crm" element={<Navigate to="/" replace />} />
         <Route path="/industries" element={<Navigate to="/" replace />} />
         <Route path="/partnership" element={<PartnershipLanding />} />

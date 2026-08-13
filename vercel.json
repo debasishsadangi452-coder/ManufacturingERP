@@ -4,6 +4,14 @@
   "installCommand": "echo 'skip'",
   "rewrites": [
     {
+      "source": "/erp-for-first-time-buyers",
+      "destination": "/erp-for-first-time-buyers.html"
+    },
+    {
+      "source": "/replace-legacy-erp",
+      "destination": "/replace-legacy-erp.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

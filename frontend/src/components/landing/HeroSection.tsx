@@ -8,11 +8,11 @@ interface HeroSectionProps {
 
 const TypewriterText: React.FC = () => {
   const words = [
-    "Cloud Enterprise ERP Suite",
+    "Manufacturing ERP System",
+    "Distribution & Inventory ERP",
+    "Production Planning Engine",
     "Autonomous Supply Chain",
-    "Real-Time Financial Intelligence",
-    "Predictive Procurement Engine",
-    "Smart Manufacturing Operations"
+    "Real-Time Financial Intelligence"
   ];
 
   const [index, setIndex] = useState(0);
@@ -69,7 +69,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onContactSales }) => {
 
         {/* Lead Tagline */}
         <p className="lead-text max-w-4xl mb-12 text-slate-600 font-normal">
-          Streamline plant management, logistics, automated billing, and predictive procurement with VGT ERP AI — the next-generation autonomous enterprise platform.
+          Run manufacturing, distribution, inventory, purchasing and production planning in one AI-powered ERP. Built for teams on spreadsheets, QuickBooks or no ERP at all — and for those replacing a legacy system.
         </p>
 
         {/* Primary Contact Sales Pill CTA */}
