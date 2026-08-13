@@ -4,10 +4,26 @@
   "installCommand": "echo 'skip'",
   "redirects": [
     {
+      "_comment": "Spanish-preferring browser anywhere in the world. Conditions inside one rule are ANDed, so the country case below is a separate rule to give us OR.",
       "source": "/",
       "destination": "/es",
       "permanent": false,
       "has": [{ "type": "header", "key": "accept-language", "value": "es(-[A-Za-z0-9]+)?([;,].*)?" }],
+      "missing": [
+        { "type": "cookie", "key": "lang" },
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(GPTBot|OAI-SearchBot|ChatGPT-User|Googlebot|bingbot|PerplexityBot|ClaudeBot|Applebot|facebookexternalhit|Twitterbot).*"
+        }
+      ]
+    },
+    {
+      "_comment": "Visitor located in Spain whose browser is not set to Spanish. x-vercel-ip-country is set by Vercel's edge and cannot be spoofed by the client.",
+      "source": "/",
+      "destination": "/es",
+      "permanent": false,
+      "has": [{ "type": "header", "key": "x-vercel-ip-country", "value": "ES" }],
       "missing": [
         { "type": "cookie", "key": "lang" },
         {
