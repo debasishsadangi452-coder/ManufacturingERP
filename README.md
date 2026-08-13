@@ -10,7 +10,7 @@ FreshFizz is a state-of-the-art Enterprise Resource Planning (ERP) and Manufactu
 - **Workforce Management**: Employee scheduling, performance tracking, and self-service port
 - **AI & Automtion**: Built-in AI engine for demand forecasting and automated order fulfillment
 - **Finance**: Integrated budgeting and spend analysis by department
-## 🚀 Getting Started
+## 🚀 Getting Starte
 ### Prerequi
 - Node.js (v18 or higher
 - np
