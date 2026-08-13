@@ -102,7 +102,7 @@ export const IndustryGrid: React.FC = () => {
               <div className="relative h-56 w-full overflow-hidden bg-[#F5F5F7]">
                 <img
                   src={ind.image}
-                  alt={ind.name}
+                  alt={`VGT ERP AI for ${ind.name} — AI-powered ERP for the ${ind.name.toLowerCase()} industry`}
                   className="w-full h-full object-cover block"
                 />
               </div>

@@ -46,7 +46,7 @@ export const LaptopMockup: React.FC<LaptopMockupProps> = ({
           <div className="relative w-full bg-slate-950 overflow-hidden flex items-center justify-center">
             <img
               src={initialImage}
-              alt="VGT ERP AI Operations Dashboard on 5K Monitor Display"
+              alt="VGT ERP AI dashboard showing inventory, purchasing and production planning for manufacturing"
               className="w-full h-auto object-contain block transition-all duration-500 group-hover:scale-[1.005]"
             />
 

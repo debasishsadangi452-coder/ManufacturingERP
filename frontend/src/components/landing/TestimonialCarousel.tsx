@@ -104,7 +104,7 @@ export const TestimonialCarousel: React.FC = () => {
             <div className="flex items-center gap-4 pt-6 border-t border-[#F0F0F0] w-full justify-center">
               <img
                 src={current.avatar}
-                alt={current.author}
+                alt={`${current.author}, ${current.role}, VGT ERP AI customer`}
                 className="w-16 h-16 rounded-full object-cover ring-4 ring-[#0066CC]/20"
               />
               <div className="text-left">

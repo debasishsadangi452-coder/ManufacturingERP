@@ -146,7 +146,7 @@ export const ShowcaseDashboard: React.FC = () => {
                   <div className="relative rounded-2xl overflow-hidden border border-white/15 shadow-2xl group">
                     <img
                       src="/images/crm_dashboard_mockup.png"
-                      alt="CRM Executive Dashboard"
+                      alt="VGT ERP AI CRM dashboard tracking quotations, sales orders and win probability"
                       className="w-full h-56 sm:h-64 object-cover object-top group-hover:scale-[1.02] transition duration-500"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#1D1D1F] via-transparent to-transparent"></div>
@@ -186,7 +186,7 @@ export const ShowcaseDashboard: React.FC = () => {
                   <div className="relative rounded-2xl overflow-hidden border border-white/15 shadow-2xl">
                     <img
                       src="/images/erp_ai_operations.png"
-                      alt="AI Operations"
+                      alt="VGT ERP AI operations screen with demand forecasting and predictive inventory alerts"
                       className="w-full h-56 object-cover object-top"
                     />
                   </div>
@@ -201,7 +201,7 @@ export const ShowcaseDashboard: React.FC = () => {
                   <div className="relative rounded-2xl overflow-hidden border border-white/15 shadow-2xl">
                     <img
                       src="/images/erp_autonomous_invoicing_vgt.png"
-                      alt="Autonomous Invoicing"
+                      alt="VGT ERP AI automated billing screen generating invoices from dispatched sales orders"
                       className="w-full h-56 object-cover object-top"
                     />
                   </div>
@@ -216,7 +216,7 @@ export const ShowcaseDashboard: React.FC = () => {
                   <div className="relative rounded-2xl overflow-hidden border border-white/15 shadow-2xl">
                     <img
                       src="/images/erp_operations_dashboard.png"
-                      alt="Operations Dashboard"
+                      alt="VGT ERP AI operations dashboard with real-time production, stock and dispatch visibility"
                       className="w-full h-56 object-cover object-top"
                     />
                   </div>

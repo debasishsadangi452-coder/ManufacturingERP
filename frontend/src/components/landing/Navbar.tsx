@@ -72,7 +72,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         >
           <img
             src="/images/logo.png"
-            alt="VGT ERP AI"
+            alt="VGT ERP AI logo"
             className="h-9 w-auto object-contain rounded-lg shadow-xs"
           />
           <span className="text-xl font-extrabold tracking-tight text-[#1D1D1F] font-display flex items-center gap-1.5">

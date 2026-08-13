@@ -141,7 +141,7 @@ export const FeatureTabs: React.FC<{ onOpenContact: () => void }> = ({ onOpenCon
                   <div className="relative w-full bg-slate-950 overflow-hidden flex items-center justify-center">
                     <img
                       src={block.image}
-                      alt={block.title}
+                      alt={`VGT ERP AI screen: ${block.title}`}
                       className="w-full h-auto object-contain block group-hover:scale-[1.01] transition-transform duration-500"
                     />
                   </div>

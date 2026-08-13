@@ -11,7 +11,7 @@ export const Footer: React.FC = () => {
           {/* Brand Column */}
           <div className="lg:col-span-2 space-y-4">
             <a href="#home" className="flex items-center gap-2.5">
-              <img src="/images/logo.png" alt="VGT ERP AI" className="h-7 w-auto object-contain rounded-md" />
+              <img src="/images/logo.png" alt="VGT ERP AI logo" className="h-7 w-auto object-contain rounded-md" />
               <span className="text-base font-semibold tracking-tight text-[#1D1D1F] font-display">
                 VGT ERP <span className="text-[#0066CC]">AI</span>
               </span>

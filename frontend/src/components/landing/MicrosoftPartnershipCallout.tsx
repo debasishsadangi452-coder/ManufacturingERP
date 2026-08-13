@@ -30,7 +30,7 @@ export const MicrosoftPartnershipCallout: React.FC = () => {
                 key={idx}
                 className="flex items-center gap-3 px-5 py-3 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:border-[#0066CC]/50 hover:shadow-md transition-all duration-300 group cursor-pointer"
               >
-                <img src={logo.icon} alt={logo.name} className="h-6 w-auto object-contain" />
+                <img src={logo.icon} alt={`${logo.name} logo`} className="h-6 w-auto object-contain" />
                 <span className="text-xs font-bold text-slate-800 group-hover:text-[#0066CC] transition-colors">
                   {logo.name}
                 </span>
@@ -80,7 +80,7 @@ export const MicrosoftPartnershipCallout: React.FC = () => {
               <div className="relative rounded-2xl overflow-hidden border border-slate-200 shadow-xl bg-white group hover:shadow-2xl transition-all duration-500">
                 <img
                   src="/images/microsoft_dynamics_user.png"
-                  alt="Enterprise Manager using Microsoft Dynamics 365 & Azure AI"
+                  alt="Operations manager using VGT ERP AI alongside Microsoft Dynamics 365 and Azure AI"
                   className="w-full h-auto object-cover block group-hover:scale-[1.02] transition-transform duration-500"
                 />
               </div>

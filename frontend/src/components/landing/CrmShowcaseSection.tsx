@@ -48,7 +48,7 @@ export const CrmShowcaseSection: React.FC<{ onOpenTrial: () => void }> = ({ onOp
               <div className="rounded-2xl overflow-hidden border border-slate-200/80 shadow-2xl bg-slate-900">
                 <img
                   src="/images/crm_dashboard_mockup.png"
-                  alt="VGT Autonomous CRM Dashboard"
+                  alt="VGT ERP AI CRM dashboard showing quotation to dispatch in one thread with reorder nudges"
                   className="w-full h-auto object-cover group-hover:scale-103 transition-transform duration-700"
                 />
               </div>

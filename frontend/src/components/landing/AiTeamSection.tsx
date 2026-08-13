@@ -229,7 +229,7 @@ export const AiTeamSection: React.FC<{ onShowToast: (msg: string) => void }> = (
             <div className="relative w-full bg-slate-950 overflow-hidden flex items-center justify-center">
               <img
                 src="/images/ai team.png"
-                alt="VGT ERP AI Team Operations Centre"
+                alt="VGT ERP AI copilot agents working across production, inventory, procurement and finance"
                 className="w-full h-auto object-contain block group-hover:scale-[1.005] transition-transform duration-500"
               />
             </div>

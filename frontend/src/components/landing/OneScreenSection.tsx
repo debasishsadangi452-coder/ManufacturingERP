@@ -74,7 +74,7 @@ export const OneScreenSection: React.FC = () => {
             <div className="bg-white rounded-b-2xl overflow-hidden shadow-inner">
               <img
                 src="/images/vgt_human_intelligence_dashboard.png"
-                alt="VGT ERP AI Human Intelligence & Workforce Operational Readiness Command Centre"
+                alt="VGT ERP AI workforce dashboard showing shift planning, productivity analytics and skill-based allocation"
                 className="w-full h-auto object-contain block transition-transform duration-700 group-hover:scale-[1.01]"
               />
             </div>
