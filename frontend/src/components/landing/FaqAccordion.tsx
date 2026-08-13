@@ -78,8 +78,11 @@ export const FaqAccordion: React.FC = () => {
     }
   };
 
+  // overflow-x-clip, not overflow-hidden: `hidden` makes the section a scroll
+  // container and silently breaks position:sticky on the left column, while
+  // `clip` still contains the decorative glows.
   return (
-    <section id="faq" className="w-full py-24 sm:py-32 bg-white relative overflow-hidden scroll-mt-20">
+    <section id="faq" className="w-full py-24 sm:py-32 bg-white relative overflow-x-clip scroll-mt-20">
       {/* Lustrous edge glows */}
       <div className="absolute top-10 left-0 -translate-x-1/2 w-[260px] h-[260px] bg-[radial-gradient(circle,rgba(129,140,248,0.25)_0%,rgba(244,114,182,0.08)_45%,transparent_75%)] blur-[70px] rounded-full pointer-events-none z-0" />
       <div className="absolute bottom-10 right-0 translate-x-1/2 w-[260px] h-[260px] bg-[radial-gradient(circle,rgba(244,114,182,0.25)_0%,rgba(232,121,249,0.12)_45%,transparent_75%)] blur-[70px] rounded-full pointer-events-none z-0" />
@@ -89,8 +92,10 @@ export const FaqAccordion: React.FC = () => {
         {/* Left & Right 2-Column Grid Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
           
-          {/* LEFT COLUMN: Sticky Header & Enterprise Support Card (5 Cols) */}
-          <div className="lg:col-span-5 lg:sticky lg:top-28 space-y-8">
+          {/* LEFT COLUMN: Sticky Header & Enterprise Support Card (5 Cols).
+              self-start keeps it top-aligned with the right column instead of
+              stretching to full grid-row height, which sticky needs to travel. */}
+          <div className="lg:col-span-5 lg:sticky lg:top-28 lg:self-start space-y-8">
             <div>
               <span className="text-xs font-bold uppercase tracking-widest text-[#0066CC] bg-blue-50 px-4 py-1.5 rounded-full border border-blue-200 mb-6 inline-flex items-center gap-2">
                 <Sparkles className="w-3.5 h-3.5" /> FREQUENTLY ASKED QUESTIONS

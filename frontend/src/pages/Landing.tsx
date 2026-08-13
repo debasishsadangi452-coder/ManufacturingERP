@@ -19,6 +19,7 @@ import { FaqAccordion } from "@/components/landing/FaqAccordion";
 import { ContactCtaSection } from "@/components/landing/ContactCtaSection";
 import { Footer } from "@/components/landing/Footer";
 import { Toast } from "@/components/landing/Toast";
+import { WhatsAppWidget } from "@/components/landing/WhatsAppWidget";
 
 const Landing = () => {
   const navigate = useNavigate();
@@ -98,6 +99,7 @@ const Landing = () => {
       <Footer />
 
       <Toast message={toast} onClose={() => setToast(null)} />
+      <WhatsAppWidget />
     </div>
   );
 };
