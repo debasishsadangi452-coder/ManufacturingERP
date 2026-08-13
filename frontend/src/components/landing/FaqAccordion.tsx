@@ -10,6 +10,30 @@ interface FaqItem {
 export const FaqAccordion: React.FC = () => {
   const faqs: FaqItem[] = [
     {
+      id: 'faq-no-erp',
+      question: 'What is the best ERP for a manufacturing business with no ERP yet?',
+      answer:
+        'If you are running on spreadsheets, QuickBooks, paper or WhatsApp today, the right first ERP is one that imports what you already have and goes live in stages. VGT ERP AI needs no existing ERP to start: we import items, BOMs, vendors, customers and opening balances, then take the highest-pain module live in 2 to 4 weeks while the rest is configured.',
+    },
+    {
+      id: 'faq-spreadsheets',
+      question: 'Can I replace spreadsheets and QuickBooks with one system?',
+      answer:
+        'Yes. Inventory, purchasing, production planning, sales, dispatch and finance run in a single system, so the same order is never typed three times. Finance includes QuickBooks onboarding and sync, so you can move across without abandoning your accounting history or re-keying years of data.',
+    },
+    {
+      id: 'faq-alternative',
+      question: 'Is there an easier alternative to NetSuite, SAP Business One or Odoo?',
+      answer:
+        'VGT ERP AI is designed as a lighter-weight alternative for businesses that do not want a multi-year implementation. Pilot deployments run 2 to 4 weeks against the 12 to 24 months a traditional suite often takes, typical ROI lands in 12 to 24 months rather than 2 to 4 years, and AI forecasting, anomaly detection and recommendations are built into every module instead of sold as a separate analytics product.',
+    },
+    {
+      id: 'faq-ai-native',
+      question: 'How is an AI-native ERP different from a traditional ERP with AI added on?',
+      answer:
+        'A traditional ERP stores data, standardises process and generates reports, then leaves your team to interpret them. VGT ERP AI predicts demand, recommends purchase quantities, flags anomalies and answers plain-language questions from inside the module you are already working in — so decisions take minutes rather than hours or days.',
+    },
+    {
       id: 'faq-1',
       question: 'How does VGT ERP AI integrate with existing SAP or Microsoft Dynamics deployments?',
       answer:
@@ -41,7 +65,7 @@ export const FaqAccordion: React.FC = () => {
     },
   ];
 
-  const [openId, setOpenId] = useState<string>('faq-1');
+  const [openId, setOpenId] = useState<string>('faq-no-erp');
 
   const toggleFaq = (id: string) => {
     setOpenId(openId === id ? '' : id);
@@ -78,7 +102,8 @@ export const FaqAccordion: React.FC = () => {
                 </span>
               </h2>
               <p className="text-slate-600 text-base sm:text-lg leading-relaxed font-normal">
-                Answers to common technical, compliance, deployment, and integration questions for enterprise operations teams.
+                Answers for first-time ERP buyers moving off spreadsheets and QuickBooks, for teams replacing a legacy
+                system, and for the technical, compliance and deployment questions that follow.
               </p>
             </div>
 

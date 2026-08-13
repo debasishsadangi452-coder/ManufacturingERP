@@ -4,6 +4,8 @@ import { Navbar } from "@/components/landing/Navbar";
 import { CampaignHero } from "@/components/landing/CampaignHero";
 import { IndustryStrip } from "@/components/landing/IndustryStrip";
 import { StartingPointsSection } from "@/components/landing/StartingPointsSection";
+import { ProblemSection } from "@/components/landing/ProblemSection";
+import { WhoItsForSection } from "@/components/landing/WhoItsForSection";
 import { WhyVgtSection } from "@/components/landing/WhyVgtSection";
 import { ErpComparisonSection } from "@/components/landing/ErpComparisonSection";
 import { OneScreenSection } from "@/components/landing/OneScreenSection";
@@ -163,6 +165,8 @@ const CampaignLanding = ({ variant }: CampaignLandingProps) => {
       />
       <IndustryStrip />
       <StartingPointsSection />
+      <ProblemSection />
+      <WhoItsForSection />
       <WhyVgtSection />
       <ErpComparisonSection />
       <OneScreenSection />

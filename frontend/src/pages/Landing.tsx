@@ -4,6 +4,8 @@ import { Navbar } from "@/components/landing/Navbar";
 import { HeroSection } from "@/components/landing/HeroSection";
 import { IndustryStrip } from "@/components/landing/IndustryStrip";
 import { StartingPointsSection } from "@/components/landing/StartingPointsSection";
+import { ProblemSection } from "@/components/landing/ProblemSection";
+import { WhoItsForSection } from "@/components/landing/WhoItsForSection";
 import { WhyVgtSection } from "@/components/landing/WhyVgtSection";
 import { ErpComparisonSection } from "@/components/landing/ErpComparisonSection";
 import { OneScreenSection } from "@/components/landing/OneScreenSection";
@@ -79,6 +81,8 @@ const Landing = () => {
       <HeroSection onContactSales={scrollToContact} />
       <IndustryStrip />
       <StartingPointsSection />
+      <ProblemSection />
+      <WhoItsForSection />
       <WhyVgtSection />
       <ErpComparisonSection />
       <OneScreenSection />
