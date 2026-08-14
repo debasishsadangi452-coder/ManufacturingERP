@@ -34,6 +34,10 @@ export default defineConfig(({ mode }) => ({
         esMxMain: path.resolve(__dirname, "es-mx/index.html"),
         esMxFirstTimeErp: path.resolve(__dirname, "es-mx/erp-for-first-time-buyers.html"),
         esMxReplaceLegacyErp: path.resolve(__dirname, "es-mx/replace-legacy-erp.html"),
+        // Japanese
+        jaMain: path.resolve(__dirname, "ja/index.html"),
+        jaFirstTimeErp: path.resolve(__dirname, "ja/erp-for-first-time-buyers.html"),
+        jaReplaceLegacyErp: path.resolve(__dirname, "ja/replace-legacy-erp.html"),
       },
     },
   },

@@ -2,6 +2,25 @@
   "redirects": [
     {
       "source": "/",
+      "destination": "/ja",
+      "permanent": false,
+      "has": [
+        {
+          "type": "cookie",
+          "key": "lang",
+          "value": "ja"
+        }
+      ],
+      "missing": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(GPTBot|OAI-SearchBot|ChatGPT-User|Googlebot|bingbot|PerplexityBot|ClaudeBot|Applebot|facebookexternalhit|Twitterbot).*"
+        }
+      ]
+    },
+    {
+      "source": "/",
       "destination": "/es-mx",
       "permanent": false,
       "has": [
@@ -31,6 +50,29 @@
         }
       ],
       "missing": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(GPTBot|OAI-SearchBot|ChatGPT-User|Googlebot|bingbot|PerplexityBot|ClaudeBot|Applebot|facebookexternalhit|Twitterbot).*"
+        }
+      ]
+    },
+    {
+      "source": "/",
+      "destination": "/ja",
+      "permanent": false,
+      "has": [
+        {
+          "type": "header",
+          "key": "accept-language",
+          "value": "ja(-[A-Za-z0-9]+)?([;,].*)?"
+        }
+      ],
+      "missing": [
+        {
+          "type": "cookie",
+          "key": "lang"
+        },
         {
           "type": "header",
           "key": "user-agent",
@@ -70,6 +112,29 @@
           "type": "header",
           "key": "accept-language",
           "value": "es(-[A-Za-z0-9]+)?([;,].*)?"
+        }
+      ],
+      "missing": [
+        {
+          "type": "cookie",
+          "key": "lang"
+        },
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(GPTBot|OAI-SearchBot|ChatGPT-User|Googlebot|bingbot|PerplexityBot|ClaudeBot|Applebot|facebookexternalhit|Twitterbot).*"
+        }
+      ]
+    },
+    {
+      "source": "/",
+      "destination": "/ja",
+      "permanent": false,
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "JP"
         }
       ],
       "missing": [
@@ -139,6 +204,22 @@
     {
       "source": "/replace-legacy-erp",
       "destination": "/replace-legacy-erp.html"
+    },
+    {
+      "source": "/ja",
+      "destination": "/ja/index.html"
+    },
+    {
+      "source": "/ja/erp-for-first-time-buyers",
+      "destination": "/ja/erp-for-first-time-buyers.html"
+    },
+    {
+      "source": "/ja/replace-legacy-erp",
+      "destination": "/ja/replace-legacy-erp.html"
+    },
+    {
+      "source": "/ja/(.*)",
+      "destination": "/ja/index.html"
     },
     {
       "source": "/es-mx",

@@ -18,7 +18,7 @@
  * informe/reporte, expedición/embarque. Shipping one variant to both markets
  * reads as foreign to whichever audience did not get its own.
  */
-export const LOCALES = ['en', 'es', 'es-mx'] as const;
+export const LOCALES = ['en', 'es', 'es-mx', 'ja'] as const;
 
 export type Locale = (typeof LOCALES)[number];
 
@@ -31,6 +31,7 @@ export const LOCALE_LABELS: Record<Locale, string> = {
   en: 'English',
   es: 'Español (España)',
   'es-mx': 'Español (México)',
+  ja: '日本語',
 };
 
 /** BCP 47 tags used for the `lang` attribute and hreflang annotations. */
@@ -38,6 +39,7 @@ export const LOCALE_TAGS: Record<Locale, string> = {
   en: 'en',
   es: 'es',
   'es-mx': 'es-MX',
+  ja: 'ja',
 };
 
 export const SITE_ORIGIN = 'https://erp.venusglobaltech.com';
