@@ -38,6 +38,10 @@ export default defineConfig(({ mode }) => ({
         jaMain: path.resolve(__dirname, "ja/index.html"),
         jaFirstTimeErp: path.resolve(__dirname, "ja/erp-for-first-time-buyers.html"),
         jaReplaceLegacyErp: path.resolve(__dirname, "ja/replace-legacy-erp.html"),
+        // Korean
+        koMain: path.resolve(__dirname, "ko/index.html"),
+        koFirstTimeErp: path.resolve(__dirname, "ko/erp-for-first-time-buyers.html"),
+        koReplaceLegacyErp: path.resolve(__dirname, "ko/replace-legacy-erp.html"),
       },
     },
   },

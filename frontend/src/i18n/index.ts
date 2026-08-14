@@ -19,3 +19,4 @@ export { en } from './en';
 export { es } from './es';
 export { esMX } from './esMX';
 export { ja } from './ja';
+export { ko } from './ko';

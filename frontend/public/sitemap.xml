@@ -8,6 +8,7 @@
     <xhtml:link rel="alternate" hreflang="es-ES" href="https://erp.venusglobaltech.com/es"/>
     <xhtml:link rel="alternate" hreflang="es-MX" href="https://erp.venusglobaltech.com/es-mx"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://erp.venusglobaltech.com/ja"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://erp.venusglobaltech.com/ko"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://erp.venusglobaltech.com/"/>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
@@ -19,6 +20,7 @@
     <xhtml:link rel="alternate" hreflang="es-ES" href="https://erp.venusglobaltech.com/es"/>
     <xhtml:link rel="alternate" hreflang="es-MX" href="https://erp.venusglobaltech.com/es-mx"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://erp.venusglobaltech.com/ja"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://erp.venusglobaltech.com/ko"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://erp.venusglobaltech.com/"/>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
@@ -30,6 +32,7 @@
     <xhtml:link rel="alternate" hreflang="es-ES" href="https://erp.venusglobaltech.com/es"/>
     <xhtml:link rel="alternate" hreflang="es-MX" href="https://erp.venusglobaltech.com/es-mx"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://erp.venusglobaltech.com/ja"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://erp.venusglobaltech.com/ko"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://erp.venusglobaltech.com/"/>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
@@ -41,6 +44,19 @@
     <xhtml:link rel="alternate" hreflang="es-ES" href="https://erp.venusglobaltech.com/es"/>
     <xhtml:link rel="alternate" hreflang="es-MX" href="https://erp.venusglobaltech.com/es-mx"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://erp.venusglobaltech.com/ja"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://erp.venusglobaltech.com/ko"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://erp.venusglobaltech.com/"/>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://erp.venusglobaltech.com/ko</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://erp.venusglobaltech.com/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://erp.venusglobaltech.com/es"/>
+    <xhtml:link rel="alternate" hreflang="es-ES" href="https://erp.venusglobaltech.com/es"/>
+    <xhtml:link rel="alternate" hreflang="es-MX" href="https://erp.venusglobaltech.com/es-mx"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://erp.venusglobaltech.com/ja"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://erp.venusglobaltech.com/ko"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://erp.venusglobaltech.com/"/>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
@@ -52,6 +68,7 @@
     <xhtml:link rel="alternate" hreflang="es-ES" href="https://erp.venusglobaltech.com/es/erp-for-first-time-buyers"/>
     <xhtml:link rel="alternate" hreflang="es-MX" href="https://erp.venusglobaltech.com/es-mx/erp-for-first-time-buyers"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://erp.venusglobaltech.com/ja/erp-for-first-time-buyers"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://erp.venusglobaltech.com/ko/erp-for-first-time-buyers"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://erp.venusglobaltech.com/erp-for-first-time-buyers"/>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
@@ -63,6 +80,7 @@
     <xhtml:link rel="alternate" hreflang="es-ES" href="https://erp.venusglobaltech.com/es/erp-for-first-time-buyers"/>
     <xhtml:link rel="alternate" hreflang="es-MX" href="https://erp.venusglobaltech.com/es-mx/erp-for-first-time-buyers"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://erp.venusglobaltech.com/ja/erp-for-first-time-buyers"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://erp.venusglobaltech.com/ko/erp-for-first-time-buyers"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://erp.venusglobaltech.com/erp-for-first-time-buyers"/>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
@@ -74,6 +92,7 @@
     <xhtml:link rel="alternate" hreflang="es-ES" href="https://erp.venusglobaltech.com/es/erp-for-first-time-buyers"/>
     <xhtml:link rel="alternate" hreflang="es-MX" href="https://erp.venusglobaltech.com/es-mx/erp-for-first-time-buyers"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://erp.venusglobaltech.com/ja/erp-for-first-time-buyers"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://erp.venusglobaltech.com/ko/erp-for-first-time-buyers"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://erp.venusglobaltech.com/erp-for-first-time-buyers"/>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
@@ -85,6 +104,19 @@
     <xhtml:link rel="alternate" hreflang="es-ES" href="https://erp.venusglobaltech.com/es/erp-for-first-time-buyers"/>
     <xhtml:link rel="alternate" hreflang="es-MX" href="https://erp.venusglobaltech.com/es-mx/erp-for-first-time-buyers"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://erp.venusglobaltech.com/ja/erp-for-first-time-buyers"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://erp.venusglobaltech.com/ko/erp-for-first-time-buyers"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://erp.venusglobaltech.com/erp-for-first-time-buyers"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://erp.venusglobaltech.com/ko/erp-for-first-time-buyers</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://erp.venusglobaltech.com/erp-for-first-time-buyers"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://erp.venusglobaltech.com/es/erp-for-first-time-buyers"/>
+    <xhtml:link rel="alternate" hreflang="es-ES" href="https://erp.venusglobaltech.com/es/erp-for-first-time-buyers"/>
+    <xhtml:link rel="alternate" hreflang="es-MX" href="https://erp.venusglobaltech.com/es-mx/erp-for-first-time-buyers"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://erp.venusglobaltech.com/ja/erp-for-first-time-buyers"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://erp.venusglobaltech.com/ko/erp-for-first-time-buyers"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://erp.venusglobaltech.com/erp-for-first-time-buyers"/>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
@@ -96,6 +128,7 @@
     <xhtml:link rel="alternate" hreflang="es-ES" href="https://erp.venusglobaltech.com/es/replace-legacy-erp"/>
     <xhtml:link rel="alternate" hreflang="es-MX" href="https://erp.venusglobaltech.com/es-mx/replace-legacy-erp"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://erp.venusglobaltech.com/ja/replace-legacy-erp"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://erp.venusglobaltech.com/ko/replace-legacy-erp"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://erp.venusglobaltech.com/replace-legacy-erp"/>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
@@ -107,6 +140,7 @@
     <xhtml:link rel="alternate" hreflang="es-ES" href="https://erp.venusglobaltech.com/es/replace-legacy-erp"/>
     <xhtml:link rel="alternate" hreflang="es-MX" href="https://erp.venusglobaltech.com/es-mx/replace-legacy-erp"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://erp.venusglobaltech.com/ja/replace-legacy-erp"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://erp.venusglobaltech.com/ko/replace-legacy-erp"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://erp.venusglobaltech.com/replace-legacy-erp"/>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
@@ -118,6 +152,7 @@
     <xhtml:link rel="alternate" hreflang="es-ES" href="https://erp.venusglobaltech.com/es/replace-legacy-erp"/>
     <xhtml:link rel="alternate" hreflang="es-MX" href="https://erp.venusglobaltech.com/es-mx/replace-legacy-erp"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://erp.venusglobaltech.com/ja/replace-legacy-erp"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://erp.venusglobaltech.com/ko/replace-legacy-erp"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://erp.venusglobaltech.com/replace-legacy-erp"/>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
@@ -129,6 +164,19 @@
     <xhtml:link rel="alternate" hreflang="es-ES" href="https://erp.venusglobaltech.com/es/replace-legacy-erp"/>
     <xhtml:link rel="alternate" hreflang="es-MX" href="https://erp.venusglobaltech.com/es-mx/replace-legacy-erp"/>
     <xhtml:link rel="alternate" hreflang="ja" href="https://erp.venusglobaltech.com/ja/replace-legacy-erp"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://erp.venusglobaltech.com/ko/replace-legacy-erp"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://erp.venusglobaltech.com/replace-legacy-erp"/>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://erp.venusglobaltech.com/ko/replace-legacy-erp</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://erp.venusglobaltech.com/replace-legacy-erp"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://erp.venusglobaltech.com/es/replace-legacy-erp"/>
+    <xhtml:link rel="alternate" hreflang="es-ES" href="https://erp.venusglobaltech.com/es/replace-legacy-erp"/>
+    <xhtml:link rel="alternate" hreflang="es-MX" href="https://erp.venusglobaltech.com/es-mx/replace-legacy-erp"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://erp.venusglobaltech.com/ja/replace-legacy-erp"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://erp.venusglobaltech.com/ko/replace-legacy-erp"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://erp.venusglobaltech.com/replace-legacy-erp"/>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
