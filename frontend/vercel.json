@@ -40,6 +40,25 @@
     },
     {
       "source": "/",
+      "destination": "/pt-br",
+      "permanent": false,
+      "has": [
+        {
+          "type": "cookie",
+          "key": "lang",
+          "value": "pt-br"
+        }
+      ],
+      "missing": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(GPTBot|OAI-SearchBot|ChatGPT-User|Googlebot|bingbot|PerplexityBot|ClaudeBot|Applebot|facebookexternalhit|Twitterbot).*"
+        }
+      ]
+    },
+    {
+      "source": "/",
       "destination": "/es-mx",
       "permanent": false,
       "has": [
@@ -108,6 +127,29 @@
           "type": "header",
           "key": "accept-language",
           "value": "ja(-[A-Za-z0-9]+)?([;,].*)?"
+        }
+      ],
+      "missing": [
+        {
+          "type": "cookie",
+          "key": "lang"
+        },
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(GPTBot|OAI-SearchBot|ChatGPT-User|Googlebot|bingbot|PerplexityBot|ClaudeBot|Applebot|facebookexternalhit|Twitterbot).*"
+        }
+      ]
+    },
+    {
+      "source": "/",
+      "destination": "/pt-br",
+      "permanent": false,
+      "has": [
+        {
+          "type": "header",
+          "key": "accept-language",
+          "value": "pt(-[A-Za-z0-9]+)?([;,].*)?"
         }
       ],
       "missing": [
@@ -216,6 +258,29 @@
     },
     {
       "source": "/",
+      "destination": "/pt-br",
+      "permanent": false,
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "BR|PT|AO|MZ"
+        }
+      ],
+      "missing": [
+        {
+          "type": "cookie",
+          "key": "lang"
+        },
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(GPTBot|OAI-SearchBot|ChatGPT-User|Googlebot|bingbot|PerplexityBot|ClaudeBot|Applebot|facebookexternalhit|Twitterbot).*"
+        }
+      ]
+    },
+    {
+      "source": "/",
       "destination": "/es-mx",
       "permanent": false,
       "has": [
@@ -301,6 +366,22 @@
     {
       "source": "/ja/(.*)",
       "destination": "/ja/index.html"
+    },
+    {
+      "source": "/pt-br",
+      "destination": "/pt-br/index.html"
+    },
+    {
+      "source": "/pt-br/erp-for-first-time-buyers",
+      "destination": "/pt-br/erp-for-first-time-buyers.html"
+    },
+    {
+      "source": "/pt-br/replace-legacy-erp",
+      "destination": "/pt-br/replace-legacy-erp.html"
+    },
+    {
+      "source": "/pt-br/(.*)",
+      "destination": "/pt-br/index.html"
     },
     {
       "source": "/es-mx",

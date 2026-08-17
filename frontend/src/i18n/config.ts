@@ -18,7 +18,7 @@
  * informe/reporte, expedición/embarque. Shipping one variant to both markets
  * reads as foreign to whichever audience did not get its own.
  */
-export const LOCALES = ['en', 'es', 'es-mx', 'ja', 'ko'] as const;
+export const LOCALES = ['en', 'es', 'es-mx', 'pt-br', 'ja', 'ko'] as const;
 
 export type Locale = (typeof LOCALES)[number];
 
@@ -31,6 +31,7 @@ export const LOCALE_LABELS: Record<Locale, string> = {
   en: 'English',
   es: 'Español (España)',
   'es-mx': 'Español (México)',
+  'pt-br': 'Português (Brasil)',
   ja: '日本語',
   ko: '한국어',
 };
@@ -40,6 +41,7 @@ export const LOCALE_TAGS: Record<Locale, string> = {
   en: 'en',
   es: 'es',
   'es-mx': 'es-MX',
+  'pt-br': 'pt-BR',
   ja: 'ja',
   ko: 'ko',
 };

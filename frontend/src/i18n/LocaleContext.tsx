@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { en } from './en';
 import { es } from './es';
 import { esMX } from './esMX';
+import { ptBR } from './ptBR';
 import { ja } from './ja';
 import { ko } from './ko';
 import type { LandingContent } from './types';
@@ -19,6 +20,7 @@ const CONTENT: Record<Locale, LandingContent> = {
   en: en as unknown as LandingContent,
   es,
   'es-mx': esMX,
+  'pt-br': ptBR,
   ja,
   ko,
 };
