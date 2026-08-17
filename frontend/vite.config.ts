@@ -38,6 +38,10 @@ export default defineConfig(({ mode }) => ({
         ptBrMain: path.resolve(__dirname, "pt-br/index.html"),
         ptBrFirstTimeErp: path.resolve(__dirname, "pt-br/erp-for-first-time-buyers.html"),
         ptBrReplaceLegacyErp: path.resolve(__dirname, "pt-br/replace-legacy-erp.html"),
+        // French
+        frMain: path.resolve(__dirname, "fr/index.html"),
+        frFirstTimeErp: path.resolve(__dirname, "fr/erp-for-first-time-buyers.html"),
+        frReplaceLegacyErp: path.resolve(__dirname, "fr/replace-legacy-erp.html"),
         // Japanese
         jaMain: path.resolve(__dirname, "ja/index.html"),
         jaFirstTimeErp: path.resolve(__dirname, "ja/erp-for-first-time-buyers.html"),

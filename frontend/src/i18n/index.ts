@@ -19,5 +19,6 @@ export { en } from './en';
 export { es } from './es';
 export { esMX } from './esMX';
 export { ptBR } from './ptBR';
+export { fr } from './fr';
 export { ja } from './ja';
 export { ko } from './ko';
