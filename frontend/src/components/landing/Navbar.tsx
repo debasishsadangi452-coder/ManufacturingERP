@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Menu, X, ArrowRight, ShieldCheck } from 'lucide-react';
 import { useContent } from '@/i18n';
+import { LanguageSwitcher } from './LanguageSwitcher';
 
 interface NavbarProps {
   onOpenContact: () => void;
@@ -102,10 +103,11 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Action Buttons */}
         <div className="hidden sm:flex items-center gap-3">
-          {/* Language switching lives in the footer, not here — a row of
-              per-language buttons in the navbar does not scale once more
-              locales are added, and the Accept-Language redirect already puts
-              most visitors in the right language on arrival. */}
+          {/* A dropdown, not a row of per-language buttons — that does not
+              scale past two locales. Detection puts most visitors in the right
+              language, but whoever it guesses wrong for needs an obvious way
+              out without scrolling to the footer. */}
+          <LanguageSwitcher />
 
           {/* Contact Sales Primary CTA */}
           <button
@@ -153,6 +155,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
 
             <div className="h-px bg-slate-200 my-2" />
+
+            <LanguageSwitcher compact />
 
             <button
               onClick={() => {
