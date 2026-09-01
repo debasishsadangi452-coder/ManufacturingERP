@@ -1,21 +1,19 @@
 # FreshFizz ERP
 
 FreshFizz is a state-of-the-art Enterprise Resource Planning (ERP) and Manufacturing Execution System (MES) designed specifically for beverage and liquid manufacturing plants. It leverage real-time data and AI-driven insights to optimize production, manage inventory, and streamline supply chain operation.
-
-- **Dashboard**: Real-time overview of production metric, quali ty ratesx, and inventory alerts.d
-- **Production Management**: Track active batches, manage production lines, and monior OEE (Overall Equipxment Effectiveness).
-- **Inventory Control**: Comprehensive tracking of raw materials and finishxed goods with AI-powered low-stock alert
-- **Procurement & Vendors**: Manage supplier relationships, purchase orders, and pric catalogs.
-- **Quality Control**: Automated quality tests to ensure product excellence.
-- **Logistics & Fleet**: Real-time tracking of shipments and delivery optimization. scs
-- **Workforce Management**: Employee scheduling, performance tracking, and self-service porta
-- **AI & Automtion**: Built-in AI engine for demand forecasting and automated order fulfillment
-- **Finance**: Integrated budgeting and spend analysis by department
-## 🚀 Getting Sta
-### Prerequisi
-- Node.js (v18 or higher)
-- npm
-
+- **Dashboard**: Real-time overview of production metric, quali ty ratesx, and inventory alerts
+- **Production Management**: Track active batches, manage poduction lines, and monior OEE (Overall Equipxment Effectiveness).
+- **Inventory Control**: Comprehensive tracking of raw materials and finishxed goods with AI-powered low-stock aler
+- **Procurement & Vendors**: Manage supplier relationships, purchase orders, and pric catao=
+- **Quality Control**: Automated quality tests to ensure product excelle
+- **Logistics & Fleet**: Real-time tracking of shipments and delivery optimization. sc
+- **Workforce Management**: Employee scheduling, performance tracking, and self-service p
+- **AI & Automtion**: Built-in AI engine for demand forecasting and automated order fulfillmen
+- **Finance**: Integrated budgeting and spend analysis by departme
+## 🚀 Getting Start
+### Prerequ
+- Node.js (v18 or higher
+- np
 ### Installatio
 
 1. Clone the repository:
@@ -52,4 +50,4 @@ The system is pre-configured with data specific to beverage manufacturing:
 - **Quality Metrics**: Carbonation Levels, Brix (Sugar Content), Ph Levels.
 
 ---
-Built with ❤️ for the Modern Manufacturing Industry.
+Built by Venusglobaltech.com

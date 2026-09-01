@@ -243,3 +243,127 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+/* VGT ERP AI marketing site (landing + subpages) */
+@font-face {
+  font-family: 'Absans';
+  src: url('/fonts/Absans-Regular.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --font-absans: 'Absans', 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sf-display: 'Absans', 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sf-text: 'Absans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.hero-display-text {
+  font-family: var(--font-sf-display);
+  font-size: clamp(42px, 7.5vw, 96px);
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+}
+
+.display-lg-text {
+  font-family: var(--font-sf-display);
+  font-size: clamp(32px, 5vw, 64px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.display-md-text {
+  font-family: var(--font-sf-display);
+  font-size: clamp(24px, 3.5vw, 40px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.lead-text {
+  font-family: var(--font-sf-text);
+  font-size: clamp(18px, 2.2vw, 26px);
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.giant-metric {
+  font-family: 'IBM Plex Mono', 'JetBrains Mono', monospace;
+  font-size: clamp(36px, 5vw, 64px);
+  font-weight: 800;
+  line-height: 1.0;
+  letter-spacing: -0.04em;
+}
+
+.glass-panel {
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-12px) rotate(1deg); }
+}
+
+@keyframes pulseGlow {
+  0%, 100% { opacity: 0.6; transform: scale(1); }
+  50% { opacity: 0.9; transform: scale(1.06); }
+}
+
+@keyframes cursorBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+@keyframes bounceIn {
+  0% { opacity: 0; transform: translateY(16px) scale(0.95); }
+  60% { opacity: 1; transform: translateY(-4px) scale(1.02); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.animate-float {
+  animation: floatSlow 6s ease-in-out infinite;
+}
+
+.animate-glow {
+  animation: pulseGlow 4s ease-in-out infinite;
+}
+
+.animate-cursor {
+  animation: cursorBlink 0.8s step-end infinite;
+}
+
+.animate-bounce-in {
+  animation: bounceIn 0.4s ease-out;
+}
+
+@keyframes industryMarquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.animate-industry-marquee {
+  animation: industryMarquee 34s linear infinite;
+}
+
+.animate-industry-marquee:hover {
+  animation-play-state: paused;
+}
+
+.hero-grid-pattern {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-size: 72px 72px;
+  background-image:
+    linear-gradient(to right, rgba(0, 102, 204, 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 102, 204, 0.09) 1px, transparent 1px);
+  mask-image: radial-gradient(ellipse 95% 85% at 50% 32%, #000 60%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 95% 85% at 50% 32%, #000 60%, transparent 100%);
+  filter: drop-shadow(0 0 6px rgba(0, 102, 204, 0.10));
+}

@@ -406,6 +406,12 @@ export const markAllNotificationsRead = (module?: string) =>
     api.post('/api/core/notifications/mark_all_read/', null, { params: module ? { module } : {} });
 export const getNotificationCounts = () => api.get('/api/core/notifications/unread_count/');
 
+// Marketing site demo request form (public, unauthenticated)
+export const sendContactRequest = (data: {
+    fullName: string; company?: string; workEmail: string; phone?: string;
+    whereToday?: string; focusArea?: string;
+}) => api.post('/api/core/contact/', data);
+
 // AI Assistant
 export const sendAIChat = (message: string, history: {role: string; content: string}[] = [], imageBase64?: string, agent?: string) =>
     api.post('/api/ai/chat/', { message, history, ...(imageBase64 ? { image: imageBase64 } : {}), ...(agent ? { agent } : {}) });

@@ -109,7 +109,7 @@ export function Header({ title, subtitle }: HeaderProps) {
             </Button>
           </PopoverTrigger>
           <PopoverContent
-            className="w-88 p-0 rounded-lg shadow-xl border border-border"
+            className="w-96 max-w-[calc(100vw-2rem)] p-0 rounded-lg shadow-xl border border-border"
             align="end"
             sideOffset={8}
           >
@@ -146,7 +146,7 @@ export function Header({ title, subtitle }: HeaderProps) {
                   >
                     {notifIcon(n.type)}
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-foreground leading-snug">{n.message}</p>
+                      <p className="text-sm font-medium text-foreground leading-snug break-words">{n.message}</p>
                       <p className="text-xs text-muted-foreground mt-1">
                         {format(new Date(n.created_at), "dd MMM, HH:mm")}
                       </p>

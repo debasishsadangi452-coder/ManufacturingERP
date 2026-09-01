@@ -1,7 +1,8 @@
-import { ReactNode } from "react";
+import { ReactNode, useState } from "react";
 import { Sidebar } from "./Sidebar";
 import { Header } from "./Header";
 import { useLiveSync } from "@/hooks/useLiveSync";
+import { cn } from "@/lib/utils";
 
 import { LoadingScreen } from "../ui/loading-screen";
 import { AnimatePresence } from "framer-motion";
@@ -15,14 +16,20 @@ interface MainLayoutProps {
 
 export function MainLayout({ children, title, subtitle, isLoading }: MainLayoutProps) {
   useLiveSync();
+  const [collapsed, setCollapsed] = useState(false);
   return (
     <div className="flex min-h-screen w-full bg-background">
       <AnimatePresence>
         {isLoading && <LoadingScreen />}
       </AnimatePresence>
-      <Sidebar />
+      <Sidebar collapsed={collapsed} onToggleCollapsed={() => setCollapsed((v) => !v)} />
 
-      <div className="flex flex-1 flex-col pl-[260px] transition-[padding] duration-200 min-w-0">
+      <div
+        className={cn(
+          "flex flex-1 flex-col transition-[padding] duration-200 min-w-0",
+          collapsed ? "pl-[68px]" : "pl-[260px]"
+        )}
+      >
         <Header title={title} subtitle={subtitle} />
 
         <main className="flex-1 p-7">

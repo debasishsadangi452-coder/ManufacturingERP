@@ -17,6 +17,8 @@ export default {
         sans: ['Inter', 'system-ui', 'sans-serif'],
         mono: ['IBM Plex Mono', 'JetBrains Mono', 'monospace'],
         outfit: ['Outfit', 'sans-serif'],
+        display: ['var(--font-absans)'],
+        absans: ['var(--font-absans)'],
       },
       colors: {
         border: "hsl(var(--border))",
