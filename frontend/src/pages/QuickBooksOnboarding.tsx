@@ -223,6 +223,37 @@ export default function QuickBooksOnboarding() {
       ),
   });
 
+  // Optional one-time backfill of existing QuickBooks orders. Sales orders
+  // arrive as Estimates and purchase orders as PurchaseOrders, so this runs
+  // both pulls and reports the combined totals.
+  const [ordersPulled, setOrdersPulled] = useState<null | { created: number; updated: number }>(null);
+  const pullOrdersMutation = useMutation({
+    mutationFn: async () => {
+      const so = await syncQuickBooks("estimates");
+      const po = await syncQuickBooks("purchase_orders");
+      const num = (v: any) => Number(v ?? 0);
+      return {
+        created: num(so.data?.records_created) + num(po.data?.records_created),
+        updated: num(so.data?.records_updated) + num(po.data?.records_updated),
+      };
+    },
+    onSuccess: (totals) => {
+      setOrdersPulled(totals);
+      toast.success(
+        `Imported ${totals.created} new order(s) from QuickBooks` +
+          (totals.updated ? `, updated ${totals.updated}` : "")
+      );
+      queryClient.invalidateQueries({ queryKey: ["items"] });
+      queryClient.invalidateQueries({ queryKey: ["customers"] });
+      queryClient.invalidateQueries({ queryKey: ["vendors"] });
+    },
+    onError: (error: any) =>
+      toast.error(
+        "Failed to import orders: " +
+          (error?.response?.data?.detail || error.message || "Unknown error")
+      ),
+  });
+
   const disclaimerMutation = useMutation({
     mutationFn: acknowledgeDisclaimer,
     onSuccess: () => {
@@ -1517,6 +1548,44 @@ export default function QuickBooksOnboarding() {
                       read-only from QuickBooks.
                     </span>
                   </label>
+                </CardContent>
+              </Card>
+
+              {/* Optional: bring across orders that already exist in QuickBooks */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>Import existing orders from QuickBooks</CardTitle>
+                  <p className="text-sm text-muted-foreground mt-2">
+                    Optional. Brings your existing QuickBooks sales orders (Estimates) and
+                    purchase orders into the ERP so you start with your current order book
+                    instead of an empty one. You can skip this and import later from
+                    Settings &rarr; QuickBooks.
+                  </p>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
+                    Orders are matched on their QuickBooks ID, so running this more than once
+                    updates the same records rather than creating duplicates.
+                  </div>
+                  <Button
+                    variant="outline"
+                    className="w-full gap-2"
+                    disabled={pullOrdersMutation.isPending}
+                    onClick={() => pullOrdersMutation.mutate()}
+                  >
+                    <RefreshCw
+                      className={`h-4 w-4 ${pullOrdersMutation.isPending ? "animate-spin" : ""}`}
+                    />
+                    {pullOrdersMutation.isPending
+                      ? "Importing orders..."
+                      : "Import sales & purchase orders"}
+                  </Button>
+                  {ordersPulled && (
+                    <p className="text-xs text-emerald-600 font-medium">
+                      Imported {ordersPulled.created} new order(s)
+                      {ordersPulled.updated ? `, updated ${ordersPulled.updated}` : ""}.
+                    </p>
+                  )}
                 </CardContent>
               </Card>
 

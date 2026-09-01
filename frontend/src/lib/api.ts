@@ -373,7 +373,7 @@ export const getQuickBooksStatus = () => api.get('/api/quickbooks/status/');
 export const connectQuickBooks = (returnPath?: '/settings' | '/onboarding') =>
     api.get('/api/quickbooks/connect/', { params: returnPath ? { return_path: returnPath } : undefined });
 export const disconnectQuickBooks = () => api.post('/api/quickbooks/disconnect/');
-export const syncQuickBooks = (sync_type: 'all' | 'company' | 'customers' | 'vendors' | 'items' | 'sales' | 'estimates' | 'invoices' | 'payments' = 'all') =>
+export const syncQuickBooks = (sync_type: 'all' | 'company' | 'customers' | 'vendors' | 'items' | 'sales' | 'estimates' | 'invoices' | 'payments' | 'procurement' | 'purchase_orders' | 'bills' = 'all') =>
     api.post('/api/quickbooks/sync/', { sync_type });
 // Level 1 push: mirror ERP records into QuickBooks
 export const pushAllToQuickBooks = () => api.post('/api/quickbooks/push-all/');
