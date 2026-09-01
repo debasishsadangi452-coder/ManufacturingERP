@@ -247,6 +247,10 @@ export default function QuickBooksOnboarding() {
       }
       queryClient.invalidateQueries({ queryKey: ["onboarding-status"] });
       queryClient.invalidateQueries({ queryKey: ["items-to-classify"] });
+      // The BOM phase derives finishedGoods/rawMaterials from ["items"],
+      // and classification is what sets erp_classification -- without this
+      // the BOM dropdown stays empty until a manual page reload.
+      queryClient.invalidateQueries({ queryKey: ["items"] });
     },
     onError: () => toast.error("Failed to classify items"),
   });
