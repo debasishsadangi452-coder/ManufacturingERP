@@ -26,6 +26,12 @@ import {
   TrendingUp,
   Landmark,
   Scale,
+  Network,
+  Boxes,
+  Users,
+  Factory,
+  ShoppingCart,
+  Database,
 } from "lucide-react";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -40,6 +46,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   getAccountingSummary,
+  getERPContext,
   getFiscalYears,
   createFiscalYear,
   generateFiscalYearPeriods,
@@ -60,7 +67,7 @@ import {
   updateAccountingSettings,
 } from "@/lib/api";
 
-type Tab = "overview" | "coa" | "types" | "years" | "periods" | "settings";
+type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "settings";
 
 const CATEGORY_COLORS: Record<string, string> = {
   asset: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
@@ -77,6 +84,7 @@ export default function Accounting() {
 
   // Summary State
   const [summary, setSummary] = useState<any>(null);
+  const [erpContext, setErpContext] = useState<any>(null);
 
   // COA State
   const [accounts, setAccounts] = useState<any[]>([]);
@@ -122,13 +130,14 @@ export default function Accounting() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [sumRes, typesRes, acctsRes, treeRes, fyRes, setRes] = await Promise.all([
+      const [sumRes, typesRes, acctsRes, treeRes, fyRes, setRes, erpRes] = await Promise.all([
         getAccountingSummary().catch(() => ({ data: null })),
         getAccountTypes().catch(() => ({ data: [] })),
         getAccounts().catch(() => ({ data: [] })),
         getAccountTree().catch(() => ({ data: [] })),
         getFiscalYears().catch(() => ({ data: [] })),
         getAccountingSettings().catch(() => ({ data: null })),
+        getERPContext().catch(() => ({ data: null })),
       ]);
 
       setSummary(sumRes.data);
@@ -137,6 +146,7 @@ export default function Accounting() {
       setAccountTree(treeRes.data || []);
       setFiscalYears(fyRes.data || []);
       setSettings(setRes.data);
+      setErpContext(erpRes.data);
 
       if (setRes.data) {
         setSettingsForm({
@@ -397,6 +407,7 @@ export default function Accounting() {
             { id: "types", label: "Account Types", icon: Scale },
             { id: "years", label: "Fiscal Years", icon: Calendar },
             { id: "periods", label: "Accounting Periods", icon: Lock },
+            { id: "erp_context", label: "ERP Context", icon: Network },
             { id: "settings", label: "Accounting Settings", icon: Sliders },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -1179,6 +1190,266 @@ export default function Accounting() {
                       </TableRow>
                     ))
                   )}
+                </TableBody>
+              </Table>
+            </Card>
+          </div>
+        )}
+
+        {/* TAB 6: ERP CONTEXT INTEGRATION LAYER */}
+        {activeTab === "erp_context" && (
+          <div className="space-y-6">
+            {/* Top Banner / System Boundary Architecture */}
+            <Card className="border border-border/60 bg-gradient-to-br from-card/80 to-primary/5 shadow-sm">
+              <CardContent className="p-6">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <Network className="h-5 w-5 text-primary" />
+                      <h2 className="text-xl font-bold tracking-tight text-foreground">
+                        ERP Operational Context & Module Boundaries
+                      </h2>
+                      <Badge variant="outline" className="border-primary/30 text-primary bg-primary/10 text-xs">
+                        Domain Introspection Active
+                      </Badge>
+                    </div>
+                    <p className="text-sm text-muted-foreground max-w-3xl">
+                      The Accounting Module acts as the single corporate source of financial truth. It integrates directly with existing operational models (Sales, Procurement, Inventory, Production, Workforce, Finance) without duplicating records or conflicting with existing workflows.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button variant="outline" size="sm" onClick={fetchData} className="gap-1.5 text-xs">
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      Refresh Context Telemetry
+                    </Button>
+                  </div>
+                </div>
+
+                {erpContext?.company && (
+                  <div className="mt-4 pt-4 border-t border-border/50 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+                    <div className="flex items-center gap-1.5">
+                      <Building2 className="h-3.5 w-3.5 text-primary" />
+                      <span className="font-semibold text-foreground">{erpContext.company.name}</span>
+                      <span className="text-muted-foreground">({erpContext.company.slug})</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Database className="h-3.5 w-3.5 text-emerald-500" />
+                      <span>Isolated Dev Database: <strong className="text-foreground">ManufacturingERP_Accounting_Dev</strong></span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Shield className="h-3.5 w-3.5 text-blue-500" />
+                      <span>Multi-Tenant Row Scoping: <strong className="text-foreground">Strict</strong></span>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Live Operational Counters Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              <Card className="border border-border/60 shadow-sm">
+                <CardHeader className="pb-2">
+                  <div className="flex items-center justify-between">
+                    <CardDescription className="text-xs uppercase tracking-wider font-semibold">
+                      Tenancy & Users
+                    </CardDescription>
+                    <Users className="h-4 w-4 text-blue-500" />
+                  </div>
+                  <CardTitle className="text-3xl font-extrabold text-foreground">
+                    {erpContext?.counts?.users ?? 0}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  <p className="text-xs text-muted-foreground">Active enterprise user accounts across roles:</p>
+                  <div className="flex flex-wrap gap-1">
+                    {erpContext?.roles_breakdown &&
+                      Object.entries(erpContext.roles_breakdown).map(([role, cnt]: [string, any]) =>
+                        cnt > 0 ? (
+                          <Badge key={role} variant="secondary" className="text-[10px] px-1.5 py-0 capitalize">
+                            {role}: {cnt}
+                          </Badge>
+                        ) : null
+                      )}
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60 shadow-sm">
+                <CardHeader className="pb-2">
+                  <div className="flex items-center justify-between">
+                    <CardDescription className="text-xs uppercase tracking-wider font-semibold">
+                      Commercial Operations
+                    </CardDescription>
+                    <ShoppingCart className="h-4 w-4 text-emerald-500" />
+                  </div>
+                  <CardTitle className="text-3xl font-extrabold text-foreground">
+                    {(erpContext?.counts?.customers ?? 0) + (erpContext?.counts?.vendors ?? 0)}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-1 text-xs text-muted-foreground">
+                  <div className="flex justify-between py-0.5 border-b border-border/30">
+                    <span>Customers / Sales Orders:</span>
+                    <strong className="text-foreground">{erpContext?.counts?.customers ?? 0} / {erpContext?.counts?.sales_orders ?? 0}</strong>
+                  </div>
+                  <div className="flex justify-between py-0.5 border-b border-border/30">
+                    <span>Vendors / Purchase Orders:</span>
+                    <strong className="text-foreground">{erpContext?.counts?.vendors ?? 0} / {erpContext?.counts?.purchase_orders ?? 0}</strong>
+                  </div>
+                  <div className="flex justify-between py-0.5">
+                    <span>Invoices / Bills:</span>
+                    <strong className="text-foreground">{erpContext?.counts?.invoices ?? 0} / {erpContext?.counts?.bills ?? 0}</strong>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60 shadow-sm">
+                <CardHeader className="pb-2">
+                  <div className="flex items-center justify-between">
+                    <CardDescription className="text-xs uppercase tracking-wider font-semibold">
+                      Inventory & Plant
+                    </CardDescription>
+                    <Boxes className="h-4 w-4 text-amber-500" />
+                  </div>
+                  <CardTitle className="text-3xl font-extrabold text-foreground">
+                    {erpContext?.counts?.items ?? 0}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-1 text-xs text-muted-foreground">
+                  <div className="flex justify-between py-0.5 border-b border-border/30">
+                    <span>Raw Materials / Finished:</span>
+                    <strong className="text-foreground">{erpContext?.counts?.raw_materials ?? 0} / {erpContext?.counts?.finished_goods ?? 0}</strong>
+                  </div>
+                  <div className="flex justify-between py-0.5 border-b border-border/30">
+                    <span>Warehouses / Stock Rows:</span>
+                    <strong className="text-foreground">{erpContext?.counts?.warehouses ?? 0} / {erpContext?.counts?.stock_records ?? 0}</strong>
+                  </div>
+                  <div className="flex justify-between py-0.5">
+                    <span>Lines / Recipes:</span>
+                    <strong className="text-foreground">{erpContext?.counts?.production_lines ?? 0} / {erpContext?.counts?.recipes ?? 0}</strong>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60 shadow-sm">
+                <CardHeader className="pb-2">
+                  <div className="flex items-center justify-between">
+                    <CardDescription className="text-xs uppercase tracking-wider font-semibold">
+                      Workforce & Budgets
+                    </CardDescription>
+                    <Factory className="h-4 w-4 text-purple-500" />
+                  </div>
+                  <CardTitle className="text-3xl font-extrabold text-foreground">
+                    {erpContext?.counts?.employees ?? 0}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-1 text-xs text-muted-foreground">
+                  <div className="flex justify-between py-0.5 border-b border-border/30">
+                    <span>Employees / Departments:</span>
+                    <strong className="text-foreground">{erpContext?.counts?.employees ?? 0} / {erpContext?.counts?.departments ?? 0}</strong>
+                  </div>
+                  <div className="flex justify-between py-0.5 border-b border-border/30">
+                    <span>Departmental Budgets:</span>
+                    <strong className="text-foreground">{erpContext?.counts?.budgets ?? 0}</strong>
+                  </div>
+                  <div className="flex justify-between py-0.5">
+                    <span>Expense Requests:</span>
+                    <strong className="text-foreground">{erpContext?.counts?.expenses ?? 0}</strong>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Domain Readiness Checklist */}
+            <Card className="border border-border/60 shadow-sm">
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+                  Cross-Module Operational Readiness Checklist
+                </CardTitle>
+                <CardDescription>
+                  Status of underlying data prerequisites for double-entry journals, subledger synchronization, and valuation feeds.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {erpContext?.readiness &&
+                    Object.entries(erpContext.readiness).map(([key, domain]: [string, any]) => {
+                      const isReady = domain.status === "ready";
+                      return (
+                        <div
+                          key={key}
+                          className={`p-3.5 rounded-lg border transition-all ${
+                            isReady
+                              ? "bg-emerald-500/5 border-emerald-500/20"
+                              : "bg-muted/30 border-border/60"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between mb-1.5">
+                            <span className="font-semibold text-xs text-foreground">{domain.name}</span>
+                            <Badge
+                              variant="outline"
+                              className={`text-[10px] uppercase font-mono ${
+                                isReady
+                                  ? "border-emerald-500/30 text-emerald-500 bg-emerald-500/10"
+                                  : "border-amber-500/30 text-amber-500 bg-amber-500/10"
+                              }`}
+                            >
+                              {isReady ? "Ready" : "Pending Data"}
+                            </Badge>
+                          </div>
+                          <p className="text-xs text-muted-foreground">{domain.summary}</p>
+                        </div>
+                      );
+                    })}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Integration Contract & Architectural Domain Boundaries Table */}
+            <Card className="border border-border/60 shadow-sm">
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <FileSpreadsheet className="h-5 w-5 text-primary" />
+                  Accounting Integration Contract & Domain Boundaries
+                </CardTitle>
+                <CardDescription>
+                  Formal boundary matrix establishing data ownership, source operational triggers, and General Ledger subledger responsibilities without duplicating entities.
+                </CardDescription>
+              </CardHeader>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-[180px]">Accounting Domain</TableHead>
+                    <TableHead className="w-[140px]">Source Module</TableHead>
+                    <TableHead className="w-[220px]">Triggering Models</TableHead>
+                    <TableHead>Accounting Responsibility & Ledger Scope</TableHead>
+                    <TableHead className="w-[120px] text-right">Contract Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {erpContext?.integration_contract?.map((row: any, idx: number) => (
+                    <TableRow key={idx}>
+                      <TableCell className="font-semibold text-foreground text-xs">
+                        {row.domain}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="secondary" className="text-[10px] font-mono">
+                          {row.external_module}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="font-mono text-xs text-muted-foreground">
+                        {row.source_model}
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground leading-relaxed">
+                        {row.accounting_ownership}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Badge variant="outline" className="border-emerald-500/30 text-emerald-500 bg-emerald-500/10 text-[10px]">
+                          {row.status.toUpperCase()}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
                 </TableBody>
               </Table>
             </Card>
