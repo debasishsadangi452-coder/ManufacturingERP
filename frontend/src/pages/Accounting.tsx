@@ -1,0 +1,1551 @@
+import { useState, useEffect } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  BookOpen,
+  Calendar,
+  FolderTree,
+  Sliders,
+  Plus,
+  Search,
+  Lock,
+  Unlock,
+  CheckCircle2,
+  AlertCircle,
+  Building2,
+  Sparkles,
+  RefreshCw,
+  Trash2,
+  Edit3,
+  ChevronDown,
+  ChevronRight,
+  Shield,
+  Layers,
+  Check,
+  FileSpreadsheet,
+  ArrowRight,
+  TrendingUp,
+  Landmark,
+  Scale,
+} from "lucide-react";
+import { MainLayout } from "@/components/layout/MainLayout";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext";
+import {
+  getAccountingSummary,
+  getFiscalYears,
+  createFiscalYear,
+  generateFiscalYearPeriods,
+  closeFiscalYear,
+  reopenFiscalYear,
+  getAccountingPeriods,
+  lockAccountingPeriod,
+  unlockAccountingPeriod,
+  closeAccountingPeriod,
+  getAccountTypes,
+  getAccounts,
+  getAccountTree,
+  createAccount,
+  updateAccount,
+  deleteAccount,
+  seedStandardCOA,
+  getAccountingSettings,
+  updateAccountingSettings,
+} from "@/lib/api";
+
+type Tab = "overview" | "coa" | "types" | "years" | "periods" | "settings";
+
+const CATEGORY_COLORS: Record<string, string> = {
+  asset: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
+  liability: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
+  equity: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20",
+  revenue: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20",
+  expense: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20",
+};
+
+export default function Accounting() {
+  const { user } = useAuth();
+  const [activeTab, setActiveTab] = useState<Tab>("overview");
+  const [loading, setLoading] = useState(true);
+
+  // Summary State
+  const [summary, setSummary] = useState<any>(null);
+
+  // COA State
+  const [accounts, setAccounts] = useState<any[]>([]);
+  const [accountTree, setAccountTree] = useState<any[]>([]);
+  const [accountTypes, setAccountTypes] = useState<any[]>([]);
+  const [coaViewMode, setCoaViewMode] = useState<"tree" | "table">("tree");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
+  const [editingAccount, setEditingAccount] = useState<any>(null);
+
+  // Form State for Account Modal
+  const [accountForm, setAccountForm] = useState({
+    code: "",
+    name: "",
+    account_type: "",
+    parent: "",
+    description: "",
+    currency: "USD",
+    is_active: true,
+  });
+
+  // Fiscal Years & Periods State
+  const [fiscalYears, setFiscalYears] = useState<any[]>([]);
+  const [selectedFyId, setSelectedFyId] = useState<string>("");
+  const [periods, setPeriods] = useState<any[]>([]);
+  const [isFyModalOpen, setIsFyModalOpen] = useState(false);
+  const [fyForm, setFyForm] = useState({
+    name: "",
+    start_date: "",
+    end_date: "",
+  });
+
+  // Settings State
+  const [settings, setSettings] = useState<any>(null);
+  const [settingsForm, setSettingsForm] = useState({
+    default_currency: "USD",
+    current_fiscal_year: "",
+    retained_earnings_account: "",
+    lock_date: "",
+  });
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const [sumRes, typesRes, acctsRes, treeRes, fyRes, setRes] = await Promise.all([
+        getAccountingSummary().catch(() => ({ data: null })),
+        getAccountTypes().catch(() => ({ data: [] })),
+        getAccounts().catch(() => ({ data: [] })),
+        getAccountTree().catch(() => ({ data: [] })),
+        getFiscalYears().catch(() => ({ data: [] })),
+        getAccountingSettings().catch(() => ({ data: null })),
+      ]);
+
+      setSummary(sumRes.data);
+      setAccountTypes(typesRes.data || []);
+      setAccounts(acctsRes.data || []);
+      setAccountTree(treeRes.data || []);
+      setFiscalYears(fyRes.data || []);
+      setSettings(setRes.data);
+
+      if (setRes.data) {
+        setSettingsForm({
+          default_currency: setRes.data.default_currency || "USD",
+          current_fiscal_year: setRes.data.current_fiscal_year ? String(setRes.data.current_fiscal_year) : "",
+          retained_earnings_account: setRes.data.retained_earnings_account ? String(setRes.data.retained_earnings_account) : "",
+          lock_date: setRes.data.lock_date || "",
+        });
+      }
+
+      if (fyRes.data && fyRes.data.length > 0 && !selectedFyId) {
+        setSelectedFyId(String(fyRes.data[0].id));
+      }
+    } catch (err: any) {
+      toast.error("Failed to load accounting data", { description: err.message });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  // Fetch periods when selected FY changes
+  useEffect(() => {
+    if (selectedFyId) {
+      getAccountingPeriods({ fiscal_year: Number(selectedFyId) })
+        .then((res) => setPeriods(res.data || []))
+        .catch((err) => toast.error("Failed to fetch periods: " + err.message));
+    }
+  }, [selectedFyId]);
+
+  // Account Handlers
+  const handleOpenAccountModal = (acc?: any) => {
+    if (acc) {
+      setEditingAccount(acc);
+      setAccountForm({
+        code: acc.code,
+        name: acc.name,
+        account_type: String(acc.account_type),
+        parent: acc.parent ? String(acc.parent) : "",
+        description: acc.description || "",
+        currency: acc.currency || "USD",
+        is_active: acc.is_active,
+      });
+    } else {
+      setEditingAccount(null);
+      setAccountForm({
+        code: "",
+        name: "",
+        account_type: accountTypes.length > 0 ? String(accountTypes[0].id) : "",
+        parent: "",
+        description: "",
+        currency: "USD",
+        is_active: true,
+      });
+    }
+    setIsAccountModalOpen(true);
+  };
+
+  const handleSaveAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!accountForm.code || !accountForm.name || !accountForm.account_type) {
+      toast.error("Please fill in Code, Name, and Account Type.");
+      return;
+    }
+
+    const payload: any = {
+      code: accountForm.code.trim(),
+      name: accountForm.name.trim(),
+      account_type: Number(accountForm.account_type),
+      parent: accountForm.parent ? Number(accountForm.parent) : null,
+      description: accountForm.description.trim(),
+      currency: accountForm.currency,
+      is_active: accountForm.is_active,
+    };
+
+    try {
+      if (editingAccount) {
+        await updateAccount(editingAccount.id, payload);
+        toast.success(`Account ${payload.code} updated successfully`);
+      } else {
+        await createAccount(payload);
+        toast.success(`Account ${payload.code} created successfully`);
+      }
+      setIsAccountModalOpen(false);
+      fetchData();
+    } catch (err: any) {
+      const msg = err.response?.data?.parent || err.response?.data?.code || err.message || "Failed to save account";
+      toast.error("Error saving account", { description: String(msg) });
+    }
+  };
+
+  const handleDeleteAccount = async (id: number, code: string) => {
+    if (!confirm(`Are you sure you want to delete account ${code}?`)) return;
+    try {
+      await deleteAccount(id);
+      toast.success(`Account ${code} deleted`);
+      fetchData();
+    } catch (err: any) {
+      toast.error("Failed to delete account", { description: err.response?.data?.detail || err.message });
+    }
+  };
+
+  const handleSeedStandardCOA = async () => {
+    try {
+      const res = await seedStandardCOA();
+      toast.success(res.data.message || "Standard manufacturing accounts seeded!");
+      fetchData();
+    } catch (err: any) {
+      toast.error("Failed to seed chart of accounts: " + (err.response?.data?.error || err.message));
+    }
+  };
+
+  // Fiscal Year Handlers
+  const handleSaveFiscalYear = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!fyForm.name || !fyForm.start_date || !fyForm.end_date) {
+      toast.error("Please provide Year Name, Start Date, and End Date.");
+      return;
+    }
+    try {
+      const res = await createFiscalYear(fyForm);
+      toast.success(`Fiscal Year ${fyForm.name} created!`);
+      setIsFyModalOpen(false);
+      setFyForm({ name: "", start_date: "", end_date: "" });
+      fetchData();
+      if (res.data?.id) setSelectedFyId(String(res.data.id));
+    } catch (err: any) {
+      const msg = err.response?.data?.end_date || err.response?.data?.non_field_errors || err.message;
+      toast.error("Error creating fiscal year", { description: String(msg) });
+    }
+  };
+
+  const handleGeneratePeriods = async (id: number) => {
+    try {
+      const res = await generateFiscalYearPeriods(id);
+      toast.success(res.data.message);
+      getAccountingPeriods({ fiscal_year: id }).then((r) => setPeriods(r.data || []));
+      fetchData();
+    } catch (err: any) {
+      toast.error("Failed to generate periods: " + err.message);
+    }
+  };
+
+  const handleToggleCloseYear = async (id: number, isClosed: boolean) => {
+    try {
+      if (isClosed) {
+        await reopenFiscalYear(id);
+        toast.success("Fiscal year reopened.");
+      } else {
+        await closeFiscalYear(id);
+        toast.success("Fiscal year closed.");
+      }
+      fetchData();
+      if (selectedFyId === String(id)) {
+        getAccountingPeriods({ fiscal_year: id }).then((r) => setPeriods(r.data || []));
+      }
+    } catch (err: any) {
+      toast.error("Action failed: " + err.message);
+    }
+  };
+
+  // Period Actions
+  const handlePeriodAction = async (id: number, action: "lock" | "unlock" | "close") => {
+    try {
+      if (action === "lock") await lockAccountingPeriod(id);
+      if (action === "unlock") await unlockAccountingPeriod(id);
+      if (action === "close") await closeAccountingPeriod(id);
+      toast.success(`Period status updated to ${action}ed`);
+      if (selectedFyId) {
+        getAccountingPeriods({ fiscal_year: Number(selectedFyId) }).then((r) => setPeriods(r.data || []));
+      }
+    } catch (err: any) {
+      toast.error("Period update failed: " + err.message);
+    }
+  };
+
+  // Settings Save
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const payload: any = {
+        default_currency: settingsForm.default_currency,
+        current_fiscal_year: settingsForm.current_fiscal_year ? Number(settingsForm.current_fiscal_year) : null,
+        retained_earnings_account: settingsForm.retained_earnings_account ? Number(settingsForm.retained_earnings_account) : null,
+        lock_date: settingsForm.lock_date || null,
+      };
+      await updateAccountingSettings(payload);
+      toast.success("Accounting settings saved successfully");
+      fetchData();
+    } catch (err: any) {
+      toast.error("Failed to save settings: " + err.message);
+    }
+  };
+
+  // Filtered accounts for table view
+  const filteredAccounts = accounts.filter((acc) => {
+    const matchesSearch =
+      acc.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      acc.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (acc.description && acc.description.toLowerCase().includes(searchQuery.toLowerCase()));
+    const matchesCategory =
+      selectedCategory === "all" || acc.account_type_category === selectedCategory;
+    return matchesSearch && matchesCategory;
+  });
+
+  return (
+    <MainLayout>
+      <div className="space-y-6 p-6">
+        {/* Top Header */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border/40 pb-5">
+          <div>
+            <div className="flex items-center gap-2">
+              <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
+                <BookOpen className="h-4 w-4" />
+              </div>
+              <h1 className="text-2xl font-bold tracking-tight text-foreground">
+                Accounting Foundation
+              </h1>
+              <Badge variant="outline" className="border-primary/30 text-primary bg-primary/5 text-xs">
+                Phase 1
+              </Badge>
+            </div>
+            <p className="text-sm text-muted-foreground mt-1">
+              Chart of Accounts, Account Types, Fiscal Years, Periods, and Governance Settings.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={fetchData}
+              disabled={loading}
+              className="gap-1.5"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+              Refresh
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => handleOpenAccountModal()}
+              className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add Account
+            </Button>
+          </div>
+        </div>
+
+        {/* Tab Navigation */}
+        <div className="flex items-center gap-1 border-b border-border overflow-x-auto pb-px">
+          {[
+            { id: "overview", label: "Overview", icon: Layers },
+            { id: "coa", label: "Chart of Accounts", icon: FolderTree },
+            { id: "types", label: "Account Types", icon: Scale },
+            { id: "years", label: "Fiscal Years", icon: Calendar },
+            { id: "periods", label: "Accounting Periods", icon: Lock },
+            { id: "settings", label: "Accounting Settings", icon: Sliders },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id as Tab)}
+                className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-all relative border-b-2 -mb-px whitespace-nowrap ${
+                  isActive
+                    ? "border-primary text-primary"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* TAB 1: OVERVIEW */}
+        {activeTab === "overview" && (
+          <div className="space-y-6">
+            {/* KPI Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              <Card className="border border-border/60 shadow-sm">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-xs uppercase tracking-wider font-semibold">
+                    Chart of Accounts
+                  </CardDescription>
+                  <CardTitle className="text-3xl font-extrabold text-foreground flex items-baseline justify-between">
+                    <span>{summary?.total_accounts ?? 0}</span>
+                    <Badge variant="secondary" className="text-xs font-normal">
+                      {summary?.active_accounts ?? 0} Active
+                    </Badge>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="text-xs text-muted-foreground">
+                  Master accounts configured across all 5 financial statement categories.
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60 shadow-sm">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-xs uppercase tracking-wider font-semibold">
+                    Active Fiscal Year
+                  </CardDescription>
+                  <CardTitle className="text-2xl font-bold text-foreground">
+                    {summary?.current_fiscal_year ? (
+                      <span className="flex items-center gap-2">
+                        {summary.current_fiscal_year.name}
+                        <Badge variant="outline" className="text-xs border-emerald-500/30 text-emerald-500 bg-emerald-500/5">
+                          {summary.current_fiscal_year.is_closed ? "Closed" : "Open"}
+                        </Badge>
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground text-base">Not Configured</span>
+                    )}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="text-xs text-muted-foreground">
+                  {summary?.current_fiscal_year
+                    ? `${summary.current_fiscal_year.start_date} → ${summary.current_fiscal_year.end_date}`
+                    : "Create a fiscal year to enable period accounting."}
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60 shadow-sm">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-xs uppercase tracking-wider font-semibold">
+                    Current Period
+                  </CardDescription>
+                  <CardTitle className="text-2xl font-bold text-foreground">
+                    {summary?.current_period ? (
+                      <span className="flex items-center gap-2">
+                        {summary.current_period.name}
+                        <Badge
+                          variant="outline"
+                          className={
+                            summary.current_period.status === "open"
+                              ? "border-emerald-500/30 text-emerald-500 bg-emerald-500/5"
+                              : "border-amber-500/30 text-amber-500 bg-amber-500/5"
+                          }
+                        >
+                          {summary.current_period.status.toUpperCase()}
+                        </Badge>
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground text-base">No Active Period</span>
+                    )}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="text-xs text-muted-foreground">
+                  {summary?.total_periods ?? 0} total accounting periods created.
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60 shadow-sm">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-xs uppercase tracking-wider font-semibold">
+                    Accounting Lock Date
+                  </CardDescription>
+                  <CardTitle className="text-2xl font-bold text-foreground">
+                    {summary?.lock_date ? (
+                      <span className="text-amber-500 flex items-center gap-1.5">
+                        <Lock className="h-5 w-5" />
+                        {summary.lock_date}
+                      </span>
+                    ) : (
+                      <span className="text-emerald-500 flex items-center gap-1.5 text-base">
+                        <Unlock className="h-4 w-4" />
+                        No Global Lock
+                      </span>
+                    )}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="text-xs text-muted-foreground">
+                  Prevents retroactive modifications prior to the locked date.
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Account Category Distribution */}
+            <Card className="border border-border/60">
+              <CardHeader>
+                <CardTitle className="text-lg">Account Categories Overview</CardTitle>
+                <CardDescription>
+                  Distribution of active ledger accounts across the 5 fundamental accounting classes.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                  {[
+                    { key: "asset", name: "Assets", prefix: "1000s", desc: "Resources owned", normal: "Debit" },
+                    { key: "liability", name: "Liabilities", prefix: "2000s", desc: "Debts owed", normal: "Credit" },
+                    { key: "equity", name: "Equity", prefix: "3000s", desc: "Owner interest", normal: "Credit" },
+                    { key: "revenue", name: "Revenue", prefix: "4000s", desc: "Operating income", normal: "Credit" },
+                    { key: "expense", name: "Expenses", prefix: "5000-6000s", desc: "COGS & SG&A", normal: "Debit" },
+                  ].map((cat) => (
+                    <div
+                      key={cat.key}
+                      onClick={() => {
+                        setSelectedCategory(cat.key);
+                        setActiveTab("coa");
+                      }}
+                      className="cursor-pointer border border-border/70 hover:border-primary/50 transition-all rounded-lg p-4 bg-card hover:bg-muted/40 shadow-xs flex flex-col justify-between"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                            {cat.name}
+                          </span>
+                          <Badge variant="outline" className={`text-[10px] ${CATEGORY_COLORS[cat.key]}`}>
+                            {cat.normal}
+                          </Badge>
+                        </div>
+                        <div className="text-2xl font-bold text-foreground">
+                          {summary?.category_counts?.[cat.key] ?? 0}
+                        </div>
+                        <p className="text-[11px] text-muted-foreground mt-0.5">{cat.desc}</p>
+                      </div>
+                      <div className="mt-3 text-[11px] text-primary flex items-center gap-1 font-medium">
+                        View {cat.prefix} <ArrowRight className="h-3 w-3" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Foundation Setup Checklist */}
+            <Card className="border border-border/60">
+              <CardHeader>
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <CheckCircle2 className="h-5 w-5 text-primary" />
+                  Foundation Setup Checklist
+                </CardTitle>
+                <CardDescription>
+                  Essential setup milestones required for double-entry ledger operations.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {[
+                  {
+                    title: "Chart of Accounts Initialized",
+                    done: (summary?.total_accounts ?? 0) > 0,
+                    detail: `${summary?.total_accounts ?? 0} accounts configured`,
+                    action: (summary?.total_accounts ?? 0) === 0 && (
+                      <Button size="sm" variant="outline" onClick={handleSeedStandardCOA}>
+                        <Sparkles className="h-3.5 w-3.5 mr-1" />
+                        Seed Standard COA
+                      </Button>
+                    ),
+                  },
+                  {
+                    title: "Fiscal Year Configured",
+                    done: Boolean(summary?.current_fiscal_year),
+                    detail: summary?.current_fiscal_year
+                      ? `${summary.current_fiscal_year.name} (${summary.current_fiscal_year.start_date} to ${summary.current_fiscal_year.end_date})`
+                      : "No active fiscal year",
+                    action: !summary?.current_fiscal_year && (
+                      <Button size="sm" variant="outline" onClick={() => setIsFyModalOpen(true)}>
+                        <Plus className="h-3.5 w-3.5 mr-1" />
+                        Create Fiscal Year
+                      </Button>
+                    ),
+                  },
+                  {
+                    title: "Accounting Periods Generated",
+                    done: (summary?.total_periods ?? 0) >= 12,
+                    detail: `${summary?.total_periods ?? 0} periods available`,
+                    action: summary?.current_fiscal_year && (summary?.total_periods ?? 0) === 0 && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleGeneratePeriods(summary.current_fiscal_year.id)}
+                      >
+                        <Calendar className="h-3.5 w-3.5 mr-1" />
+                        Generate 12 Periods
+                      </Button>
+                    ),
+                  },
+                  {
+                    title: "Retained Earnings Account Linked",
+                    done: Boolean(settings?.retained_earnings_account),
+                    detail: settings?.retained_earnings_account_code
+                      ? `${settings.retained_earnings_account_code} - ${settings.retained_earnings_account_name}`
+                      : "Not mapped in settings",
+                  },
+                ].map((item, i) => (
+                  <div
+                    key={i}
+                    className="flex items-center justify-between p-3.5 rounded-lg border border-border/50 bg-muted/20"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div
+                        className={`h-6 w-6 rounded-full flex items-center justify-center ${
+                          item.done
+                            ? "bg-emerald-500/10 text-emerald-500"
+                            : "bg-muted text-muted-foreground"
+                        }`}
+                      >
+                        {item.done ? <Check className="h-3.5 w-3.5" /> : <div className="h-2 w-2 rounded-full bg-muted-foreground" />}
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-foreground">{item.title}</p>
+                        <p className="text-xs text-muted-foreground">{item.detail}</p>
+                      </div>
+                    </div>
+                    {item.action && <div>{item.action}</div>}
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {/* TAB 2: CHART OF ACCOUNTS */}
+        {activeTab === "coa" && (
+          <div className="space-y-4">
+            {/* Action Bar */}
+            <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+              <div className="flex items-center gap-2 flex-1">
+                <div className="relative flex-1 max-w-sm">
+                  <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Search by code, account name..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="pl-9 h-9"
+                  />
+                </div>
+                <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+                  <SelectTrigger className="w-[160px] h-9">
+                    <SelectValue placeholder="All Categories" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Categories</SelectItem>
+                    <SelectItem value="asset">Assets (1000s)</SelectItem>
+                    <SelectItem value="liability">Liabilities (2000s)</SelectItem>
+                    <SelectItem value="equity">Equity (3000s)</SelectItem>
+                    <SelectItem value="revenue">Revenue (4000s)</SelectItem>
+                    <SelectItem value="expense">Expenses (5000-6000s)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <div className="flex items-center bg-muted/60 p-0.5 rounded-lg border border-border">
+                  <Button
+                    size="sm"
+                    variant={coaViewMode === "tree" ? "secondary" : "ghost"}
+                    onClick={() => setCoaViewMode("tree")}
+                    className="h-8 text-xs gap-1.5 px-3"
+                  >
+                    <FolderTree className="h-3.5 w-3.5" />
+                    Tree
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={coaViewMode === "table" ? "secondary" : "ghost"}
+                    onClick={() => setCoaViewMode("table")}
+                    className="h-8 text-xs gap-1.5 px-3"
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5" />
+                    List
+                  </Button>
+                </div>
+
+                {accounts.length === 0 && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleSeedStandardCOA}
+                    className="gap-1.5 text-xs h-9"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                    Seed Manufacturing COA
+                  </Button>
+                )}
+
+                <Button
+                  size="sm"
+                  onClick={() => handleOpenAccountModal()}
+                  className="gap-1.5 text-xs h-9"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Account
+                </Button>
+              </div>
+            </div>
+
+            {/* COA Tree View */}
+            {coaViewMode === "tree" && (
+              <Card className="border border-border/60">
+                <CardHeader className="py-4">
+                  <CardTitle className="text-base flex items-center justify-between">
+                    <span>Hierarchical Chart of Accounts</span>
+                    <Badge variant="outline" className="text-xs font-normal">
+                      {accountTree.length} Root Accounts
+                    </Badge>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  {accountTree.length === 0 ? (
+                    <div className="text-center py-12 text-muted-foreground">
+                      <FolderTree className="h-10 w-10 mx-auto opacity-30 mb-2" />
+                      <p className="text-sm">No accounts found.</p>
+                      <Button size="sm" variant="outline" onClick={handleSeedStandardCOA} className="mt-3">
+                        <Sparkles className="h-3.5 w-3.5 mr-1 text-amber-500" />
+                        Seed Standard Template
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-border/40">
+                      {accountTree
+                        .filter(
+                          (node) =>
+                            selectedCategory === "all" || node.account_type_category === selectedCategory
+                        )
+                        .map((root) => (
+                          <AccountTreeNode
+                            key={root.id}
+                            account={root}
+                            level={0}
+                            onEdit={handleOpenAccountModal}
+                            onDelete={handleDeleteAccount}
+                          />
+                        ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            )}
+
+            {/* COA Table View */}
+            {coaViewMode === "table" && (
+              <Card className="border border-border/60">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-[120px]">Code</TableHead>
+                      <TableHead>Account Name</TableHead>
+                      <TableHead>Category</TableHead>
+                      <TableHead>Account Type</TableHead>
+                      <TableHead>Parent</TableHead>
+                      <TableHead className="text-center">Balance</TableHead>
+                      <TableHead className="text-center">Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredAccounts.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+                          No matching accounts found.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      filteredAccounts.map((acc) => (
+                        <TableRow key={acc.id} className="hover:bg-muted/30">
+                          <TableCell className="font-mono font-medium text-foreground">
+                            {acc.code}
+                          </TableCell>
+                          <TableCell>
+                            <div className="font-medium text-foreground">{acc.name}</div>
+                            {acc.description && (
+                              <div className="text-xs text-muted-foreground line-clamp-1">
+                                {acc.description}
+                              </div>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              variant="outline"
+                              className={`text-[11px] capitalize ${
+                                CATEGORY_COLORS[acc.account_type_category] || ""
+                              }`}
+                            >
+                              {acc.account_type_category}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-sm text-muted-foreground">
+                            {acc.account_type_name}
+                          </TableCell>
+                          <TableCell className="text-sm font-mono text-muted-foreground">
+                            {acc.parent_code ? `${acc.parent_code} - ${acc.parent_name}` : "—"}
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <Badge variant="secondary" className="text-[10px] uppercase">
+                              {acc.account_type_normal_balance}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <Badge
+                              variant="outline"
+                              className={
+                                acc.is_active
+                                  ? "border-emerald-500/30 text-emerald-500 bg-emerald-500/5 text-[10px]"
+                                  : "border-muted text-muted-foreground text-[10px]"
+                              }
+                            >
+                              {acc.is_active ? "Active" : "Inactive"}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="h-7 w-7"
+                                onClick={() => handleOpenAccountModal(acc)}
+                              >
+                                <Edit3 className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="h-7 w-7 text-rose-500 hover:text-rose-600"
+                                onClick={() => handleDeleteAccount(acc.id, acc.code)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </Card>
+            )}
+          </div>
+        )}
+
+        {/* TAB 3: ACCOUNT TYPES */}
+        {activeTab === "types" && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+              {[
+                {
+                  title: "1. Assets",
+                  cat: "asset",
+                  balance: "Debit",
+                  desc: "Cash, accounts receivable, raw materials, WIP, finished goods, machinery, and equipment.",
+                },
+                {
+                  title: "2. Liabilities",
+                  cat: "liability",
+                  balance: "Credit",
+                  desc: "Accounts payable to vendors, accrued payroll, utilities, and commercial bank debt.",
+                },
+                {
+                  title: "3. Equity",
+                  cat: "equity",
+                  balance: "Credit",
+                  desc: "Contributed capital, partner investments, and retained earnings from operations.",
+                },
+                {
+                  title: "4. Revenue",
+                  cat: "revenue",
+                  balance: "Credit",
+                  desc: "Wholesale product sales, contract packaging revenue, and secondary income.",
+                },
+                {
+                  title: "5. Expenses",
+                  cat: "expense",
+                  balance: "Debit",
+                  desc: "Direct material consumption, factory direct labor, overhead utilities, and SG&A.",
+                },
+              ].map((item, idx) => (
+                <Card key={idx} className="border border-border/60">
+                  <CardHeader className="pb-2">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-xs font-semibold text-muted-foreground uppercase">
+                        {item.cat}
+                      </span>
+                      <Badge variant="outline" className={`text-[10px] ${CATEGORY_COLORS[item.cat]}`}>
+                        Normal: {item.balance}
+                      </Badge>
+                    </div>
+                    <CardTitle className="text-base">{item.title}</CardTitle>
+                  </CardHeader>
+                  <CardContent className="text-xs text-muted-foreground">
+                    {item.desc}
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+
+            <Card className="border border-border/60">
+              <CardHeader>
+                <CardTitle className="text-base">System Account Types Directory</CardTitle>
+                <CardDescription>
+                  Standard financial statement categories and their associated accounting rules.
+                </CardDescription>
+              </CardHeader>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-[80px]">Prefix</TableHead>
+                    <TableHead>Type Name</TableHead>
+                    <TableHead>Category</TableHead>
+                    <TableHead>Normal Balance</TableHead>
+                    <TableHead>Description</TableHead>
+                    <TableHead className="text-right">Active Accounts</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {accountTypes.map((t) => (
+                    <TableRow key={t.id}>
+                      <TableCell className="font-mono text-muted-foreground">{t.code_prefix || "—"}</TableCell>
+                      <TableCell className="font-medium text-foreground">{t.name}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={`text-[11px] capitalize ${CATEGORY_COLORS[t.category]}`}>
+                          {t.category_display}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="secondary" className="text-[10px] uppercase">
+                          {t.normal_balance_display}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground max-w-md">{t.description}</TableCell>
+                      <TableCell className="text-right font-medium">{t.accounts_count ?? 0}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Card>
+          </div>
+        )}
+
+        {/* TAB 4: FISCAL YEARS */}
+        {activeTab === "years" && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-lg font-semibold text-foreground">Fiscal Years</h3>
+                <p className="text-xs text-muted-foreground">
+                  Manage corporate fiscal cycles, boundaries, and year-end closing states.
+                </p>
+              </div>
+              <Button size="sm" onClick={() => setIsFyModalOpen(true)} className="gap-1.5 text-xs h-9">
+                <Plus className="h-3.5 w-3.5" />
+                New Fiscal Year
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {fiscalYears.length === 0 ? (
+                <div className="col-span-full py-12 text-center text-muted-foreground border border-dashed rounded-lg">
+                  <Calendar className="h-10 w-10 mx-auto opacity-30 mb-2" />
+                  <p className="text-sm font-medium">No fiscal years defined.</p>
+                  <Button size="sm" variant="outline" onClick={() => setIsFyModalOpen(true)} className="mt-3">
+                    <Plus className="h-3.5 w-3.5 mr-1" />
+                    Create First Fiscal Year
+                  </Button>
+                </div>
+              ) : (
+                fiscalYears.map((fy) => (
+                  <Card key={fy.id} className="border border-border/70 shadow-xs flex flex-col justify-between">
+                    <CardHeader className="pb-3">
+                      <div className="flex items-center justify-between">
+                        <Badge
+                          variant="outline"
+                          className={
+                            fy.is_closed
+                              ? "border-muted text-muted-foreground"
+                              : "border-emerald-500/30 text-emerald-500 bg-emerald-500/5"
+                          }
+                        >
+                          {fy.is_closed ? "Closed" : "Open"}
+                        </Badge>
+                        <span className="text-xs text-muted-foreground font-mono">
+                          {fy.periods_count} Periods
+                        </span>
+                      </div>
+                      <CardTitle className="text-xl font-bold mt-2">{fy.name}</CardTitle>
+                      <CardDescription className="text-xs">
+                        {fy.start_date} to {fy.end_date}
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="pt-0">
+                      <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-3">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setSelectedFyId(String(fy.id));
+                            setActiveTab("periods");
+                          }}
+                          className="text-xs flex-1"
+                        >
+                          View Periods
+                        </Button>
+                        {fy.periods_count === 0 && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => handleGeneratePeriods(fy.id)}
+                            className="text-xs"
+                          >
+                            Generate 12M
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleToggleCloseYear(fy.id, fy.is_closed)}
+                          className={`text-xs ${fy.is_closed ? "text-emerald-500" : "text-amber-500"}`}
+                        >
+                          {fy.is_closed ? "Reopen" : "Close"}
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 5: ACCOUNTING PERIODS */}
+        {activeTab === "periods" && (
+          <div className="space-y-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-semibold text-foreground">Accounting Periods</h3>
+                <p className="text-xs text-muted-foreground">
+                  Lock or close monthly periods to enforce posting cutoffs.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Select value={selectedFyId} onValueChange={setSelectedFyId}>
+                  <SelectTrigger className="w-[180px] h-9">
+                    <SelectValue placeholder="Select Fiscal Year" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {fiscalYears.map((fy) => (
+                      <SelectItem key={fy.id} value={String(fy.id)}>
+                        {fy.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                {selectedFyId && periods.length === 0 && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleGeneratePeriods(Number(selectedFyId))}
+                    className="gap-1.5 text-xs h-9"
+                  >
+                    <Calendar className="h-3.5 w-3.5" />
+                    Generate 12 Monthly Periods
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            <Card className="border border-border/60">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-[80px]">#</TableHead>
+                    <TableHead>Period Name</TableHead>
+                    <TableHead>Start Date</TableHead>
+                    <TableHead>End Date</TableHead>
+                    <TableHead className="text-center">Status</TableHead>
+                    <TableHead className="text-right">Lifecycle Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {periods.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                        No periods found for selected fiscal year. Click "Generate 12 Monthly Periods" to initialize.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    periods.map((p) => (
+                      <TableRow key={p.id}>
+                        <TableCell className="font-mono text-muted-foreground">{p.period_number}</TableCell>
+                        <TableCell className="font-medium text-foreground">{p.name}</TableCell>
+                        <TableCell className="text-sm font-mono text-muted-foreground">{p.start_date}</TableCell>
+                        <TableCell className="text-sm font-mono text-muted-foreground">{p.end_date}</TableCell>
+                        <TableCell className="text-center">
+                          <Badge
+                            variant="outline"
+                            className={
+                              p.status === "open"
+                                ? "border-emerald-500/30 text-emerald-500 bg-emerald-500/5 text-[10px]"
+                                : p.status === "locked"
+                                ? "border-amber-500/30 text-amber-500 bg-amber-500/5 text-[10px]"
+                                : "border-muted text-muted-foreground text-[10px]"
+                            }
+                          >
+                            {p.status.toUpperCase()}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            {p.status === "open" && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 text-xs gap-1"
+                                onClick={() => handlePeriodAction(p.id, "lock")}
+                              >
+                                <Lock className="h-3 w-3" />
+                                Lock
+                              </Button>
+                            )}
+                            {p.status === "locked" && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 text-xs gap-1 text-emerald-500"
+                                onClick={() => handlePeriodAction(p.id, "unlock")}
+                              >
+                                <Unlock className="h-3 w-3" />
+                                Unlock
+                              </Button>
+                            )}
+                            {p.status !== "closed" && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 text-xs text-rose-500"
+                                onClick={() => handlePeriodAction(p.id, "close")}
+                              >
+                                Close
+                              </Button>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </Card>
+          </div>
+        )}
+
+        {/* TAB 6: SETTINGS */}
+        {activeTab === "settings" && (
+          <div className="max-w-2xl space-y-6">
+            <Card className="border border-border/60">
+              <CardHeader>
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <Sliders className="h-5 w-5 text-primary" />
+                  Accounting Policies & Defaults
+                </CardTitle>
+                <CardDescription>
+                  Configure core parameters, currency, active period references, and audit locks.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handleSaveSettings} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="default_currency">Reporting Currency</Label>
+                    <Select
+                      value={settingsForm.default_currency}
+                      onValueChange={(val) => setSettingsForm({ ...settingsForm, default_currency: val })}
+                    >
+                      <SelectTrigger id="default_currency">
+                        <SelectValue placeholder="Select Currency" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="USD">USD ($) - US Dollar</SelectItem>
+                        <SelectItem value="EUR">EUR (€) - Euro</SelectItem>
+                        <SelectItem value="GBP">GBP (£) - British Pound</SelectItem>
+                        <SelectItem value="INR">INR (₹) - Indian Rupee</SelectItem>
+                        <SelectItem value="CAD">CAD ($) - Canadian Dollar</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="current_fiscal_year">Current Fiscal Year</Label>
+                    <Select
+                      value={settingsForm.current_fiscal_year}
+                      onValueChange={(val) => setSettingsForm({ ...settingsForm, current_fiscal_year: val })}
+                    >
+                      <SelectTrigger id="current_fiscal_year">
+                        <SelectValue placeholder="Select Active Year" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {fiscalYears.map((fy) => (
+                          <SelectItem key={fy.id} value={String(fy.id)}>
+                            {fy.name} ({fy.start_date} to {fy.end_date})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="retained_earnings_account">Retained Earnings Account</Label>
+                    <Select
+                      value={settingsForm.retained_earnings_account}
+                      onValueChange={(val) => setSettingsForm({ ...settingsForm, retained_earnings_account: val })}
+                    >
+                      <SelectTrigger id="retained_earnings_account">
+                        <SelectValue placeholder="Select Equity Account" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {accounts
+                          .filter((a) => a.account_type_category === "equity")
+                          .map((acc) => (
+                            <SelectItem key={acc.id} value={String(acc.id)}>
+                              {acc.code} - {acc.name}
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-muted-foreground">
+                      Used for closing net income balances at the conclusion of each fiscal year.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="lock_date">Global Accounting Lock Date</Label>
+                    <Input
+                      id="lock_date"
+                      type="date"
+                      value={settingsForm.lock_date}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, lock_date: e.target.value })}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Entries dated on or prior to this date cannot be created, modified, or posted.
+                    </p>
+                  </div>
+
+                  <div className="pt-2">
+                    <Button type="submit" className="gap-2">
+                      <Check className="h-4 w-4" />
+                      Save Accounting Settings
+                    </Button>
+                  </div>
+                </form>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        {/* MODAL: ADD / EDIT ACCOUNT */}
+        <Dialog open={isAccountModalOpen} onOpenChange={setIsAccountModalOpen}>
+          <DialogContent className="sm:max-w-[480px]">
+            <DialogHeader>
+              <DialogTitle>{editingAccount ? "Edit Account" : "Add Account to Chart of Accounts"}</DialogTitle>
+              <DialogDescription>
+                Define the ledger account code, classification type, and hierarchy level.
+              </DialogDescription>
+            </DialogHeader>
+
+            <form onSubmit={handleSaveAccount} className="space-y-4 py-2">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="code">Account Code *</Label>
+                  <Input
+                    id="code"
+                    placeholder="e.g. 1040"
+                    value={accountForm.code}
+                    onChange={(e) => setAccountForm({ ...accountForm, code: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="currency">Currency</Label>
+                  <Input
+                    id="currency"
+                    value={accountForm.currency}
+                    onChange={(e) => setAccountForm({ ...accountForm, currency: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="name">Account Name *</Label>
+                <Input
+                  id="name"
+                  placeholder="e.g. Factory Operating Account"
+                  value={accountForm.name}
+                  onChange={(e) => setAccountForm({ ...accountForm, name: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="account_type">Account Type *</Label>
+                <Select
+                  value={accountForm.account_type}
+                  onValueChange={(val) => setAccountForm({ ...accountForm, account_type: val })}
+                >
+                  <SelectTrigger id="account_type">
+                    <SelectValue placeholder="Select Account Type" />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-60">
+                    {accountTypes.map((type) => (
+                      <SelectItem key={type.id} value={String(type.id)}>
+                        {type.name} ({type.category_display})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="parent">Parent Account (Hierarchy Header)</Label>
+                <Select
+                  value={accountForm.parent}
+                  onValueChange={(val) => setAccountForm({ ...accountForm, parent: val === "none" ? "" : val })}
+                >
+                  <SelectTrigger id="parent">
+                    <SelectValue placeholder="None (Root Header Account)" />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-60">
+                    <SelectItem value="none">None (Root Header Account)</SelectItem>
+                    {accounts
+                      .filter((a) => !editingAccount || a.id !== editingAccount.id)
+                      .map((acc) => (
+                        <SelectItem key={acc.id} value={String(acc.id)}>
+                          {acc.code} - {acc.name}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="description">Description</Label>
+                <Input
+                  id="description"
+                  placeholder="Optional usage notes or restrictions"
+                  value={accountForm.description}
+                  onChange={(e) => setAccountForm({ ...accountForm, description: e.target.value })}
+                />
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
+                <input
+                  type="checkbox"
+                  id="is_active"
+                  checked={accountForm.is_active}
+                  onChange={(e) => setAccountForm({ ...accountForm, is_active: e.target.checked })}
+                  className="rounded border-border"
+                />
+                <Label htmlFor="is_active" className="cursor-pointer text-xs">
+                  Active (available for journal posting)
+                </Label>
+              </div>
+
+              <DialogFooter className="pt-2">
+                <Button type="button" variant="outline" onClick={() => setIsAccountModalOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit">{editingAccount ? "Save Changes" : "Create Account"}</Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        {/* MODAL: CREATE FISCAL YEAR */}
+        <Dialog open={isFyModalOpen} onOpenChange={setIsFyModalOpen}>
+          <DialogContent className="sm:max-w-[420px]">
+            <DialogHeader>
+              <DialogTitle>New Fiscal Year</DialogTitle>
+              <DialogDescription>Define corporate accounting year boundaries.</DialogDescription>
+            </DialogHeader>
+
+            <form onSubmit={handleSaveFiscalYear} className="space-y-4 py-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="fy_name">Fiscal Year Name *</Label>
+                <Input
+                  id="fy_name"
+                  placeholder="e.g. FY 2026 or 2026-2027"
+                  value={fyForm.name}
+                  onChange={(e) => setFyForm({ ...fyForm, name: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="start_date">Start Date *</Label>
+                  <Input
+                    id="start_date"
+                    type="date"
+                    value={fyForm.start_date}
+                    onChange={(e) => setFyForm({ ...fyForm, start_date: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="end_date">End Date *</Label>
+                  <Input
+                    id="end_date"
+                    type="date"
+                    value={fyForm.end_date}
+                    onChange={(e) => setFyForm({ ...fyForm, end_date: e.target.value })}
+                    required
+                  />
+                </div>
+              </div>
+
+              <DialogFooter className="pt-2">
+                <Button type="button" variant="outline" onClick={() => setIsFyModalOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit">Create Fiscal Year</Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
+    </MainLayout>
+  );
+}
+
+// Tree Node Recursive Component
+function AccountTreeNode({
+  account,
+  level,
+  onEdit,
+  onDelete,
+}: {
+  account: any;
+  level: number;
+  onEdit: (acc: any) => void;
+  onDelete: (id: number, code: string) => void;
+}) {
+  const [isOpen, setIsOpen] = useState(true);
+  const hasChildren = account.children && account.children.length > 0;
+
+  return (
+    <div className="text-sm">
+      <div
+        className={`flex items-center justify-between py-2 px-3 hover:bg-muted/40 transition-colors rounded-md ${
+          level === 0 ? "font-semibold bg-muted/20 my-1" : ""
+        }`}
+        style={{ paddingLeft: `${level * 24 + 12}px` }}
+      >
+        <div className="flex items-center gap-2 flex-1">
+          {hasChildren ? (
+            <button
+              onClick={() => setIsOpen(!isOpen)}
+              className="h-5 w-5 flex items-center justify-center text-muted-foreground hover:text-foreground"
+            >
+              {isOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+            </button>
+          ) : (
+            <div className="w-5" />
+          )}
+
+          <span className="font-mono text-xs font-semibold text-primary">{account.code}</span>
+          <span className="text-foreground">{account.name}</span>
+
+          <Badge
+            variant="outline"
+            className={`text-[10px] ml-2 capitalize ${
+              CATEGORY_COLORS[account.account_type_category] || ""
+            }`}
+          >
+            {account.account_type_category}
+          </Badge>
+
+          <Badge variant="secondary" className="text-[9px] uppercase">
+            {account.account_type_normal_balance}
+          </Badge>
+        </div>
+
+        <div className="flex items-center gap-1 opacity-0 hover:opacity-100 group-hover:opacity-100 transition-opacity">
+          <Button
+            size="icon"
+            variant="ghost"
+            className="h-6 w-6"
+            onClick={() => onEdit(account)}
+          >
+            <Edit3 className="h-3 w-3" />
+          </Button>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="h-6 w-6 text-rose-500"
+            onClick={() => onDelete(account.id, account.code)}
+          >
+            <Trash2 className="h-3 w-3" />
+          </Button>
+        </div>
+      </div>
+
+      {hasChildren && isOpen && (
+        <div className="border-l border-border/40 ml-4">
+          {account.children.map((child: any) => (
+            <AccountTreeNode
+              key={child.id}
+              account={child}
+              level={level + 1}
+              onEdit={onEdit}
+              onDelete={onDelete}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

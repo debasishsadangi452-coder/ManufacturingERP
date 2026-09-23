@@ -39,6 +39,7 @@ import OrdersFromEmail from "./pages/OrdersFromEmail";
 import UnitSetup from "./pages/UnitSetup";
 import Traceability from "./pages/Traceability";
 import Operations from "./pages/Operations";
+import Accounting from "./pages/Accounting";
 
 
 const queryClient = new QueryClient({
@@ -256,6 +257,7 @@ const AuthWrapper = () => {
         <Route path="/digital-twin" element={<ProtectedRoute roles={["admin", "finance", "production"]}><DigitalTwin /></ProtectedRoute>} />
         <Route path="/settings" element={<ProtectedRoute roles={["admin"]}><Settings /></ProtectedRoute>} />
         <Route path="/finance" element={<ProtectedRoute roles={["admin", "finance"]}><Finance /></ProtectedRoute>} />
+        <Route path="/accounting" element={<ProtectedRoute roles={["admin", "finance"]}><Accounting /></ProtectedRoute>} />
         <Route path="/help" element={<ProtectedRoute><Placeholder title="Help & Support" subtitle="Get help and documentation" /></ProtectedRoute>} />
         <Route path="*" element={<NotFound />} />
       </Routes>
