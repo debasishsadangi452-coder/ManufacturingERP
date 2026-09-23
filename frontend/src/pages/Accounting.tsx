@@ -39,6 +39,11 @@ import {
   Calculator,
   CornerDownRight,
   BookText,
+  BadgeDollarSign,
+  Clock,
+  ArrowUpRight,
+  ArrowDownRight,
+  UserCheck,
 } from "lucide-react";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -79,9 +84,15 @@ import {
   reverseJournalEntry,
   getGeneralLedgerSummary,
   getAccountLedger,
+  getARSummary,
+  getARAgingReport,
+  getARInvoices,
+  postInvoiceToAR,
+  recordARPayment,
+  getCustomerARStatement,
 } from "@/lib/api";
 
-type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "settings";
+type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "settings";
 
 const CATEGORY_COLORS: Record<string, string> = {
   asset: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
@@ -677,6 +688,166 @@ export default function Accounting() {
     }
   }, [activeTab, selectedGlAccountId, glFilters.start_date, glFilters.end_date, glFilters.fiscal_year, glFilters.accounting_period, glFilters.status]);
 
+  // ==========================================
+  // Blueprint #10 — Accounts Receivable State & Handlers
+  // ==========================================
+  const [arSummary, setArSummary] = useState<any>(null);
+  const [arAging, setArAging] = useState<any>(null);
+  const [arInvoices, setArInvoices] = useState<any[]>([]);
+  const [arLoading, setArLoading] = useState(false);
+  const [arSubTab, setArSubTab] = useState<"invoices" | "aging">("invoices");
+  const [arStatusFilter, setArStatusFilter] = useState<string>("all");
+  const [arSearchQuery, setArSearchQuery] = useState("");
+  const [selectedStatement, setSelectedStatement] = useState<any>(null);
+  const [isStatementOpen, setIsStatementOpen] = useState(false);
+  const [statementLoading, setStatementLoading] = useState(false);
+
+  // Payment Modal State
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [paymentSubmitting, setPaymentSubmitting] = useState(false);
+  const [paymentForm, setPaymentForm] = useState({
+    customer_id: "",
+    customer_name: "",
+    invoice_id: "",
+    invoice_number: "",
+    amount: "",
+    max_amount: 0,
+    payment_date: new Date().toISOString().split("T")[0],
+    method: "bank_transfer",
+    reference: "",
+    bank_account_id: "",
+  });
+
+  const [postingInvoiceId, setPostingInvoiceId] = useState<number | null>(null);
+
+  const fetchARData = async () => {
+    setArLoading(true);
+    try {
+      const [sumRes, agingRes, invRes] = await Promise.all([
+        getARSummary(),
+        getARAgingReport(),
+        getARInvoices({
+          status: arStatusFilter !== "all" ? arStatusFilter : undefined,
+          search: arSearchQuery || undefined,
+        }),
+      ]);
+      setArSummary(sumRes.data);
+      setArAging(agingRes.data);
+      setArInvoices(invRes.data);
+    } catch (err: any) {
+      toast.error("Failed to load Accounts Receivable data", { description: err.message });
+    } finally {
+      setArLoading(false);
+    }
+  };
+
+  const handlePostInvoiceToAR = async (invoiceId: number) => {
+    setPostingInvoiceId(invoiceId);
+    try {
+      const res = await postInvoiceToAR(invoiceId);
+      toast.success(res.data.message || `Invoice INV-${invoiceId} posted to General Ledger!`, {
+        description: `Journal Entry: ${res.data.journal_entry_number}`,
+      });
+      fetchARData();
+    } catch (err: any) {
+      const msg = err.response?.data?.error || err.message;
+      toast.error("Failed to post invoice to General Ledger", {
+        description: typeof msg === "string" ? msg : JSON.stringify(msg),
+      });
+    } finally {
+      setPostingInvoiceId(null);
+    }
+  };
+
+  const handleOpenPaymentModal = (invoice?: any) => {
+    if (invoice) {
+      setPaymentForm({
+        customer_id: String(invoice.customer_id),
+        customer_name: invoice.customer_name,
+        invoice_id: String(invoice.id),
+        invoice_number: invoice.invoice_number,
+        amount: parseFloat(invoice.balance_due || "0").toFixed(2),
+        max_amount: parseFloat(invoice.balance_due || "0"),
+        payment_date: new Date().toISOString().split("T")[0],
+        method: "bank_transfer",
+        reference: "",
+        bank_account_id: "",
+      });
+    } else {
+      setPaymentForm({
+        customer_id: "",
+        customer_name: "",
+        invoice_id: "",
+        invoice_number: "",
+        amount: "",
+        max_amount: 0,
+        payment_date: new Date().toISOString().split("T")[0],
+        method: "bank_transfer",
+        reference: "",
+        bank_account_id: "",
+      });
+    }
+    setIsPaymentModalOpen(true);
+  };
+
+  const handleRecordPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!paymentForm.customer_id || !paymentForm.amount || parseFloat(paymentForm.amount) <= 0) {
+      toast.error("Please specify customer and valid payment amount.");
+      return;
+    }
+    setPaymentSubmitting(true);
+    try {
+      const payload: any = {
+        customer_id: paymentForm.customer_id,
+        amount: paymentForm.amount,
+        payment_date: paymentForm.payment_date,
+        method: paymentForm.method,
+        reference: paymentForm.reference,
+      };
+      if (paymentForm.invoice_id) {
+        payload.invoice_id = paymentForm.invoice_id;
+        payload.allocations = [{ invoice_id: paymentForm.invoice_id, amount: paymentForm.amount }];
+      }
+      if (paymentForm.bank_account_id) {
+        payload.bank_account_id = paymentForm.bank_account_id;
+      }
+      const res = await recordARPayment(payload);
+      toast.success(res.data.message || "Payment recorded and allocated successfully!", {
+        description: `Journal Entry: ${res.data.journal_entry_number}`,
+      });
+      setIsPaymentModalOpen(false);
+      fetchARData();
+    } catch (err: any) {
+      const msg = err.response?.data?.error || err.message;
+      toast.error("Failed to record payment", {
+        description: typeof msg === "string" ? msg : JSON.stringify(msg),
+      });
+    } finally {
+      setPaymentSubmitting(false);
+    }
+  };
+
+  const handleOpenCustomerStatement = async (customerId: number) => {
+    setStatementLoading(true);
+    setIsStatementOpen(true);
+    try {
+      const res = await getCustomerARStatement(customerId);
+      setSelectedStatement(res.data);
+    } catch (err: any) {
+      toast.error("Failed to load customer statement", { description: err.message });
+      setIsStatementOpen(false);
+    } finally {
+      setStatementLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === "receivables") {
+      fetchARData();
+    }
+  }, [activeTab, arStatusFilter, arSearchQuery]);
+
 
   // Filtered accounts for table view
   const filteredAccounts = accounts.filter((acc) => {
@@ -755,6 +926,7 @@ export default function Accounting() {
             { id: "erp_context", label: "ERP Context", icon: Network },
             { id: "journals", label: "Journal Entries", icon: ReceiptText },
             { id: "general_ledger", label: "General Ledger", icon: BookText },
+            { id: "receivables", label: "Accounts Receivable", icon: BadgeDollarSign },
             { id: "settings", label: "Accounting Settings", icon: Sliders },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -2683,6 +2855,580 @@ export default function Accounting() {
           </div>
         )}
 
+        {/* TAB 8: ACCOUNTS RECEIVABLE (Blueprint #10) */}
+        {activeTab === "receivables" && (
+          <div className="space-y-6">
+            {/* Header & Quick Action Bar */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-card p-4 rounded-xl border border-border/60 shadow-sm">
+              <div>
+                <h2 className="text-lg font-bold tracking-tight text-foreground flex items-center gap-2">
+                  <BadgeDollarSign className="h-5 w-5 text-primary" />
+                  Accounts Receivable (AR) Subledger
+                </h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Track customer receivables, monitor deterministic aging buckets, allocate payments, and post directly to the General Ledger.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={fetchARData}
+                  disabled={arLoading}
+                  className="gap-1.5"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${arLoading ? "animate-spin" : ""}`} />
+                  Refresh
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => handleOpenPaymentModal()}
+                  className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Record Payment
+                </Button>
+              </div>
+            </div>
+
+            {/* KPI Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+              {/* Total Receivables */}
+              <Card className="border border-border/60 shadow-sm bg-card">
+                <CardHeader className="p-4 pb-2">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-xs font-medium text-muted-foreground">Total Receivables</CardTitle>
+                    <BadgeDollarSign className="h-4 w-4 text-primary" />
+                  </div>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold font-mono text-foreground">
+                    ${parseFloat(arSummary?.total_receivables || "0").toFixed(2)}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1">
+                    <span className="font-semibold text-foreground">{arSummary?.invoice_counts?.total_open || 0}</span> open / partial invoices
+                  </p>
+                </CardContent>
+              </Card>
+
+              {/* Current / Not Due */}
+              <Card className="border border-border/60 shadow-sm bg-card">
+                <CardHeader className="p-4 pb-2">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-xs font-medium text-muted-foreground">Current (Not Due)</CardTitle>
+                    <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                  </div>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                    ${parseFloat(arSummary?.current_balance || "0").toFixed(2)}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    Due date within normal terms
+                  </p>
+                </CardContent>
+              </Card>
+
+              {/* Total Overdue */}
+              <Card className="border border-border/60 shadow-sm bg-card">
+                <CardHeader className="p-4 pb-2">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-xs font-medium text-muted-foreground">Total Overdue</CardTitle>
+                    <Clock className="h-4 w-4 text-amber-500" />
+                  </div>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">
+                    ${parseFloat(arSummary?.overdue_balance || "0").toFixed(2)}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    Past contractual payment due date
+                  </p>
+                </CardContent>
+              </Card>
+
+              {/* Critical 90+ Days */}
+              <Card className="border border-border/60 shadow-sm bg-card">
+                <CardHeader className="p-4 pb-2">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-xs font-medium text-muted-foreground">90+ Days Critical</CardTitle>
+                    <AlertCircle className="h-4 w-4 text-rose-500" />
+                  </div>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold font-mono text-rose-600 dark:text-rose-400">
+                    ${parseFloat(arSummary?.critical_90_plus || "0").toFixed(2)}
+                  </div>
+                  <p className="text-[11px] text-rose-500/90 mt-1 font-medium">
+                    High credit risk / collections
+                  </p>
+                </CardContent>
+              </Card>
+
+              {/* Collected This Month */}
+              <Card className="border border-border/60 shadow-sm bg-card">
+                <CardHeader className="p-4 pb-2">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-xs font-medium text-muted-foreground">Month Collections</CardTitle>
+                    <TrendingUp className="h-4 w-4 text-blue-500" />
+                  </div>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold font-mono text-blue-600 dark:text-blue-400">
+                    ${parseFloat(arSummary?.collected_this_month || "0").toFixed(2)}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    <span className="font-semibold text-foreground">{arSummary?.invoice_counts?.paid_this_month || 0}</span> fully settled invoices
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* AR Aging Distribution Bar Card */}
+            <Card className="border border-border/60 shadow-sm">
+              <CardHeader className="p-4 pb-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <CardTitle className="text-sm font-semibold flex items-center gap-2">
+                      <Clock className="h-4 w-4 text-primary" />
+                      Receivables Aging Breakdown
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      Deterministic aging buckets as of {arSummary?.as_of_date || new Date().toISOString().split("T")[0]}
+                    </CardDescription>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="p-4 pt-0 space-y-4">
+                {(() => {
+                  const total = parseFloat(arSummary?.total_receivables || "0");
+                  const current = parseFloat(arSummary?.aging_buckets?.current || "0");
+                  const d1_30 = parseFloat(arSummary?.aging_buckets?.days_1_30 || "0");
+                  const d31_60 = parseFloat(arSummary?.aging_buckets?.days_31_60 || "0");
+                  const d61_90 = parseFloat(arSummary?.aging_buckets?.days_61_90 || "0");
+                  const d90p = parseFloat(arSummary?.aging_buckets?.days_90_plus || "0");
+
+                  const pCurrent = total > 0 ? (current / total) * 100 : 0;
+                  const p1_30 = total > 0 ? (d1_30 / total) * 100 : 0;
+                  const p31_60 = total > 0 ? (d31_60 / total) * 100 : 0;
+                  const p61_90 = total > 0 ? (d61_90 / total) * 100 : 0;
+                  const p90p = total > 0 ? (d90p / total) * 100 : 0;
+
+                  return (
+                    <div>
+                      <div className="h-3 w-full rounded-full overflow-hidden flex bg-muted">
+                        {pCurrent > 0 && (
+                          <div
+                            style={{ width: `${pCurrent}%` }}
+                            className="bg-emerald-500 transition-all"
+                            title={`Current: $${current.toFixed(2)} (${pCurrent.toFixed(1)}%)`}
+                          />
+                        )}
+                        {p1_30 > 0 && (
+                          <div
+                            style={{ width: `${p1_30}%` }}
+                            className="bg-sky-500 transition-all"
+                            title={`1–30 Days: $${d1_30.toFixed(2)} (${p1_30.toFixed(1)}%)`}
+                          />
+                        )}
+                        {p31_60 > 0 && (
+                          <div
+                            style={{ width: `${p31_60}%` }}
+                            className="bg-amber-500 transition-all"
+                            title={`31–60 Days: $${d31_60.toFixed(2)} (${p31_60.toFixed(1)}%)`}
+                          />
+                        )}
+                        {p61_90 > 0 && (
+                          <div
+                            style={{ width: `${p61_90}%` }}
+                            className="bg-orange-500 transition-all"
+                            title={`61–90 Days: $${d61_90.toFixed(2)} (${p61_90.toFixed(1)}%)`}
+                          />
+                        )}
+                        {p90p > 0 && (
+                          <div
+                            style={{ width: `${p90p}%` }}
+                            className="bg-rose-500 transition-all"
+                            title={`90+ Days: $${d90p.toFixed(2)} (${p90p.toFixed(1)}%)`}
+                          />
+                        )}
+                        {total === 0 && (
+                          <div className="w-full bg-emerald-500/30 flex items-center justify-center text-[10px] text-emerald-600 dark:text-emerald-400">
+                            Zero outstanding receivables
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Aging Cards Legend */}
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-3">
+                        <div className="p-2.5 rounded-lg border border-border/50 bg-card/60">
+                          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                            Current
+                          </div>
+                          <p className="text-sm font-bold font-mono mt-1 text-foreground">${current.toFixed(2)}</p>
+                          <p className="text-[10px] text-muted-foreground">{pCurrent.toFixed(1)}% of total</p>
+                        </div>
+
+                        <div className="p-2.5 rounded-lg border border-border/50 bg-card/60">
+                          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <span className="h-2.5 w-2.5 rounded-full bg-sky-500" />
+                            1–30 Days
+                          </div>
+                          <p className="text-sm font-bold font-mono mt-1 text-foreground">${d1_30.toFixed(2)}</p>
+                          <p className="text-[10px] text-muted-foreground">{p1_30.toFixed(1)}% of total</p>
+                        </div>
+
+                        <div className="p-2.5 rounded-lg border border-border/50 bg-card/60">
+                          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+                            31–60 Days
+                          </div>
+                          <p className="text-sm font-bold font-mono mt-1 text-foreground">${d31_60.toFixed(2)}</p>
+                          <p className="text-[10px] text-muted-foreground">{p31_60.toFixed(1)}% of total</p>
+                        </div>
+
+                        <div className="p-2.5 rounded-lg border border-border/50 bg-card/60">
+                          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <span className="h-2.5 w-2.5 rounded-full bg-orange-500" />
+                            61–90 Days
+                          </div>
+                          <p className="text-sm font-bold font-mono mt-1 text-foreground">${d61_90.toFixed(2)}</p>
+                          <p className="text-[10px] text-muted-foreground">{p61_90.toFixed(1)}% of total</p>
+                        </div>
+
+                        <div className="p-2.5 rounded-lg border border-border/50 bg-card/60">
+                          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
+                            90+ Days
+                          </div>
+                          <p className="text-sm font-bold font-mono mt-1 text-rose-600 dark:text-rose-400">${d90p.toFixed(2)}</p>
+                          <p className="text-[10px] text-rose-500">{p90p.toFixed(1)}% of total</p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </CardContent>
+            </Card>
+
+            {/* Sub-Navigation: Invoices vs Customer Aging */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="inline-flex rounded-lg border border-border p-1 bg-muted/40">
+                <button
+                  type="button"
+                  onClick={() => setArSubTab("invoices")}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all ${
+                    arSubTab === "invoices"
+                      ? "bg-background text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  Customer Invoices ({arInvoices.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setArSubTab("aging")}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all ${
+                    arSubTab === "aging"
+                      ? "bg-background text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  Customer Aging Ledger ({arAging?.customers?.length || 0})
+                </button>
+              </div>
+
+              {arSubTab === "invoices" && (
+                <div className="flex items-center gap-2 flex-wrap">
+                  <div className="inline-flex rounded-md border border-border p-0.5 bg-muted/20 text-xs">
+                    {(["all", "open", "partial", "overdue", "paid"] as const).map((st) => (
+                      <button
+                        key={st}
+                        onClick={() => setArStatusFilter(st)}
+                        className={`px-2.5 py-1 rounded capitalize font-medium transition-all ${
+                          arStatusFilter === st
+                            ? "bg-primary text-primary-foreground shadow-xs"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {st}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="relative w-56">
+                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                    <Input
+                      placeholder="Search invoice or customer..."
+                      value={arSearchQuery}
+                      onChange={(e) => setArSearchQuery(e.target.value)}
+                      className="pl-8 h-8 text-xs bg-card"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* SUB-VIEW 1: INVOICES TABLE */}
+            {arSubTab === "invoices" && (
+              <Card className="border border-border/60 shadow-sm overflow-hidden">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/40 hover:bg-muted/40">
+                      <TableHead className="font-semibold text-xs">Invoice #</TableHead>
+                      <TableHead className="font-semibold text-xs">Customer</TableHead>
+                      <TableHead className="font-semibold text-xs">Date</TableHead>
+                      <TableHead className="font-semibold text-xs">Due Date</TableHead>
+                      <TableHead className="font-semibold text-xs text-right">Total Amount</TableHead>
+                      <TableHead className="font-semibold text-xs text-right">Paid</TableHead>
+                      <TableHead className="font-semibold text-xs text-right">Balance Due</TableHead>
+                      <TableHead className="font-semibold text-xs text-center">Status</TableHead>
+                      <TableHead className="font-semibold text-xs text-center">Aging</TableHead>
+                      <TableHead className="font-semibold text-xs text-center">GL Status</TableHead>
+                      <TableHead className="font-semibold text-xs text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {arLoading ? (
+                      <TableRow>
+                        <TableCell colSpan={11} className="py-12 text-center text-muted-foreground">
+                          <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-primary" />
+                          <p className="text-xs">Loading Accounts Receivable invoices...</p>
+                        </TableCell>
+                      </TableRow>
+                    ) : arInvoices.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={11} className="py-12 text-center text-muted-foreground">
+                          <BadgeDollarSign className="h-8 w-8 mx-auto text-muted-foreground/40 mb-2" />
+                          <p className="text-sm font-medium text-foreground">No Receivables Found</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            No invoices match the selected filter criteria.
+                          </p>
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      arInvoices.map((inv) => {
+                        const bal = parseFloat(inv.balance_due || "0");
+                        const isOverdue = inv.is_overdue;
+
+                        let agingColor = "bg-muted text-muted-foreground";
+                        if (inv.aging_bucket === "current") agingColor = "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20";
+                        else if (inv.aging_bucket === "1_30") agingColor = "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/20";
+                        else if (inv.aging_bucket === "31_60") agingColor = "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20";
+                        else if (inv.aging_bucket === "61_90") agingColor = "bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/20";
+                        else if (inv.aging_bucket === "90_plus") agingColor = "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20";
+
+                        return (
+                          <TableRow key={inv.id} className="hover:bg-muted/30">
+                            <TableCell className="font-mono text-xs font-semibold text-primary">
+                              {inv.invoice_number}
+                            </TableCell>
+                            <TableCell className="font-medium text-xs text-foreground">
+                              {inv.customer_name}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs text-muted-foreground">
+                              {inv.invoice_date}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs">
+                              <span className={isOverdue ? "text-amber-600 dark:text-amber-400 font-semibold" : "text-muted-foreground"}>
+                                {inv.due_date}
+                              </span>
+                            </TableCell>
+                            <TableCell className="font-mono text-xs text-right font-medium">
+                              ${parseFloat(inv.total_amount || "0").toFixed(2)}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs text-right text-muted-foreground">
+                              ${parseFloat(inv.amount_paid || "0").toFixed(2)}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs text-right font-bold text-foreground">
+                              ${bal.toFixed(2)}
+                            </TableCell>
+                            <TableCell className="text-center">
+                              <Badge
+                                variant="outline"
+                                className={`text-[10px] capitalize ${
+                                  inv.status === "paid"
+                                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                                    : inv.status === "partial"
+                                    ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+                                    : "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
+                                }`}
+                              >
+                                {inv.status}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-center">
+                              <Badge variant="outline" className={`text-[10px] ${agingColor}`}>
+                                {inv.aging_bucket_label}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-center">
+                              {inv.is_posted_to_gl ? (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 font-mono"
+                                  title={`Posted via Journal Entry: ${inv.journal_entry_number}`}
+                                >
+                                  <CheckCircle2 className="h-2.5 w-2.5 mr-1" />
+                                  {inv.journal_entry_number || "Posted"}
+                                </Badge>
+                              ) : (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+                                >
+                                  Unposted
+                                </Badge>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                {!inv.is_posted_to_gl && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => handlePostInvoiceToAR(inv.id)}
+                                    disabled={postingInvoiceId === inv.id}
+                                    className="h-7 text-[11px] px-2 gap-1 border-primary/40 text-primary hover:bg-primary/10"
+                                    title="Generate double-entry Journal Entry (Debit AR, Credit Revenue) and post to GL"
+                                  >
+                                    <BookOpen className="h-3 w-3" />
+                                    {postingInvoiceId === inv.id ? "Posting..." : "Post to GL"}
+                                  </Button>
+                                )}
+
+                                {bal > 0 && (
+                                  <Button
+                                    size="sm"
+                                    variant="default"
+                                    onClick={() => handleOpenPaymentModal(inv)}
+                                    className="h-7 text-[11px] px-2 gap-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+                                  >
+                                    <Plus className="h-3 w-3" />
+                                    Payment
+                                  </Button>
+                                )}
+
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => handleOpenCustomerStatement(inv.customer_id)}
+                                  className="h-7 text-[11px] px-2 gap-1 text-muted-foreground hover:text-foreground"
+                                  title="View complete customer statement"
+                                >
+                                  <ReceiptText className="h-3 w-3" />
+                                  Statement
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+              </Card>
+            )}
+
+            {/* SUB-VIEW 2: CUSTOMER AGING LEDGER */}
+            {arSubTab === "aging" && (
+              <Card className="border border-border/60 shadow-sm overflow-hidden">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/40 hover:bg-muted/40">
+                      <TableHead className="font-semibold text-xs">Customer Name</TableHead>
+                      <TableHead className="font-semibold text-xs">Terms</TableHead>
+                      <TableHead className="font-semibold text-xs text-right">Total Balance</TableHead>
+                      <TableHead className="font-semibold text-xs text-right text-emerald-600 dark:text-emerald-400">Current</TableHead>
+                      <TableHead className="font-semibold text-xs text-right text-sky-600 dark:text-sky-400">1–30 Days</TableHead>
+                      <TableHead className="font-semibold text-xs text-right text-amber-600 dark:text-amber-400">31–60 Days</TableHead>
+                      <TableHead className="font-semibold text-xs text-right text-orange-600 dark:text-orange-400">61–90 Days</TableHead>
+                      <TableHead className="font-semibold text-xs text-right text-rose-600 dark:text-rose-400">90+ Days</TableHead>
+                      <TableHead className="font-semibold text-xs text-right">Overdue Total</TableHead>
+                      <TableHead className="font-semibold text-xs text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {arLoading ? (
+                      <TableRow>
+                        <TableCell colSpan={10} className="py-12 text-center text-muted-foreground">
+                          <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-primary" />
+                          <p className="text-xs">Loading Customer Aging breakdown...</p>
+                        </TableCell>
+                      </TableRow>
+                    ) : !arAging?.customers || arAging.customers.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={10} className="py-12 text-center text-muted-foreground">
+                          <UserCheck className="h-8 w-8 mx-auto text-muted-foreground/40 mb-2" />
+                          <p className="text-sm font-medium text-foreground">All Customer Accounts Current</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            No customers currently have an outstanding balance.
+                          </p>
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      arAging.customers.map((c: any) => {
+                        const overdue = parseFloat(c.overdue_balance || "0");
+                        return (
+                          <TableRow key={c.customer_id} className="hover:bg-muted/30">
+                            <TableCell className="font-medium text-xs text-foreground">
+                              <div>
+                                <p className="font-semibold">{c.customer_name}</p>
+                                <p className="text-[10px] text-muted-foreground font-mono">{c.email || c.phone || "No contact"}</p>
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-xs font-mono text-muted-foreground">
+                              {c.payment_terms || "Net 30"}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs text-right font-bold text-foreground">
+                              ${parseFloat(c.total_balance || "0").toFixed(2)}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs text-right text-emerald-600 dark:text-emerald-400">
+                              ${parseFloat(c.current || "0").toFixed(2)}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs text-right text-sky-600 dark:text-sky-400">
+                              ${parseFloat(c.days_1_30 || "0").toFixed(2)}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs text-right text-amber-600 dark:text-amber-400">
+                              ${parseFloat(c.days_31_60 || "0").toFixed(2)}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs text-right text-orange-600 dark:text-orange-400">
+                              ${parseFloat(c.days_61_90 || "0").toFixed(2)}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs text-right text-rose-600 dark:text-rose-400 font-semibold">
+                              ${parseFloat(c.days_90_plus || "0").toFixed(2)}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs text-right">
+                              <span className={overdue > 0 ? "font-bold text-amber-600 dark:text-amber-400" : "text-muted-foreground"}>
+                                ${overdue.toFixed(2)}
+                              </span>
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleOpenCustomerStatement(c.customer_id)}
+                                  className="h-7 text-[11px] px-2.5 gap-1"
+                                >
+                                  <ReceiptText className="h-3 w-3" />
+                                  View Statement
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+              </Card>
+            )}
+          </div>
+        )}
+
         {/* TAB 9: SETTINGS */}
         {activeTab === "settings" && (
           <div className="max-w-2xl space-y-6">
@@ -3266,6 +4012,315 @@ export default function Accounting() {
               >
                 <Undo2 className="h-3.5 w-3.5" />
                 {isPostingAction ? "Reversing..." : "Confirm Reversal"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* DIALOG: RECORD CUSTOMER PAYMENT & ALLOCATION */}
+        <Dialog open={isPaymentModalOpen} onOpenChange={setIsPaymentModalOpen}>
+          <DialogContent className="sm:max-w-[500px]">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-base">
+                <BadgeDollarSign className="h-5 w-5 text-primary" />
+                Record Customer Payment & Allocate
+              </DialogTitle>
+              <DialogDescription>
+                Posts an atomic double-entry transaction: <strong>Debit Bank/Cash</strong> and <strong>Credit Accounts Receivable</strong>.
+              </DialogDescription>
+            </DialogHeader>
+
+            <form onSubmit={handleRecordPayment} className="space-y-4 pt-2">
+              {paymentForm.invoice_id ? (
+                <div className="p-3 rounded-lg border border-border/70 bg-muted/30 space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">Target Customer:</span>
+                    <span className="font-semibold text-foreground">{paymentForm.customer_name}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">Allocating to Invoice:</span>
+                    <span className="font-mono font-semibold text-primary">{paymentForm.invoice_number}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">Outstanding Balance Due:</span>
+                    <span className="font-mono font-bold text-foreground">${paymentForm.max_amount.toFixed(2)}</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <Label htmlFor="pmt_customer">Customer *</Label>
+                  <Select
+                    value={paymentForm.customer_id}
+                    onValueChange={(val) => {
+                      const cust = arAging?.customers?.find((c: any) => String(c.customer_id) === val);
+                      setPaymentForm({
+                        ...paymentForm,
+                        customer_id: val,
+                        customer_name: cust?.customer_name || "",
+                        amount: cust?.total_balance ? parseFloat(cust.total_balance).toFixed(2) : "",
+                        max_amount: cust?.total_balance ? parseFloat(cust.total_balance) : 0,
+                      });
+                    }}
+                  >
+                    <SelectTrigger id="pmt_customer">
+                      <SelectValue placeholder="Select customer..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {arAging?.customers?.map((c: any) => (
+                        <SelectItem key={c.customer_id} value={String(c.customer_id)}>
+                          {c.customer_name} (Due: ${parseFloat(c.total_balance || "0").toFixed(2)})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="pmt_amount">Payment Amount ($) *</Label>
+                  <Input
+                    id="pmt_amount"
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    max={paymentForm.max_amount > 0 ? paymentForm.max_amount : undefined}
+                    placeholder="0.00"
+                    value={paymentForm.amount}
+                    onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
+                    required
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="pmt_date">Payment Date *</Label>
+                  <Input
+                    id="pmt_date"
+                    type="date"
+                    value={paymentForm.payment_date}
+                    onChange={(e) => setPaymentForm({ ...paymentForm, payment_date: e.target.value })}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="pmt_method">Payment Method</Label>
+                  <Select
+                    value={paymentForm.method}
+                    onValueChange={(val) => setPaymentForm({ ...paymentForm, method: val })}
+                  >
+                    <SelectTrigger id="pmt_method">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="bank_transfer">Bank Transfer (Wire/ACH)</SelectItem>
+                      <SelectItem value="cheque">Cheque</SelectItem>
+                      <SelectItem value="card">Credit/Debit Card</SelectItem>
+                      <SelectItem value="upi">UPI / Instant Transfer</SelectItem>
+                      <SelectItem value="cash">Cash</SelectItem>
+                      <SelectItem value="other">Other</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="pmt_ref">Reference / Cheque #</Label>
+                  <Input
+                    id="pmt_ref"
+                    placeholder="e.g. WIRE-98124"
+                    value={paymentForm.reference}
+                    onChange={(e) => setPaymentForm({ ...paymentForm, reference: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              {/* Deposit Bank Account Selector */}
+              <div className="space-y-1.5">
+                <Label htmlFor="pmt_bank">Deposit Account</Label>
+                <Select
+                  value={paymentForm.bank_account_id}
+                  onValueChange={(val) => setPaymentForm({ ...paymentForm, bank_account_id: val })}
+                >
+                  <SelectTrigger id="pmt_bank">
+                    <SelectValue placeholder="Default Operating Bank Account (1010)" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {accounts
+                      .filter((a) => !a.is_header && (a.code.startsWith("10") || a.account_type_name?.toLowerCase().includes("cash") || a.account_type_name?.toLowerCase().includes("bank")))
+                      .map((acc) => (
+                        <SelectItem key={acc.id} value={String(acc.id)}>
+                          {acc.code} - {acc.name}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Double-entry preview */}
+              <div className="p-3 rounded-lg border border-border/60 bg-muted/20 space-y-1 text-xs">
+                <p className="font-semibold text-foreground flex items-center gap-1">
+                  <Scale className="h-3 w-3 text-primary" />
+                  Double-Entry Ledger Impact:
+                </p>
+                <div className="flex justify-between text-muted-foreground pt-0.5">
+                  <span>DEBIT Bank / Cash Account:</span>
+                  <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                    +${paymentForm.amount ? parseFloat(paymentForm.amount || "0").toFixed(2) : "0.00"}
+                  </span>
+                </div>
+                <div className="flex justify-between text-muted-foreground">
+                  <span>CREDIT Accounts Receivable (1100):</span>
+                  <span className="font-mono font-semibold text-primary">
+                    -${paymentForm.amount ? parseFloat(paymentForm.amount || "0").toFixed(2) : "0.00"}
+                  </span>
+                </div>
+              </div>
+
+              <DialogFooter className="pt-2">
+                <Button type="button" variant="outline" onClick={() => setIsPaymentModalOpen(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={paymentSubmitting || !paymentForm.customer_id || !paymentForm.amount}
+                  className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  {paymentSubmitting ? "Recording..." : "Record & Post Payment"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        {/* DIALOG: CUSTOMER AR STATEMENT */}
+        <Dialog open={isStatementOpen} onOpenChange={setIsStatementOpen}>
+          <DialogContent className="sm:max-w-[750px] max-h-[85vh] flex flex-col p-0 overflow-hidden">
+            <DialogHeader className="p-6 pb-2 border-b border-border/70">
+              <div className="flex items-center justify-between">
+                <div>
+                  <DialogTitle className="text-base flex items-center gap-2">
+                    <ReceiptText className="h-5 w-5 text-primary" />
+                    Customer Receivable Statement
+                  </DialogTitle>
+                  <DialogDescription className="text-xs mt-0.5">
+                    Chronological audit ledger of all invoices, payments, and running balance.
+                  </DialogDescription>
+                </div>
+              </div>
+            </DialogHeader>
+
+            <div className="p-6 space-y-4 overflow-y-auto flex-1">
+              {statementLoading ? (
+                <div className="py-12 text-center text-muted-foreground">
+                  <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-primary" />
+                  <p className="text-xs">Generating Customer Statement...</p>
+                </div>
+              ) : selectedStatement ? (
+                <>
+                  {/* Customer Information & Summary Cards */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="p-3 rounded-lg border border-border/60 bg-muted/20">
+                      <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">Customer Profile</p>
+                      <p className="text-sm font-bold text-foreground mt-0.5">{selectedStatement.customer?.name}</p>
+                      <p className="text-xs text-muted-foreground font-mono">{selectedStatement.customer?.email || selectedStatement.customer?.phone || "No contact"}</p>
+                      <Badge variant="outline" className="text-[9px] mt-1.5">
+                        Terms: {selectedStatement.customer?.payment_terms}
+                      </Badge>
+                    </div>
+
+                    <div className="p-3 rounded-lg border border-border/60 bg-muted/20">
+                      <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">Invoiced & Collected</p>
+                      <div className="flex justify-between items-center mt-1 text-xs">
+                        <span className="text-muted-foreground">Total Invoiced:</span>
+                        <span className="font-mono font-bold text-foreground">
+                          ${parseFloat(selectedStatement.summary?.total_invoiced || "0").toFixed(2)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between items-center text-xs mt-0.5">
+                        <span className="text-muted-foreground">Total Paid:</span>
+                        <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                          ${parseFloat(selectedStatement.summary?.total_paid || "0").toFixed(2)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-lg border border-primary/30 bg-primary/5">
+                      <p className="text-[10px] text-primary font-semibold uppercase tracking-wider">Current Balance Due</p>
+                      <p className="text-xl font-bold font-mono text-primary mt-1">
+                        ${parseFloat(selectedStatement.summary?.ending_balance || "0").toFixed(2)}
+                      </p>
+                      <p className="text-[10px] text-muted-foreground mt-0.5">
+                        Overdue: ${parseFloat(selectedStatement.summary?.aging?.total_overdue || "0").toFixed(2)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Transaction Ledger Table */}
+                  <div className="rounded-lg border border-border/60 overflow-hidden">
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="bg-muted/40 hover:bg-muted/40">
+                          <TableHead className="text-xs font-semibold">Date</TableHead>
+                          <TableHead className="text-xs font-semibold">Document</TableHead>
+                          <TableHead className="text-xs font-semibold">Type</TableHead>
+                          <TableHead className="text-xs font-semibold">Description</TableHead>
+                          <TableHead className="text-xs font-semibold text-right">Debit ($)</TableHead>
+                          <TableHead className="text-xs font-semibold text-right">Credit ($)</TableHead>
+                          <TableHead className="text-xs font-semibold text-right">Balance ($)</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {!selectedStatement.transactions || selectedStatement.transactions.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={7} className="text-center py-6 text-xs text-muted-foreground">
+                              No transactions recorded for this customer.
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                          selectedStatement.transactions.map((tx: any, idx: number) => (
+                            <TableRow key={idx} className="hover:bg-muted/30">
+                              <TableCell className="font-mono text-xs text-muted-foreground">{tx.date}</TableCell>
+                              <TableCell className="font-mono text-xs font-semibold text-foreground">{tx.document_number}</TableCell>
+                              <TableCell>
+                                <Badge
+                                  variant="outline"
+                                  className={`text-[9px] uppercase font-bold ${
+                                    tx.type === "invoice"
+                                      ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
+                                      : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                                  }`}
+                                >
+                                  {tx.type}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="text-xs text-muted-foreground max-w-[200px] truncate">
+                                {tx.description}
+                              </TableCell>
+                              <TableCell className="font-mono text-xs text-right font-medium">
+                                {parseFloat(tx.debit) > 0 ? `$${parseFloat(tx.debit).toFixed(2)}` : "—"}
+                              </TableCell>
+                              <TableCell className="font-mono text-xs text-right text-emerald-600 dark:text-emerald-400 font-medium">
+                                {parseFloat(tx.credit) > 0 ? `$${parseFloat(tx.credit).toFixed(2)}` : "—"}
+                              </TableCell>
+                              <TableCell className="font-mono text-xs text-right font-bold text-foreground">
+                                ${parseFloat(tx.running_balance).toFixed(2)}
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        )}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </>
+              ) : null}
+            </div>
+
+            <DialogFooter className="p-4 border-t border-border/70 bg-muted/20">
+              <Button type="button" variant="outline" onClick={() => setIsStatementOpen(false)}>
+                Close Statement
               </Button>
             </DialogFooter>
           </DialogContent>
