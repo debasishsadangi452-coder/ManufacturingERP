@@ -477,3 +477,45 @@ export const seedStandardCOA = () =>
 // Accounting Settings
 export const getAccountingSettings = () => api.get('/api/accounting/settings/current/');
 export const updateAccountingSettings = (data: any) => api.post('/api/accounting/settings/current/', data);
+
+// ==========================================
+// Blueprint #8 — Double-Entry Journal Entries
+// ==========================================
+export const getJournalEntries = (params?: {
+    status?: string;
+    accounting_period?: number;
+    search?: string;
+    start_date?: string;
+    end_date?: string;
+}) => api.get('/api/accounting/journal-entries/', { params });
+
+export const getJournalEntry = (id: number) => api.get(`/api/accounting/journal-entries/${id}/`);
+
+export const createJournalEntry = (data: {
+    transaction_date: string;
+    reference?: string;
+    description?: string;
+    accounting_period?: number;
+    lines: Array<{
+        account: number;
+        debit: string | number;
+        credit: string | number;
+        description?: string;
+    }>;
+}) => api.post('/api/accounting/journal-entries/', data);
+
+export const updateJournalEntry = (id: number, data: any) =>
+    api.patch(`/api/accounting/journal-entries/${id}/`, data);
+
+export const deleteJournalEntry = (id: number) =>
+    api.delete(`/api/accounting/journal-entries/${id}/`);
+
+export const postJournalEntry = (id: number) =>
+    api.post(`/api/accounting/journal-entries/${id}/post/`);
+
+export const reverseJournalEntry = (id: number, data?: { reason?: string; transaction_date?: string }) =>
+    api.post(`/api/accounting/journal-entries/${id}/reverse/`, data);
+
+export const validateJournalEntryBalance = (id: number) =>
+    api.get(`/api/accounting/journal-entries/${id}/validate-balance/`);
+
