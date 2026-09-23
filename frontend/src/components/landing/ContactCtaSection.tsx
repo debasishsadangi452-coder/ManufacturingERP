@@ -21,37 +21,35 @@ export const ContactCtaSection: React.FC<ContactCtaProps> = ({ onShowToast }) =>
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     if (!formData.fullName || !formData.workEmail) return;
 
     setIsSubmitting(true);
+    let message: string;
     try {
       const response = await sendContactRequest(formData);
-      setIsSubmitting(false);
 
-      if (response.data.success) {
-        onShowToast(
-          `Thank you, ${formData.fullName}! Your demo request has been sent to our team.`
-        );
-      } else {
-        onShowToast(
-          `Thank you, ${formData.fullName}! Your request has been recorded. Our team will contact ${formData.workEmail}.`
-        );
-      }
-
-      setFormData({
-        fullName: '',
-        company: '',
-        workEmail: '',
-        phone: '',
-        whereToday: "We don't use any ERP yet",
-        focusArea: '',
-      });
+      message = response.data.success
+        ? `Thank you, ${formData.fullName}! Your demo request has been sent to our team.`
+        : `Thank you, ${formData.fullName}! Your request has been recorded. Our team will contact ${formData.workEmail}.`;
     } catch {
-      setIsSubmitting(false);
-      onShowToast(
-        `Thank you, ${formData.fullName}! Demo request recorded. Our team will contact ${formData.workEmail}.`
-      );
+      message = `Thank you, ${formData.fullName}! Demo request recorded. Our team will contact ${formData.workEmail}.`;
     }
+
+    // Lead is considered recorded on every branch above (API success, soft-fail, or network error),
+    // so the conversion fires once here rather than in each branch.
+    setIsSubmitting(false);
+    onShowToast(message);
+    window.oaiq?.('measure', 'registration_completed', { type: 'customer_action' });
+
+    setFormData({
+      fullName: '',
+      company: '',
+      workEmail: '',
+      phone: '',
+      whereToday: "We don't use any ERP yet",
+      focusArea: '',
+    });
   };
 
   return (
