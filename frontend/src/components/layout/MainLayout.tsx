@@ -1,7 +1,6 @@
-import { ReactNode, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import { Sidebar } from "./Sidebar";
 import { Header } from "./Header";
-import { useLiveSync } from "@/hooks/useLiveSync";
 import { cn } from "@/lib/utils";
 
 import { LoadingScreen } from "../ui/loading-screen";
@@ -15,13 +14,18 @@ interface MainLayoutProps {
 }
 
 export function MainLayout({ children, title, subtitle, isLoading }: MainLayoutProps) {
-  useLiveSync();
   const [collapsed, setCollapsed] = useState(false);
+  // Only show the loader if loading takes noticeably long — avoids a flash on
+  // cached/fast navigations.
+  const [showLoader, setShowLoader] = useState(false);
+  useEffect(() => {
+    if (!isLoading) { setShowLoader(false); return; }
+    const t = setTimeout(() => setShowLoader(true), 300);
+    return () => clearTimeout(t);
+  }, [isLoading]);
+
   return (
     <div className="flex min-h-screen w-full bg-background">
-      <AnimatePresence>
-        {isLoading && <LoadingScreen />}
-      </AnimatePresence>
       <Sidebar collapsed={collapsed} onToggleCollapsed={() => setCollapsed((v) => !v)} />
 
       <div
@@ -32,7 +36,11 @@ export function MainLayout({ children, title, subtitle, isLoading }: MainLayoutP
       >
         <Header title={title} subtitle={subtitle} />
 
-        <main className="flex-1 p-7">
+        <main className="relative flex-1 p-7">
+          {/* Scoped to the content area so the sidebar stays usable while loading. */}
+          <AnimatePresence>
+            {showLoader && <LoadingScreen />}
+          </AnimatePresence>
           <div className="mx-auto max-w-[1440px]">
             {children}
           </div>

@@ -5,13 +5,13 @@ interface LoadingScreenProps {
   message?: string;
 }
 
-export function LoadingScreen({ message = "Synchronizing Neural Link..." }: LoadingScreenProps) {
+export function LoadingScreen({ message = "Loading..." }: LoadingScreenProps) {
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-background/60 backdrop-blur-md"
+      className="absolute inset-0 z-40 flex items-start justify-center pt-40 bg-background/60 backdrop-blur-md"
     >
       <div className="relative flex flex-col items-center">
         {/* Outer Glow */}

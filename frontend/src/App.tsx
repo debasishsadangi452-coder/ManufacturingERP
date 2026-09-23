@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from "react-router-dom";
 import { AIProvider, useAI } from "@/contexts/AIContext";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import { useLiveSync } from "@/hooks/useLiveSync";
 import { SubscriptionProvider, useSubscription } from "@/contexts/SubscriptionContext";
 import { AIChatbot } from "@/components/ai/AIChatbot";
 import Onboarding from "./pages/Onboarding";
@@ -193,6 +194,7 @@ const ScrollToTop = () => {
 
 const AuthWrapper = () => {
   const { isLoading, isAuthenticated } = useAuth();
+  useLiveSync(isAuthenticated && !isLoading);
 
   if (isLoading) {
     return (
