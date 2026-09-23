@@ -38,6 +38,7 @@ import {
   FilePlus2,
   Calculator,
   CornerDownRight,
+  BookText,
 } from "lucide-react";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -76,9 +77,11 @@ import {
   deleteJournalEntry,
   postJournalEntry,
   reverseJournalEntry,
+  getGeneralLedgerSummary,
+  getAccountLedger,
 } from "@/lib/api";
 
-type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "settings";
+type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "settings";
 
 const CATEGORY_COLORS: Record<string, string> = {
   asset: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
@@ -158,6 +161,21 @@ export default function Accounting() {
       { account: "", debit: "", credit: "", description: "" },
       { account: "", debit: "", credit: "", description: "" },
     ],
+  });
+
+  // Blueprint #9: General Ledger State
+  const [glSummary, setGlSummary] = useState<any>(null);
+  const [selectedGlAccountId, setSelectedGlAccountId] = useState<number | null>(null);
+  const [selectedGlAccountLedger, setSelectedGlAccountLedger] = useState<any>(null);
+  const [glLoading, setGlLoading] = useState(false);
+  const [glAccountSearch, setGlAccountSearch] = useState("");
+  const [glCategoryFilter, setGlCategoryFilter] = useState("all");
+  const [glFilters, setGlFilters] = useState({
+    start_date: "",
+    end_date: "",
+    fiscal_year: "",
+    accounting_period: "",
+    status: "all",
   });
 
   const fetchData = async () => {
@@ -607,6 +625,59 @@ export default function Accounting() {
     return matchesFilter && matchesSearch;
   });
 
+  // Blueprint #9: General Ledger Fetchers & Effects
+  const fetchGLSummary = async () => {
+    setGlLoading(true);
+    try {
+      const params: any = {};
+      if (glFilters.start_date) params.start_date = glFilters.start_date;
+      if (glFilters.end_date) params.end_date = glFilters.end_date;
+      if (glFilters.fiscal_year) params.fiscal_year = glFilters.fiscal_year;
+      if (glFilters.accounting_period) params.accounting_period = glFilters.accounting_period;
+      if (glCategoryFilter !== "all") params.category = glCategoryFilter;
+
+      const res = await getGeneralLedgerSummary(params);
+      setGlSummary(res.data);
+
+      if (res.data?.accounts?.length > 0 && !selectedGlAccountId) {
+        setSelectedGlAccountId(res.data.accounts[0].account_id);
+      }
+    } catch (err: any) {
+      toast.error("Failed to load General Ledger summary", { description: err.message });
+    } finally {
+      setGlLoading(false);
+    }
+  };
+
+  const fetchAccountLedger = async (accId: number) => {
+    try {
+      const params: any = {};
+      if (glFilters.start_date) params.start_date = glFilters.start_date;
+      if (glFilters.end_date) params.end_date = glFilters.end_date;
+      if (glFilters.fiscal_year) params.fiscal_year = glFilters.fiscal_year;
+      if (glFilters.accounting_period) params.accounting_period = glFilters.accounting_period;
+      if (glFilters.status !== "all") params.status = glFilters.status;
+
+      const res = await getAccountLedger(accId, params);
+      setSelectedGlAccountLedger(res.data);
+    } catch (err: any) {
+      toast.error("Failed to load account ledger", { description: err.message });
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === "general_ledger") {
+      fetchGLSummary();
+    }
+  }, [activeTab, glFilters.start_date, glFilters.end_date, glFilters.fiscal_year, glFilters.accounting_period, glCategoryFilter]);
+
+  useEffect(() => {
+    if (activeTab === "general_ledger" && selectedGlAccountId) {
+      fetchAccountLedger(selectedGlAccountId);
+    }
+  }, [activeTab, selectedGlAccountId, glFilters.start_date, glFilters.end_date, glFilters.fiscal_year, glFilters.accounting_period, glFilters.status]);
+
+
   // Filtered accounts for table view
   const filteredAccounts = accounts.filter((acc) => {
     const matchesSearch =
@@ -683,6 +754,7 @@ export default function Accounting() {
             { id: "periods", label: "Accounting Periods", icon: Lock },
             { id: "erp_context", label: "ERP Context", icon: Network },
             { id: "journals", label: "Journal Entries", icon: ReceiptText },
+            { id: "general_ledger", label: "General Ledger", icon: BookText },
             { id: "settings", label: "Accounting Settings", icon: Sliders },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -2133,7 +2205,485 @@ export default function Accounting() {
           </div>
         )}
 
-        {/* TAB 8: SETTINGS */}
+        {/* TAB 8: GENERAL LEDGER */}
+        {activeTab === "general_ledger" && (
+          <div className="space-y-6">
+            {/* Filter Bar */}
+            <Card className="border border-border/60 bg-muted/20">
+              <CardContent className="p-4">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="space-y-1">
+                      <Label htmlFor="gl_start_date" className="text-[11px] text-muted-foreground">From Date</Label>
+                      <Input
+                        id="gl_start_date"
+                        type="date"
+                        value={glFilters.start_date}
+                        onChange={(e) => setGlFilters({ ...glFilters, start_date: e.target.value })}
+                        className="h-8 text-xs w-36"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="gl_end_date" className="text-[11px] text-muted-foreground">To Date</Label>
+                      <Input
+                        id="gl_end_date"
+                        type="date"
+                        value={glFilters.end_date}
+                        onChange={(e) => setGlFilters({ ...glFilters, end_date: e.target.value })}
+                        className="h-8 text-xs w-36"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="gl_fy" className="text-[11px] text-muted-foreground">Fiscal Year</Label>
+                      <Select
+                        value={glFilters.fiscal_year}
+                        onValueChange={(val) => setGlFilters({ ...glFilters, fiscal_year: val === "all" ? "" : val })}
+                      >
+                        <SelectTrigger id="gl_fy" className="h-8 text-xs w-36">
+                          <SelectValue placeholder="All Years" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Fiscal Years</SelectItem>
+                          {fiscalYears.map((fy) => (
+                            <SelectItem key={fy.id} value={String(fy.id)}>
+                              {fy.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="gl_status" className="text-[11px] text-muted-foreground">Status</Label>
+                      <Select
+                        value={glFilters.status}
+                        onValueChange={(val) => setGlFilters({ ...glFilters, status: val })}
+                      >
+                        <SelectTrigger id="gl_status" className="h-8 text-xs w-32">
+                          <SelectValue placeholder="All Status" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All (Posted & Rev)</SelectItem>
+                          <SelectItem value="posted">Posted Only</SelectItem>
+                          <SelectItem value="reversed">Reversed Only</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 self-end">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setGlFilters({
+                          start_date: "",
+                          end_date: "",
+                          fiscal_year: "",
+                          accounting_period: "",
+                          status: "all",
+                        });
+                        setGlCategoryFilter("all");
+                        setGlAccountSearch("");
+                      }}
+                      className="h-8 text-xs gap-1"
+                    >
+                      <RefreshCw className="h-3 w-3" />
+                      Reset Filters
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* KPI Summary Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <Card className="border border-border/60">
+                <CardContent className="p-4 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-muted-foreground">Total Ledger Accounts</p>
+                    <p className="text-2xl font-bold tracking-tight text-foreground">
+                      {glSummary?.totals?.total_accounts || accounts.length}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">Active chart of accounts</p>
+                  </div>
+                  <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
+                    <BookText className="h-5 w-5" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60">
+                <CardContent className="p-4 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-muted-foreground">Grand Total Debits</p>
+                    <p className="text-2xl font-bold tracking-tight text-foreground font-mono">
+                      ${parseFloat(glSummary?.totals?.grand_total_debit || "0").toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">Cumulative posted debits</p>
+                  </div>
+                  <div className="h-10 w-10 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+                    <Scale className="h-5 w-5" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60">
+                <CardContent className="p-4 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-muted-foreground">Grand Total Credits</p>
+                    <p className="text-2xl font-bold tracking-tight text-foreground font-mono">
+                      ${parseFloat(glSummary?.totals?.grand_total_credit || "0").toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">Cumulative posted credits</p>
+                  </div>
+                  <div className="h-10 w-10 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+                    <Scale className="h-5 w-5" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60">
+                <CardContent className="p-4 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-muted-foreground">Trial Balance Equilibrium</p>
+                    <div className="flex items-center gap-1.5 mt-1">
+                      {glSummary?.totals?.is_balanced !== false ? (
+                        <Badge variant="outline" className="border-emerald-500/30 text-emerald-600 bg-emerald-500/10 text-xs gap-1 font-semibold">
+                          <CheckCheck className="h-3.5 w-3.5" />
+                          Balanced (Dr = Cr)
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="border-rose-500/30 text-rose-600 bg-rose-500/10 text-xs gap-1 font-semibold">
+                          <AlertCircle className="h-3.5 w-3.5" />
+                          Out of Balance
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">Double-entry integrity check</p>
+                  </div>
+                  <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
+                    <CheckCheck className="h-5 w-5" />
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Master-Detail Layout */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* Left Pane: Account Browser (col-span-4) */}
+              <div className="lg:col-span-4 space-y-3">
+                <Card className="border border-border/60 overflow-hidden">
+                  <CardHeader className="p-4 pb-2 border-b border-border/40">
+                    <CardTitle className="text-sm font-semibold flex items-center justify-between">
+                      <span>Accounts</span>
+                      <span className="text-xs font-normal text-muted-foreground">
+                        {glSummary?.accounts?.length || accounts.length} accounts
+                      </span>
+                    </CardTitle>
+                    {/* Search & Category filter */}
+                    <div className="pt-2 space-y-2">
+                      <div className="relative">
+                        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                        <Input
+                          placeholder="Search account code, name..."
+                          value={glAccountSearch}
+                          onChange={(e) => setGlAccountSearch(e.target.value)}
+                          className="pl-8 h-8 text-xs"
+                        />
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {["all", "asset", "liability", "equity", "revenue", "expense"].map((cat) => (
+                          <button
+                            key={cat}
+                            onClick={() => setGlCategoryFilter(cat)}
+                            className={`px-2 py-0.5 text-[10px] rounded-md uppercase font-medium transition-colors ${
+                              glCategoryFilter === cat
+                                ? "bg-primary text-primary-foreground"
+                                : "bg-muted text-muted-foreground hover:text-foreground"
+                            }`}
+                          >
+                            {cat}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="p-2 max-h-[580px] overflow-y-auto space-y-1">
+                    {(glSummary?.accounts || accounts)
+                      .filter((acc: any) => {
+                        const searchLower = glAccountSearch.toLowerCase();
+                        const matchesSearch =
+                          acc.code.toLowerCase().includes(searchLower) ||
+                          acc.name.toLowerCase().includes(searchLower);
+                        const matchesCategory =
+                          glCategoryFilter === "all" ||
+                          (acc.category || acc.account_type_category) === glCategoryFilter;
+                        return matchesSearch && matchesCategory;
+                      })
+                      .map((acc: any) => {
+                        const isSelected = selectedGlAccountId === (acc.account_id || acc.id);
+                        const closingBal = parseFloat(acc.closing_balance || "0");
+                        const cat = acc.category || acc.account_type_category;
+                        const normalBal = acc.normal_balance || acc.account_type_normal_balance;
+                        const isDr = normalBal === "debit";
+                        const side = (isDr ? closingBal >= 0 : closingBal < 0) ? "DR" : "CR";
+
+                        return (
+                          <div
+                            key={acc.account_id || acc.id}
+                            onClick={() => setSelectedGlAccountId(acc.account_id || acc.id)}
+                            className={`p-2.5 rounded-lg border transition-all cursor-pointer ${
+                              isSelected
+                                ? "border-primary bg-primary/10 shadow-xs"
+                                : "border-border/40 hover:bg-muted/30"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-mono text-xs font-bold text-primary">{acc.code}</span>
+                                <Badge
+                                  variant="outline"
+                                  className={`text-[9px] capitalize px-1 py-0 ${CATEGORY_COLORS[cat] || ""}`}
+                                >
+                                  {cat}
+                                </Badge>
+                              </div>
+                              <Badge variant="secondary" className="text-[9px] font-mono uppercase">
+                                {normalBal}
+                              </Badge>
+                            </div>
+                            <p className="text-xs font-medium text-foreground truncate mt-1">{acc.name}</p>
+                            <div className="flex items-center justify-between text-[11px] text-muted-foreground mt-1.5">
+                              <span>
+                                {acc.transaction_count !== undefined
+                                  ? `${acc.transaction_count} transactions`
+                                  : "Click to inspect"}
+                              </span>
+                              <span className="font-mono font-semibold text-foreground">
+                                ${Math.abs(closingBal).toFixed(2)} {side}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Right Pane: Account Ledger Detail (col-span-8) */}
+              <div className="lg:col-span-8 space-y-4">
+                {selectedGlAccountLedger ? (
+                  <Card className="border border-border/60">
+                    <CardHeader className="p-5 border-b border-border/40 bg-muted/10">
+                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-base font-bold text-primary">
+                              {selectedGlAccountLedger.account.code}
+                            </span>
+                            <h3 className="text-base font-bold text-foreground">
+                              {selectedGlAccountLedger.account.name}
+                            </h3>
+                            <Badge
+                              variant="outline"
+                              className={`text-[10px] capitalize ${
+                                CATEGORY_COLORS[selectedGlAccountLedger.account.category] || ""
+                              }`}
+                            >
+                              {selectedGlAccountLedger.account.category}
+                            </Badge>
+                          </div>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            Type: <strong>{selectedGlAccountLedger.account.account_type_name}</strong> • Normal Balance:{" "}
+                            <strong className="uppercase">{selectedGlAccountLedger.account.normal_balance}</strong> (
+                            {selectedGlAccountLedger.account.normal_balance === "debit"
+                              ? "Increases with DEBIT, decreases with CREDIT"
+                              : "Increases with CREDIT, decreases with DEBIT"}
+                            )
+                          </p>
+                        </div>
+                        <Badge variant="outline" className="border-border font-mono text-xs self-start md:self-auto">
+                          Currency: {selectedGlAccountLedger.account.currency || "USD"}
+                        </Badge>
+                      </div>
+
+                      {/* Balance Summary Row */}
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-3">
+                        <div className="p-2.5 rounded-lg border border-border/60 bg-background text-center">
+                          <p className="text-[10px] uppercase font-medium text-muted-foreground">Opening Balance</p>
+                          <p className="text-sm font-bold font-mono text-foreground mt-0.5">
+                            ${Math.abs(parseFloat(selectedGlAccountLedger.summary.opening_balance)).toFixed(2)}{" "}
+                            <span className="text-[10px] font-normal text-muted-foreground">
+                              {selectedGlAccountLedger.summary.opening_balance_side}
+                            </span>
+                          </p>
+                        </div>
+                        <div className="p-2.5 rounded-lg border border-border/60 bg-background text-center">
+                          <p className="text-[10px] uppercase font-medium text-muted-foreground">Period Debits</p>
+                          <p className="text-sm font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-0.5">
+                            +${parseFloat(selectedGlAccountLedger.summary.period_total_debit).toFixed(2)}
+                          </p>
+                        </div>
+                        <div className="p-2.5 rounded-lg border border-border/60 bg-background text-center">
+                          <p className="text-[10px] uppercase font-medium text-muted-foreground">Period Credits</p>
+                          <p className="text-sm font-bold font-mono text-rose-600 dark:text-rose-400 mt-0.5">
+                            -${parseFloat(selectedGlAccountLedger.summary.period_total_credit).toFixed(2)}
+                          </p>
+                        </div>
+                        <div className="p-2.5 rounded-lg border border-border/60 bg-background text-center">
+                          <p className="text-[10px] uppercase font-medium text-muted-foreground">Closing Balance</p>
+                          <p className="text-sm font-bold font-mono text-primary mt-0.5">
+                            ${Math.abs(parseFloat(selectedGlAccountLedger.summary.closing_balance)).toFixed(2)}{" "}
+                            <span className="text-[10px] font-normal text-muted-foreground">
+                              {selectedGlAccountLedger.summary.closing_balance_side}
+                            </span>
+                          </p>
+                        </div>
+                      </div>
+                    </CardHeader>
+
+                    <CardContent className="p-0">
+                      <Table>
+                        <TableHeader className="bg-muted/30">
+                          <TableRow className="text-[11px]">
+                            <TableHead className="w-[105px]">Date</TableHead>
+                            <TableHead className="w-[140px]">Entry #</TableHead>
+                            <TableHead className="w-[110px]">Reference</TableHead>
+                            <TableHead>Narration / Line Memo</TableHead>
+                            <TableHead className="w-[110px] text-right">Debit ($)</TableHead>
+                            <TableHead className="w-[110px] text-right">Credit ($)</TableHead>
+                            <TableHead className="w-[130px] text-right">Running Balance</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {/* Row 1: Opening Balance Row */}
+                          <TableRow className="bg-muted/20 font-semibold text-xs border-b border-border/70">
+                            <TableCell className="text-muted-foreground text-[11px]">
+                              {selectedGlAccountLedger.filters.start_date || "Period Start"}
+                            </TableCell>
+                            <TableCell colSpan={3} className="text-muted-foreground">
+                              Opening Balance Carried Forward
+                            </TableCell>
+                            <TableCell className="text-right font-mono text-muted-foreground">—</TableCell>
+                            <TableCell className="text-right font-mono text-muted-foreground">—</TableCell>
+                            <TableCell className="text-right font-mono text-foreground">
+                              ${Math.abs(parseFloat(selectedGlAccountLedger.summary.opening_balance)).toFixed(2)}{" "}
+                              <Badge variant="outline" className="text-[9px] px-1 py-0 ml-1">
+                                {selectedGlAccountLedger.summary.opening_balance_side}
+                              </Badge>
+                            </TableCell>
+                          </TableRow>
+
+                          {/* Transaction Rows */}
+                          {selectedGlAccountLedger.transactions.length === 0 ? (
+                            <TableRow>
+                              <TableCell colSpan={7} className="h-28 text-center text-muted-foreground">
+                                <p className="text-xs">No transactions recorded in this period.</p>
+                                <p className="text-[11px] text-muted-foreground/60 mt-0.5">
+                                  Post a double-entry journal entry to this account to update the ledger.
+                                </p>
+                              </TableCell>
+                            </TableRow>
+                          ) : (
+                            selectedGlAccountLedger.transactions.map((tx: any) => (
+                              <TableRow key={tx.id} className="text-xs hover:bg-muted/20">
+                                <TableCell className="text-muted-foreground font-mono text-[11px]">
+                                  {tx.transaction_date}
+                                </TableCell>
+                                <TableCell className="font-mono font-semibold text-primary">
+                                  <div className="flex items-center gap-1.5">
+                                    <ReceiptText className="h-3.5 w-3.5 text-muted-foreground" />
+                                    {tx.entry_number}
+                                  </div>
+                                </TableCell>
+                                <TableCell>
+                                  {tx.reference ? (
+                                    <Badge variant="secondary" className="text-[10px] font-mono">
+                                      {tx.reference}
+                                    </Badge>
+                                  ) : (
+                                    <span className="text-muted-foreground/40 text-[11px]">—</span>
+                                  )}
+                                </TableCell>
+                                <TableCell className="max-w-xs truncate text-foreground">
+                                  {tx.line_description || tx.entry_description || "—"}
+                                  {tx.status === "reversed" && (
+                                    <Badge variant="outline" className="ml-1.5 text-[9px] border-slate-400 text-slate-500">
+                                      Reversed
+                                    </Badge>
+                                  )}
+                                </TableCell>
+                                <TableCell className="text-right font-mono font-medium">
+                                  {parseFloat(tx.debit) > 0 ? (
+                                    `$${parseFloat(tx.debit).toFixed(2)}`
+                                  ) : (
+                                    <span className="text-muted-foreground/30">—</span>
+                                  )}
+                                </TableCell>
+                                <TableCell className="text-right font-mono font-medium">
+                                  {parseFloat(tx.credit) > 0 ? (
+                                    `$${parseFloat(tx.credit).toFixed(2)}`
+                                  ) : (
+                                    <span className="text-muted-foreground/30">—</span>
+                                  )}
+                                </TableCell>
+                                <TableCell className="text-right font-mono font-bold text-foreground">
+                                  ${Math.abs(parseFloat(tx.running_balance)).toFixed(2)}{" "}
+                                  <Badge
+                                    variant="outline"
+                                    className={`text-[9px] px-1 py-0 ml-1 ${
+                                      tx.balance_side === "DR"
+                                        ? "border-emerald-500/30 text-emerald-600 bg-emerald-500/10"
+                                        : "border-blue-500/30 text-blue-600 bg-blue-500/10"
+                                    }`}
+                                  >
+                                    {tx.balance_side}
+                                  </Badge>
+                                </TableCell>
+                              </TableRow>
+                            ))
+                          )}
+
+                          {/* Row Last: Closing Balance Row */}
+                          <TableRow className="bg-muted/30 font-bold text-xs border-t-2 border-border">
+                            <TableCell className="text-muted-foreground text-[11px]">
+                              {selectedGlAccountLedger.filters.end_date || "Period End"}
+                            </TableCell>
+                            <TableCell colSpan={3}>
+                              Closing Balance & Total Period Activity
+                            </TableCell>
+                            <TableCell className="text-right font-mono text-emerald-600 dark:text-emerald-400">
+                              ${parseFloat(selectedGlAccountLedger.summary.period_total_debit).toFixed(2)}
+                            </TableCell>
+                            <TableCell className="text-right font-mono text-rose-600 dark:text-rose-400">
+                              ${parseFloat(selectedGlAccountLedger.summary.period_total_credit).toFixed(2)}
+                            </TableCell>
+                            <TableCell className="text-right font-mono text-primary font-bold">
+                              ${Math.abs(parseFloat(selectedGlAccountLedger.summary.closing_balance)).toFixed(2)}{" "}
+                              <Badge variant="outline" className="text-[9px] px-1 py-0 ml-1">
+                                {selectedGlAccountLedger.summary.closing_balance_side}
+                              </Badge>
+                            </TableCell>
+                          </TableRow>
+                        </TableBody>
+                      </Table>
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <Card className="border border-border/60 p-12 text-center text-muted-foreground">
+                    <BookText className="h-10 w-10 mx-auto text-muted-foreground/40 mb-3" />
+                    <p className="text-sm font-medium text-foreground">No Account Selected</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Select an account from the browser on the left to inspect its detailed General Ledger transactions.
+                    </p>
+                  </Card>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 9: SETTINGS */}
         {activeTab === "settings" && (
           <div className="max-w-2xl space-y-6">
             <Card className="border border-border/60">

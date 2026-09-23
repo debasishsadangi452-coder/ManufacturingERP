@@ -519,3 +519,24 @@ export const reverseJournalEntry = (id: number, data?: { reason?: string; transa
 export const validateJournalEntryBalance = (id: number) =>
     api.get(`/api/accounting/journal-entries/${id}/validate-balance/`);
 
+// ==========================================
+// Blueprint #9 — General Ledger
+// ==========================================
+export const getGeneralLedgerSummary = (params?: {
+    fiscal_year?: number | string;
+    accounting_period?: number | string;
+    start_date?: string;
+    end_date?: string;
+    category?: string;
+    search?: string;
+}) => api.get('/api/accounting/general-ledger/summary/', { params });
+
+export const getAccountLedger = (accountId: number | string, params?: {
+    fiscal_year?: number | string;
+    accounting_period?: number | string;
+    start_date?: string;
+    end_date?: string;
+    status?: string;
+    search?: string;
+}) => api.get(`/api/accounting/general-ledger/${accountId}/ledger/`, { params });
+
