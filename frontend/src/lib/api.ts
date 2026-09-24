@@ -420,3 +420,59 @@ export const quickProcure = (payload: { vendor_name: string; item: string; unit_
     api.post('/api/ai/quick-procure/', payload);
 export const getAIAgents = () => api.get('/api/ai/agents/');
 export const getDigitalTwin = () => api.get('/api/ai/digital-twin/');
+
+// ==========================================
+// Phase 1 — Accounting Foundation Endpoints
+// ==========================================
+export const getAccountingSummary = () => api.get('/api/accounting/summary/');
+
+// Fiscal Years
+export const getFiscalYears = (params?: any) => api.get('/api/accounting/fiscal-years/', { params });
+export const createFiscalYear = (data: { name: string; start_date: string; end_date: string }) =>
+    api.post('/api/accounting/fiscal-years/', data);
+export const updateFiscalYear = (id: number, data: any) =>
+    api.patch(`/api/accounting/fiscal-years/${id}/`, data);
+export const generateFiscalYearPeriods = (id: number) =>
+    api.post(`/api/accounting/fiscal-years/${id}/generate_periods/`);
+export const closeFiscalYear = (id: number) =>
+    api.post(`/api/accounting/fiscal-years/${id}/close_year/`);
+export const reopenFiscalYear = (id: number) =>
+    api.post(`/api/accounting/fiscal-years/${id}/reopen_year/`);
+
+// Accounting Periods
+export const getAccountingPeriods = (params?: { fiscal_year?: number; status?: string }) =>
+    api.get('/api/accounting/periods/', { params });
+export const lockAccountingPeriod = (id: number) =>
+    api.post(`/api/accounting/periods/${id}/lock/`);
+export const unlockAccountingPeriod = (id: number) =>
+    api.post(`/api/accounting/periods/${id}/unlock/`);
+export const closeAccountingPeriod = (id: number) =>
+    api.post(`/api/accounting/periods/${id}/close/`);
+
+// Account Types
+export const getAccountTypes = () => api.get('/api/accounting/account-types/');
+export const seedSystemAccountTypes = () => api.post('/api/accounting/account-types/seed_system_types/');
+
+// Chart of Accounts
+export const getAccounts = (params?: { account_type?: number; account_type__category?: string; is_active?: boolean; search?: string }) =>
+    api.get('/api/accounting/accounts/', { params });
+export const getAccountTree = () => api.get('/api/accounting/accounts/tree/');
+export const createAccount = (data: {
+    code: string;
+    name: string;
+    account_type: number;
+    parent?: number | null;
+    description?: string;
+    currency?: string;
+    is_active?: boolean;
+}) => api.post('/api/accounting/accounts/', data);
+export const updateAccount = (id: number, data: any) =>
+    api.patch(`/api/accounting/accounts/${id}/`, data);
+export const deleteAccount = (id: number) =>
+    api.delete(`/api/accounting/accounts/${id}/`);
+export const seedStandardCOA = () =>
+    api.post('/api/accounting/accounts/seed_standard_coa/');
+
+// Accounting Settings
+export const getAccountingSettings = () => api.get('/api/accounting/settings/current/');
+export const updateAccountingSettings = (data: any) => api.post('/api/accounting/settings/current/', data);

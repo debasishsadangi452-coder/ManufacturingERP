@@ -23,6 +23,7 @@ import {
   Mail,
   Ruler,
   GitBranch,
+  BookOpen,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
@@ -84,6 +85,7 @@ const navGroups: NavGroup[] = [
       { title: "Workforce", icon: Users, path: "/workforce" },
       { title: "Unit Setup", icon: Ruler, path: "/unit-setup", roles: ["admin", "store", "production"] },
       { title: "Finance", icon: DollarSign, path: "/finance", roles: ["admin", "finance"] },
+      { title: "Accounting", icon: BookOpen, path: "/accounting", roles: ["admin", "finance"] },
       { title: "Audit Logs", icon: ShieldCheck, path: "/audit-logs", roles: ["admin"] },
     ]
   }
