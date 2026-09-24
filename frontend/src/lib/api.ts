@@ -439,6 +439,7 @@ export const closeFiscalYear = (id: number) =>
     api.post(`/api/accounting/fiscal-years/${id}/close_year/`);
 export const reopenFiscalYear = (id: number) =>
     api.post(`/api/accounting/fiscal-years/${id}/reopen_year/`);
+export const startNextFiscalYear = () => api.post('/api/accounting/fiscal-years/start_next_year/');
 
 // Accounting Periods
 export const getAccountingPeriods = (params?: { fiscal_year?: number; status?: string }) =>

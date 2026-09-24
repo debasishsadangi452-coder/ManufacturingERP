@@ -67,6 +67,7 @@ import {
   generateFiscalYearPeriods,
   closeFiscalYear,
   reopenFiscalYear,
+  startNextFiscalYear,
   getAccountingPeriods,
   lockAccountingPeriod,
   unlockAccountingPeriod,
@@ -119,6 +120,15 @@ const CATEGORY_COLORS: Record<string, string> = {
   expense: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20",
 };
 
+
+// Name of the fiscal year that follows one ending on `endDate` (YYYY-MM-DD),
+// matching the backend's fiscal_year_name(): "FY 2027" or "FY 2027-2028".
+const nextFiscalYearName = (endDate: string) => {
+  const start = new Date(`${endDate}T00:00:00`);
+  start.setDate(start.getDate() + 1);
+  const y = start.getFullYear();
+  return start.getMonth() === 0 && start.getDate() === 1 ? `FY ${y}` : `FY ${y}-${y + 1}`;
+};
 
 // Mirrors the event -> journal mapping in the backend's accounting/auto_posting.py.
 const AUTO_POST_RULES = [
@@ -373,7 +383,8 @@ export default function Accounting() {
       fetchData();
       if (res.data?.id) setSelectedFyId(String(res.data.id));
     } catch (err: any) {
-      const msg = err.response?.data?.end_date || err.response?.data?.non_field_errors || err.message;
+      const data = err.response?.data;
+      const msg = data?.error || data?.end_date || data?.non_field_errors || err.message;
       toast.error("Error creating fiscal year", { description: String(msg) });
     }
   };
@@ -390,22 +401,46 @@ export default function Accounting() {
   };
 
   const handleToggleCloseYear = async (id: number, isClosed: boolean) => {
+    const fy = fiscalYears.find((y) => y.id === id);
+    if (
+      !isClosed &&
+      !window.confirm(
+        `End ${fy?.name || "this fiscal year"}? All of its periods will be closed and no more entries can be posted to it. ` +
+          "You can then start the next fiscal year."
+      )
+    ) {
+      return;
+    }
     try {
       if (isClosed) {
         await reopenFiscalYear(id);
         toast.success("Fiscal year reopened.");
       } else {
         await closeFiscalYear(id);
-        toast.success("Fiscal year closed.");
+        toast.success(`${fy?.name || "Fiscal year"} closed. You can now start the next fiscal year.`);
       }
       fetchData();
       if (selectedFyId === String(id)) {
         getAccountingPeriods({ fiscal_year: id }).then((r) => setPeriods(r.data || []));
       }
     } catch (err: any) {
-      toast.error("Action failed: " + err.message);
+      toast.error("Action failed", { description: err.response?.data?.error || err.message });
     }
   };
+
+  const handleStartNextYear = async () => {
+    try {
+      const res = await startNextFiscalYear();
+      toast.success(`${res.data.name} started with ${res.data.periods_count} monthly periods.`);
+      setSelectedFyId(String(res.data.id));
+      fetchData();
+    } catch (err: any) {
+      toast.error("Could not start the next fiscal year", { description: err.response?.data?.error || err.message });
+    }
+  };
+
+  const openFiscalYear = fiscalYears.find((fy) => !fy.is_closed);
+  const latestFiscalYear = [...fiscalYears].sort((a, b) => (a.end_date < b.end_date ? 1 : -1))[0];
 
   // Period Actions
   const handlePeriodAction = async (id: number, action: "lock" | "unlock" | "close") => {
@@ -1872,10 +1907,26 @@ export default function Accounting() {
                   Manage corporate fiscal cycles, boundaries, and year-end closing states.
                 </p>
               </div>
-              <Button size="sm" onClick={() => setIsFyModalOpen(true)} className="gap-1.5 text-xs h-9">
-                <Plus className="h-3.5 w-3.5" />
-                New Fiscal Year
-              </Button>
+              {openFiscalYear ? (
+                <div className="text-right">
+                  <Badge variant="outline" className="border-emerald-500/30 text-emerald-600 bg-emerald-500/5">
+                    Current year: {openFiscalYear.name}
+                  </Badge>
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    Close it to start {nextFiscalYearName(openFiscalYear.end_date)}.
+                  </p>
+                </div>
+              ) : latestFiscalYear ? (
+                <Button size="sm" onClick={handleStartNextYear} className="gap-1.5 text-xs h-9">
+                  <Plus className="h-3.5 w-3.5" />
+                  Start {nextFiscalYearName(latestFiscalYear.end_date)}
+                </Button>
+              ) : (
+                <Button size="sm" onClick={() => setIsFyModalOpen(true)} className="gap-1.5 text-xs h-9">
+                  <Plus className="h-3.5 w-3.5" />
+                  New Fiscal Year
+                </Button>
+              )}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1883,7 +1934,16 @@ export default function Accounting() {
                 <div className="col-span-full py-12 text-center text-muted-foreground border border-dashed rounded-lg">
                   <Calendar className="h-10 w-10 mx-auto opacity-30 mb-2" />
                   <p className="text-sm font-medium">No fiscal years defined.</p>
-                  <Button size="sm" variant="outline" onClick={() => setIsFyModalOpen(true)} className="mt-3">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      const y = new Date().getFullYear();
+                      setFyForm({ name: `FY ${y}`, start_date: `${y}-01-01`, end_date: `${y}-12-31` });
+                      setIsFyModalOpen(true);
+                    }}
+                    className="mt-3"
+                  >
                     <Plus className="h-3.5 w-3.5 mr-1" />
                     Create First Fiscal Year
                   </Button>
@@ -1935,14 +1995,16 @@ export default function Accounting() {
                             Generate 12M
                           </Button>
                         )}
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => handleToggleCloseYear(fy.id, fy.is_closed)}
-                          className={`text-xs ${fy.is_closed ? "text-emerald-500" : "text-amber-500"}`}
-                        >
-                          {fy.is_closed ? "Reopen" : "Close"}
-                        </Button>
+                        {(!fy.is_closed || !openFiscalYear) && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => handleToggleCloseYear(fy.id, fy.is_closed)}
+                            className={`text-xs ${fy.is_closed ? "text-emerald-500" : "text-amber-500"}`}
+                          >
+                            {fy.is_closed ? "Reopen" : "End Year"}
+                          </Button>
+                        )}
                       </div>
                     </CardContent>
                   </Card>

@@ -74,12 +74,11 @@ const Sales = () => {
     items: [{ item: "", quantity: 0 }]
   });
 
-  const [newCustomer, setNewCustomer] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    address: ""
-  });
+  const emptyCustomer = { name: "", email: "", phone: "", address: "", payment_terms: "" };
+  const [newCustomer, setNewCustomer] = useState(emptyCustomer);
+  // True when "Add Client" was opened from the New Sales Order form, so the
+  // new client can be selected there straight away.
+  const [addCustomerForOrder, setAddCustomerForOrder] = useState(false);
 
   // Queries
   const { data: customers = [] } = useQuery({
@@ -123,6 +122,38 @@ const Sales = () => {
       toast.error("Could not create order", { description: Array.isArray(msg) ? msg.join(" · ") : String(msg) });
     }
   });
+
+  const createCustomerMutation = useMutation({
+    mutationFn: createCustomer,
+    onSuccess: (res: any) => {
+      queryClient.invalidateQueries({ queryKey: ['customers'] });
+      toast.success("Client added", { description: `${res.data.name} is now available for sales orders.` });
+      if (addCustomerForOrder) setNewOrder((o) => ({ ...o, customer: String(res.data.id) }));
+      setShowAddCustomer(false);
+      setNewCustomer(emptyCustomer);
+    },
+    onError: (e: any) => {
+      const d = e?.response?.data || {};
+      const fieldErrors = ["name", "email", "phone", "address", "payment_terms"]
+        .filter((f) => d[f])
+        .map((f) => `${f.replace("_", " ")}: ${[].concat(d[f]).join(" ")}`);
+      toast.error("Could not add client", { description: fieldErrors.join(" · ") || d.detail || d.error || e.message });
+    }
+  });
+
+  const openAddCustomer = (forOrder: boolean) => {
+    setAddCustomerForOrder(forOrder);
+    setNewCustomer(emptyCustomer);
+    setShowAddCustomer(true);
+  };
+
+  const submitNewCustomer = () => {
+    if (!newCustomer.name.trim()) {
+      toast.error("Client name is required");
+      return;
+    }
+    createCustomerMutation.mutate({ ...newCustomer, name: newCustomer.name.trim() });
+  };
 
   const fulfillOrderMutation = useMutation({
     mutationFn: (id: number) => fulfillOrder(id),
@@ -538,7 +569,21 @@ const Sales = () => {
           )}
 
           {activeTab === 'crm' && (
-            <motion.div key="crm" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+            <motion.div key="crm" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
+               <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm text-muted-foreground">{customers.length} {customers.length === 1 ? "client" : "clients"}</p>
+                  <Button className="h-10 rounded-xl bg-primary hover:bg-primary/90 text-white" onClick={() => openAddCustomer(false)}>
+                     <Plus className="h-4 w-4 mr-1.5" /> Add Client
+                  </Button>
+               </div>
+               {customers.length === 0 && (
+                  <div className="py-16 text-center border border-dashed border-border rounded-2xl">
+                     <Users className="h-10 w-10 mx-auto mb-3 text-muted-foreground opacity-50" />
+                     <p className="text-sm font-medium text-foreground">No clients yet</p>
+                     <p className="text-xs text-muted-foreground mt-1">Add your first client to start taking sales orders.</p>
+                  </div>
+               )}
+               {customers.length > 0 && (
                <Card variant="glass" className="overflow-hidden border-none shadow-none">
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse">
@@ -579,6 +624,7 @@ const Sales = () => {
                     </table>
                   </div>
                </Card>
+               )}
             </motion.div>
           )}
         </AnimatePresence>
@@ -662,8 +708,13 @@ const Sales = () => {
                      </div>
                      <div className="p-8 space-y-5">
                         <div className="space-y-2">
-                           <Label className="text-sm font-medium text-foreground">Customer</Label>
-                           <Select onValueChange={(v) => setNewOrder({...newOrder, customer: v})}>
+                           <div className="flex justify-between items-center">
+                              <Label className="text-sm font-medium text-foreground">Customer</Label>
+                              <Button variant="ghost" size="sm" className="h-7 text-xs text-primary" onClick={() => openAddCustomer(true)}>
+                                 <Plus className="h-3.5 w-3.5 mr-1" /> New client
+                              </Button>
+                           </div>
+                           <Select value={newOrder.customer} onValueChange={(v) => setNewOrder({...newOrder, customer: v})}>
                               <SelectTrigger className="h-10 bg-background border-border text-foreground">
                                  <SelectValue placeholder="Select customer..." />
                               </SelectTrigger>
@@ -718,6 +769,60 @@ const Sales = () => {
                         </Button>
                      </div>
                   </div>
+               </motion.div>
+            </div>
+         )}
+      </AnimatePresence>
+
+      {/* Add Client Modal */}
+      <AnimatePresence>
+         {showAddCustomer && (
+            <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
+               <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="w-full max-w-lg">
+                  <form
+                     className="bg-white dark:bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
+                     onSubmit={(e) => { e.preventDefault(); submitNewCustomer(); }}
+                  >
+                     <div className="px-8 py-6 border-b border-border flex justify-between items-start">
+                        <div>
+                           <h3 className="text-lg font-bold text-foreground">Add Client</h3>
+                           <p className="text-sm text-muted-foreground mt-1">New customer for sales orders and invoices</p>
+                        </div>
+                        <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground" onClick={() => setShowAddCustomer(false)}>
+                           <X className="h-5 w-5" />
+                        </Button>
+                     </div>
+                     <div className="p-8 space-y-4">
+                        <div className="space-y-1.5">
+                           <Label htmlFor="client-name" className="text-sm font-medium text-foreground">Client name *</Label>
+                           <Input id="client-name" autoFocus maxLength={200} className="h-10 bg-background border-border text-foreground" placeholder="e.g. Corner Store Ltd" value={newCustomer.name} onChange={(e) => setNewCustomer({ ...newCustomer, name: e.target.value })} />
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                           <div className="space-y-1.5">
+                              <Label htmlFor="client-email" className="text-sm font-medium text-foreground">Email</Label>
+                              <Input id="client-email" type="email" className="h-10 bg-background border-border text-foreground" placeholder="orders@client.com" value={newCustomer.email} onChange={(e) => setNewCustomer({ ...newCustomer, email: e.target.value })} />
+                           </div>
+                           <div className="space-y-1.5">
+                              <Label htmlFor="client-phone" className="text-sm font-medium text-foreground">Phone</Label>
+                              <Input id="client-phone" maxLength={20} className="h-10 bg-background border-border text-foreground" placeholder="+91 98765 43210" value={newCustomer.phone} onChange={(e) => setNewCustomer({ ...newCustomer, phone: e.target.value })} />
+                           </div>
+                        </div>
+                        <div className="space-y-1.5">
+                           <Label htmlFor="client-terms" className="text-sm font-medium text-foreground">Payment terms</Label>
+                           <Input id="client-terms" maxLength={100} className="h-10 bg-background border-border text-foreground" placeholder="e.g. Net 30" value={newCustomer.payment_terms} onChange={(e) => setNewCustomer({ ...newCustomer, payment_terms: e.target.value })} />
+                        </div>
+                        <div className="space-y-1.5">
+                           <Label htmlFor="client-address" className="text-sm font-medium text-foreground">Address</Label>
+                           <textarea id="client-address" rows={3} className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring" placeholder="Billing / delivery address" value={newCustomer.address} onChange={(e) => setNewCustomer({ ...newCustomer, address: e.target.value })} />
+                        </div>
+                     </div>
+                     <div className="px-8 py-5 border-t border-border flex gap-3">
+                        <Button type="button" variant="outline" className="flex-1 h-10 rounded-xl" onClick={() => setShowAddCustomer(false)}>Cancel</Button>
+                        <Button type="submit" disabled={createCustomerMutation.isPending} className="flex-1 h-10 rounded-xl bg-primary hover:bg-primary/90 text-white">
+                           {createCustomerMutation.isPending ? "Saving..." : "Add Client"}
+                        </Button>
+                     </div>
+                  </form>
                </motion.div>
             </div>
          )}

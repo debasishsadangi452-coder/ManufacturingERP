@@ -58,3 +58,20 @@ There were no merge conflicts. `App.tsx` and `.gitignore` were changed on both s
 | `frontend/src/lib/api.ts` | `getAutoPostingLogs`, `retryAutoPosting`, `retryFailedAutoPostings` |
 
 This needs the backend follow-up (`/api/accounting/auto-posting/`). `npm run build` passes.
+
+## Follow-up: Fiscal year lifecycle UI
+
+- The Fiscal Years tab now works like this:
+  - While a year is open, the tab shows **Current year: FY 2026** instead of "New Fiscal Year".
+  - On the open year, **End Year** asks for confirmation, then closes the year.
+  - Once the year is closed, a **Start FY 2027** button appears.
+  - **Reopen** only shows when no other year is open.
+  - Backend errors now appear in the toast messages.
+- `lib/api.ts`: `startNextFiscalYear`.
+
+## Follow-up: Add Client in Sales
+
+- `pages/Sales.tsx`:
+  - The **Client Registry** tab has an **Add Client** button and an empty state.
+  - The New Sales Order form has a **+ New client** shortcut. A client created there is selected in the order automatically.
+  - The form has name (required), email, phone, payment terms and address. It uses the existing `createCustomer` API, which previously had no UI.
