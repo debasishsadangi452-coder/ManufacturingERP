@@ -60,6 +60,10 @@ import api, {
   updatePurchaseOrder,
   bulkOrderPurchaseOrders,
   bulkDeleteVendorEmails,
+  getVendorPrices,
+  createVendorPrice,
+  updateVendorPrice,
+  deleteVendorPrice,
 } from "@/lib/api";
 import { EmailEditor } from "@/components/procurement/EmailEditor";
 
@@ -136,12 +140,21 @@ export default function Procurement() {
   const [receiveBatch, setReceiveBatch] = useState<any[] | null>(null);
   // Catalogue: inline per-item cost editing (itemId -> draft value)
   const [editingCost, setEditingCost] = useState<Record<number, string>>({});
+  // Catalogue: vendor assignment form (null = closed). id is set when editing.
+  const [vendorAssign, setVendorAssign] = useState<null | {
+    item: any; id?: number; vendor: string; unit_price: string; min_order_qty: string; lead_time_days: string;
+  }>(null);
 
   // Queries
   const { data: vendors = [], isLoading: vendorsLoading } = useQuery({ queryKey: ["vendors"], queryFn: async () => (await getVendors()).data });
   const { data: purchaseOrders = [], isLoading: ordersLoading } = useQuery({ queryKey: ["purchase-orders"], queryFn: async () => (await getPurchaseOrders()).data });
   const { data: items = [] } = useQuery({ queryKey: ["items"], queryFn: async () => (await getItems()).data });
   const { data: warehouses = [] } = useQuery({ queryKey: ["warehouses"], queryFn: async () => (await getWarehouses()).data });
+  const { data: vendorPrices = [] } = useQuery({
+    queryKey: ["vendor-prices"],
+    queryFn: async () => (await getVendorPrices()).data,
+    enabled: activeTab === "prices",
+  });
 
   // All vendor emails, for both the order-detail Emails tab and the Mail Center.
   const { data: vendorEmails = [] } = useQuery({
@@ -440,6 +453,71 @@ export default function Procurement() {
     },
     onError: () => toast.error("Failed to update catalogue price"),
   });
+
+  const saveVendorAssignMutation = useMutation({
+    mutationFn: (f: NonNullable<typeof vendorAssign>) => {
+      const payload = {
+        vendor: parseInt(f.vendor),
+        item: f.item.id,
+        unit_price: parseFloat(f.unit_price),
+        min_order_qty: parseFloat(f.min_order_qty || "1"),
+        lead_time_days: parseInt(f.lead_time_days || "7"),
+        is_active: true,
+      };
+      return f.id ? updateVendorPrice(f.id, payload) : createVendorPrice(payload);
+    },
+    onSuccess: (res: any) => {
+      queryClient.invalidateQueries({ queryKey: ["vendor-prices"] });
+      toast.success("Vendor assigned", {
+        description: `${res.data.vendor_name} supplies ${res.data.item_name} at $${parseFloat(res.data.unit_price).toFixed(2)}.`,
+      });
+      setVendorAssign(null);
+    },
+    onError: (e: any) => {
+      const d = e?.response?.data || {};
+      const msg = d.vendor || d.item || d.unit_price || d.non_field_errors || d.detail || e.message;
+      toast.error("Could not assign vendor", { description: [].concat(msg).join(" ") });
+    },
+  });
+
+  const removeVendorAssignMutation = useMutation({
+    mutationFn: (id: number) => deleteVendorPrice(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["vendor-prices"] });
+      toast.success("Vendor removed from this ingredient");
+    },
+    onError: () => toast.error("Could not remove vendor"),
+  });
+
+  const openVendorAssign = (item: any, existing?: any) => {
+    setVendorAssign({
+      item,
+      id: existing?.id,
+      vendor: existing ? String(existing.vendor) : "",
+      unit_price: existing ? String(parseFloat(existing.unit_price)) : (parseFloat(item.purchase_cost || 0) ? String(parseFloat(item.purchase_cost)) : ""),
+      min_order_qty: existing ? String(existing.min_order_qty) : "1",
+      lead_time_days: existing ? String(existing.lead_time_days) : "7",
+    });
+  };
+
+  // Picking a vendor that already supplies this ingredient edits that entry
+  // instead of creating a duplicate (one price per vendor per ingredient).
+  const pickAssignVendor = (vendorId: string) => {
+    if (!vendorAssign) return;
+    const existing = vendorPrices.find(
+      (vp: any) => vp.item === vendorAssign.item.id && String(vp.vendor) === vendorId
+    );
+    if (existing) openVendorAssign(vendorAssign.item, existing);
+    else setVendorAssign({ ...vendorAssign, id: undefined, vendor: vendorId });
+  };
+
+  const submitVendorAssign = () => {
+    if (!vendorAssign) return;
+    const price = parseFloat(vendorAssign.unit_price);
+    if (!vendorAssign.vendor) return toast.error("Choose a vendor");
+    if (isNaN(price) || price < 0) return toast.error("Enter a valid unit price");
+    saveVendorAssignMutation.mutate(vendorAssign);
+  };
 
   const saveItemCost = (item: any) => {
     const raw = editingCost[item.id];
@@ -1104,7 +1182,9 @@ export default function Procurement() {
                 The catalogue price is each item's cost, independent of vendor. It's pulled from
                 QuickBooks, and editing it here pushes the updated cost back to the linked QuickBooks
                 item. When you create a purchase order, this price auto-fills as the cost — for
-                whichever vendor you choose — and can still be edited on the order.
+                whichever vendor you choose — and can still be edited on the order. Use{" "}
+                <span className="font-medium text-foreground">Assign vendor</span> to record which
+                vendors supply each ingredient, with their quoted price, minimum order and lead time.
               </p>
             </div>
             <div className="overflow-x-auto">
@@ -1113,13 +1193,14 @@ export default function Procurement() {
                   <tr className="border-b border-border bg-muted/40">
                     <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Item / Material</th>
                     <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">SKU</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Vendors</th>
                     <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">Catalogue Cost</th>
                     <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground w-40">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {items.filter((i: any) => i.category === "raw_material").length === 0 && (
-                    <tr><td colSpan={4} className="px-4 py-10 text-center text-sm text-muted-foreground">
+                    <tr><td colSpan={5} className="px-4 py-10 text-center text-sm text-muted-foreground">
                       No raw-material items yet.
                     </td></tr>
                   )}
@@ -1132,6 +1213,44 @@ export default function Procurement() {
                         <tr key={item.id} className="hover:bg-muted/30 transition-colors">
                           <td className="px-4 py-3 font-medium text-foreground">{item.name}</td>
                           <td className="px-4 py-3 text-muted-foreground">{item.sku || "—"}</td>
+                          <td className="px-4 py-3">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {vendorPrices
+                                .filter((vp: any) => vp.item === item.id)
+                                .map((vp: any) => (
+                                  <span
+                                    key={vp.id}
+                                    className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 pl-2 pr-1 py-0.5 text-xs"
+                                  >
+                                    <button
+                                      type="button"
+                                      className="hover:underline"
+                                      title="Edit this vendor's price and terms"
+                                      onClick={() => openVendorAssign(item, vp)}
+                                    >
+                                      {vp.vendor_name} · ${parseFloat(vp.unit_price).toFixed(2)}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      aria-label={`Remove ${vp.vendor_name} from ${item.name}`}
+                                      className="rounded p-0.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                      disabled={removeVendorAssignMutation.isPending}
+                                      onClick={() => removeVendorAssignMutation.mutate(vp.id)}
+                                    >
+                                      <X className="h-3 w-3" />
+                                    </button>
+                                  </span>
+                                ))}
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 px-2 text-xs text-primary"
+                                onClick={() => openVendorAssign(item)}
+                              >
+                                <Plus className="h-3.5 w-3.5 mr-1" /> Assign vendor
+                              </Button>
+                            </div>
+                          </td>
                           <td className="px-4 py-3 text-right">
                             {isEditing ? (
                               <div className="flex items-center justify-end gap-1">
@@ -1790,6 +1909,80 @@ export default function Procurement() {
                 </Button>
               </div>
             </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ── MODAL: Assign vendor to ingredient ── */}
+      <AnimatePresence>
+        {vendorAssign && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+            <motion.form
+              initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
+              className="w-full max-w-md bg-white dark:bg-card border border-border rounded-md shadow-xl"
+              onSubmit={(e) => { e.preventDefault(); submitVendorAssign(); }}
+            >
+              <div className="flex items-center justify-between p-5 border-b border-border">
+                <div>
+                  <h3 className="text-base font-semibold text-foreground">
+                    {vendorAssign.id ? "Edit vendor" : "Assign vendor"}
+                  </h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Ingredient: <span className="font-medium text-foreground">{vendorAssign.item.name}</span>
+                    {vendorAssign.item.unit ? ` (per ${vendorAssign.item.unit})` : ""}
+                  </p>
+                </div>
+                <button type="button" onClick={() => setVendorAssign(null)} className="text-muted-foreground hover:text-foreground" aria-label="Close">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="p-5 space-y-4">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium">Vendor *</Label>
+                  <Select value={vendorAssign.vendor} onValueChange={pickAssignVendor}>
+                    <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Choose a vendor" /></SelectTrigger>
+                    <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
+                      {vendors.map((v: any) => (
+                        <SelectItem key={v.id} value={String(v.id)} className="text-sm text-foreground hover:bg-muted focus:bg-muted">
+                          {v.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {vendors.length === 0 && (
+                    <p className="text-xs text-muted-foreground">No vendors yet. Add one on the Vendors tab first.</p>
+                  )}
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-medium">Unit price *</Label>
+                    <Input type="number" min="0" step="0.01" className="h-9 text-sm" placeholder="0.00"
+                      value={vendorAssign.unit_price} onChange={(e) => setVendorAssign({ ...vendorAssign, unit_price: e.target.value })} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-medium">Min order qty</Label>
+                    <Input type="number" min="0" step="any" className="h-9 text-sm"
+                      value={vendorAssign.min_order_qty} onChange={(e) => setVendorAssign({ ...vendorAssign, min_order_qty: e.target.value })} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-medium">Lead time (days)</Label>
+                    <Input type="number" min="0" step="1" className="h-9 text-sm"
+                      value={vendorAssign.lead_time_days} onChange={(e) => setVendorAssign({ ...vendorAssign, lead_time_days: e.target.value })} />
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Catalogue cost for this ingredient: ${parseFloat(vendorAssign.item.purchase_cost || 0).toFixed(2)}
+                </p>
+              </div>
+
+              <div className="flex gap-2 p-5 pt-0">
+                <Button type="button" variant="outline" className="flex-1 h-9" onClick={() => setVendorAssign(null)}>Cancel</Button>
+                <Button type="submit" className="flex-1 h-9" disabled={saveVendorAssignMutation.isPending}>
+                  {saveVendorAssignMutation.isPending ? "Saving..." : vendorAssign.id ? "Save changes" : "Assign vendor"}
+                </Button>
+              </div>
+            </motion.form>
           </div>
         )}
       </AnimatePresence>

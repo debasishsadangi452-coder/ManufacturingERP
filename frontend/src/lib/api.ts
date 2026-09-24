@@ -233,6 +233,10 @@ export const rejectQualityCheck = (id: number) => api.post(`/api/quality/quality
 // Sales & Shipments
 export const getCustomers = () => api.get('/api/sales/customers/');
 export const createCustomer = (data: any) => api.post('/api/sales/customers/', data);
+// Finished-good selling prices (Sales, Finance and Admin can edit the price only)
+export const getPriceList = () => api.get('/api/sales/price-list/');
+export const updateSellingPrice = (itemId: number, selling_price: number) =>
+    api.patch(`/api/sales/price-list/${itemId}/`, { selling_price });
 // P0-B: Orders from email (inbound order inbox)
 export const getInboundOrders = () => api.get('/api/sales/inbound-orders/');
 export const confirmInboundOrder = (id: number) => api.post(`/api/sales/inbound-orders/${id}/confirm/`);

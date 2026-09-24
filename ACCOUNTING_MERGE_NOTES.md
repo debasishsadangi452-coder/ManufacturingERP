@@ -75,3 +75,16 @@ This needs the backend follow-up (`/api/accounting/auto-posting/`). `npm run bui
   - The **Client Registry** tab has an **Add Client** button and an empty state.
   - The New Sales Order form has a **+ New client** shortcut. A client created there is selected in the order automatically.
   - The form has name (required), email, phone, payment terms and address. It uses the existing `createCustomer` API, which previously had no UI.
+
+## Follow-up: Vendor assignment (Procurement) and Price List (Sales)
+
+- `pages/Procurement.tsx`, **Catalog** tab:
+  - A new **Vendors** column shows each ingredient's suppliers with their price.
+  - **+ Assign vendor** opens a form for vendor, unit price (pre-filled from the catalogue cost), minimum order quantity and lead time.
+  - Clicking a vendor edits that entry, and × removes it.
+  - Choosing a vendor that already supplies the ingredient edits the existing entry instead of creating a duplicate.
+- `pages/Sales.tsx`, new **Price List** tab:
+  - Lists every finished good with its standard cost, selling price and margin.
+  - Prices are edited inline (Enter saves, Esc cancels). Items without a price are marked "Not set".
+- `lib/api.ts`: `getPriceList`, `updateSellingPrice`. The vendor-price client functions already existed and are now used.
+- Invoices already generated keep their prices. Any invoice generated after a price change uses the new price, including invoices for orders placed before the change.

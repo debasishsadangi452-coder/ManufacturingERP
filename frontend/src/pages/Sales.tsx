@@ -53,14 +53,18 @@ import {
   updateSalesShipment,
   getInvoices,
   generateInvoice,
-  recordInvoicePayment
+  recordInvoicePayment,
+  getPriceList,
+  updateSellingPrice
 } from "@/lib/api";
 import { useAuth } from '@/contexts/AuthContext';
 
 const Sales = () => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<'inventory' | 'orders' | 'billing' | 'crm' | 'logistics'>('inventory');
+  const [activeTab, setActiveTab] = useState<'inventory' | 'orders' | 'billing' | 'crm' | 'logistics' | 'pricing'>('inventory');
+  // Price List: inline selling-price editing (itemId -> draft value)
+  const [editingPrice, setEditingPrice] = useState<Record<number, string>>({});
   const [showCreateOrder, setShowCreateOrder] = useState(false);
   const [showAddCustomer, setShowAddCustomer] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -105,6 +109,31 @@ const Sales = () => {
     queryKey: ['invoices'],
     queryFn: async () => (await getInvoices()).data
   });
+
+  const { data: priceList = [] } = useQuery({
+    queryKey: ['price-list'],
+    queryFn: async () => (await getPriceList()).data,
+    enabled: activeTab === 'pricing'
+  });
+
+  const updatePriceMutation = useMutation({
+    mutationFn: ({ id, price }: { id: number; price: number }) => updateSellingPrice(id, price),
+    onSuccess: (res: any, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['price-list'] });
+      setEditingPrice((prev) => { const n = { ...prev }; delete n[vars.id]; return n; });
+      toast.success("Selling price updated", { description: `${res.data.name} now sells at $${parseFloat(res.data.selling_price).toFixed(2)}. Synced to QuickBooks if connected.` });
+    },
+    onError: (e: any) => toast.error("Could not update price", { description: e?.response?.data?.error || e.message })
+  });
+
+  const savePrice = (id: number) => {
+    const value = parseFloat(editingPrice[id]);
+    if (isNaN(value) || value < 0) {
+      toast.error("Enter a valid price");
+      return;
+    }
+    updatePriceMutation.mutate({ id, price: value });
+  };
 
   // Mutations
   const createOrderMutation = useMutation({
@@ -297,6 +326,7 @@ const Sales = () => {
                 { id: 'billing', label: 'Invoices', icon: CreditCard },
                 { id: 'logistics', label: 'Market Logistics', icon: Truck },
                 { id: 'crm', label: 'Client Registry', icon: Users },
+                { id: 'pricing', label: 'Price List', icon: DollarSign },
               ].map((tab) => (
                 <Button 
                   key={tab.id} 
@@ -565,6 +595,89 @@ const Sales = () => {
                     <p className="text-sm font-semibold uppercase tracking-widest">No active deployments</p>
                  </div>
                )}
+            </motion.div>
+          )}
+
+          {activeTab === 'pricing' && (
+            <motion.div key="pricing" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
+               <p className="text-sm text-muted-foreground">
+                  The selling price of each finished good. It is used for new sales order totals and invoices;
+                  orders already invoiced keep their price. Standard cost comes from the recipe's ingredient costs.
+               </p>
+               <Card variant="glass" className="overflow-hidden border-none shadow-none">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-slate-50/50 dark:bg-slate-900/50 border-b border-blue-50 dark:border-blue-900/10">
+                          <th className="px-6 py-4 text-xs font-medium text-slate-400">Finished Good</th>
+                          <th className="px-6 py-4 text-xs font-medium text-slate-400">SKU</th>
+                          <th className="px-6 py-4 text-xs font-medium text-slate-400 text-right">Standard Cost</th>
+                          <th className="px-6 py-4 text-xs font-medium text-slate-400 text-right">Selling Price</th>
+                          <th className="px-6 py-4 text-xs font-medium text-slate-400 text-right">Margin</th>
+                          <th className="px-6 py-4 text-xs font-medium text-slate-400 text-right w-44">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-blue-50 dark:divide-blue-900/10">
+                        {priceList.length === 0 && (
+                          <tr><td colSpan={6} className="px-6 py-12 text-center text-sm text-muted-foreground">
+                            No finished goods yet. Add them in Inventory.
+                          </td></tr>
+                        )}
+                        {priceList.map((p: any) => {
+                          const isEditing = editingPrice[p.id] !== undefined;
+                          const price = parseFloat(p.selling_price);
+                          const cost = parseFloat(p.standard_cost);
+                          const margin = price > 0 && cost > 0 ? ((price - cost) / price) * 100 : null;
+                          return (
+                            <tr key={p.id} className="hover:bg-blue-50/20 dark:hover:bg-blue-900/10 transition-colors">
+                              <td className="px-6 py-4 text-sm font-semibold text-foreground">
+                                {p.name} <span className="text-xs font-normal text-muted-foreground">/ {p.unit}</span>
+                              </td>
+                              <td className="px-6 py-4 text-sm text-muted-foreground">{p.sku || "—"}</td>
+                              <td className="px-6 py-4 text-sm text-right tabular-nums text-muted-foreground">
+                                {cost > 0 ? `$${cost.toFixed(2)}` : "—"}
+                              </td>
+                              <td className="px-6 py-4 text-right">
+                                {isEditing ? (
+                                  <Input
+                                    type="number" min="0" step="0.01" autoFocus
+                                    aria-label={`Selling price for ${p.name}`}
+                                    className="h-8 w-28 ml-auto text-sm text-right"
+                                    value={editingPrice[p.id]}
+                                    onChange={(e) => setEditingPrice((prev) => ({ ...prev, [p.id]: e.target.value }))}
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter") savePrice(p.id);
+                                      if (e.key === "Escape") setEditingPrice((prev) => { const n = { ...prev }; delete n[p.id]; return n; });
+                                    }}
+                                  />
+                                ) : (
+                                  <span className={cn("text-sm font-semibold tabular-nums", price > 0 ? "text-foreground" : "text-amber-600")}>
+                                    {price > 0 ? `$${price.toFixed(2)}` : "Not set"}
+                                  </span>
+                                )}
+                              </td>
+                              <td className={cn("px-6 py-4 text-sm text-right tabular-nums", margin === null ? "text-muted-foreground" : margin < 0 ? "text-rose-600" : "text-emerald-600")}>
+                                {margin === null ? "—" : `${margin.toFixed(1)}%`}
+                              </td>
+                              <td className="px-6 py-4 text-right">
+                                {isEditing ? (
+                                  <div className="flex items-center justify-end gap-1">
+                                    <Button size="sm" className="h-8" disabled={updatePriceMutation.isPending} onClick={() => savePrice(p.id)}>Save</Button>
+                                    <Button size="sm" variant="ghost" className="h-8" onClick={() => setEditingPrice((prev) => { const n = { ...prev }; delete n[p.id]; return n; })}>Cancel</Button>
+                                  </div>
+                                ) : (
+                                  <Button size="sm" variant="outline" className="h-8" onClick={() => setEditingPrice((prev) => ({ ...prev, [p.id]: price ? String(price) : "" }))}>
+                                    {price > 0 ? "Edit price" : "Set price"}
+                                  </Button>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+               </Card>
             </motion.div>
           )}
 
