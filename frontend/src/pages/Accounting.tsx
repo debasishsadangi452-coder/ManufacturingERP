@@ -114,11 +114,19 @@ import {
   postInventoryMovementToAccounting,
   reverseInventoryMovementAccounting,
   postInventoryRevaluation,
+  getManufacturingAccountingSummary,
+  getManufacturingAccountingOrders,
+  getManufacturingAccountingDetail,
+  getManufacturingAccountingPreview,
+  postManufacturingAccounting,
+  reverseManufacturingAccounting,
+  postManufacturingVariance,
+  getManufacturingAccountingSettings,
   getItems,
   getWarehouses,
 } from "@/lib/api";
 
-type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "payables" | "sales" | "purchases" | "inventory" | "settings";
+type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "payables" | "sales" | "purchases" | "inventory" | "manufacturing" | "settings";
 
 const CATEGORY_COLORS: Record<string, string> = {
   asset: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
@@ -1442,6 +1450,191 @@ export default function Accounting() {
     }
   };
 
+  // Blueprint #15: Manufacturing-to-Accounting Subledger State
+  const [mfgSummary, setMfgSummary] = useState<any>(null);
+  const [mfgOrders, setMfgOrders] = useState<any[]>([]);
+  const [mfgLoading, setMfgLoading] = useState(false);
+  const [mfgSearchQuery, setMfgSearchQuery] = useState("");
+  const [mfgStatusFilter, setMfgStatusFilter] = useState("all");
+  const [mfgAccountingStatusFilter, setMfgAccountingStatusFilter] = useState("all");
+
+  const [selectedOrderForPreview, setSelectedOrderForPreview] = useState<any>(null);
+  const [mfgPreviewData, setMfgPreviewData] = useState<any>(null);
+  const [isMfgPreviewModalOpen, setIsMfgPreviewModalOpen] = useState(false);
+  const [mfgPreviewLoading, setMfgPreviewLoading] = useState(false);
+  const [mfgPostingLoading, setMfgPostingLoading] = useState(false);
+  const [mfgPostForm, setMfgPostForm] = useState({
+    completed_quantity_override: "",
+    scrap_quantity: "",
+    scrap_reason: "",
+    labor_cost_override: "",
+    overhead_cost_override: "",
+    transaction_date: "",
+    notes: "",
+  });
+
+  const [selectedOrderForReverse, setSelectedOrderForReverse] = useState<any>(null);
+  const [isMfgReverseModalOpen, setIsMfgReverseModalOpen] = useState(false);
+  const [mfgReverseReason, setMfgReverseReason] = useState("");
+
+  const [selectedOrderForVariance, setSelectedOrderForVariance] = useState<any>(null);
+  const [isMfgVarianceModalOpen, setIsMfgVarianceModalOpen] = useState(false);
+  const [mfgVarianceAmount, setMfgVarianceAmount] = useState("");
+  const [mfgVarianceReason, setMfgVarianceReason] = useState("");
+  const [mfgVarianceLoading, setMfgVarianceLoading] = useState(false);
+
+  const fetchManufacturingData = async () => {
+    setMfgLoading(true);
+    try {
+      const [sumRes, ordersRes] = await Promise.all([
+        getManufacturingAccountingSummary(),
+        getManufacturingAccountingOrders({
+          search: mfgSearchQuery || undefined,
+          status: mfgStatusFilter !== "all" ? mfgStatusFilter : undefined,
+          accounting_status: mfgAccountingStatusFilter !== "all" ? mfgAccountingStatusFilter : undefined,
+        }),
+      ]);
+      setMfgSummary(sumRes.data);
+      setMfgOrders(ordersRes.data);
+    } catch (err: any) {
+      console.error("Failed to load manufacturing accounting data:", err);
+      toast.error("Failed to load manufacturing accounting data", {
+        description: err.response?.data?.error || err.message,
+      });
+    } finally {
+      setMfgLoading(false);
+    }
+  };
+
+  const handleOpenMfgPreview = async (order: any) => {
+    setSelectedOrderForPreview(order);
+    const formVals = {
+      completed_quantity_override: order.completed_quantity ? String(order.completed_quantity) : "",
+      scrap_quantity: "",
+      scrap_reason: "",
+      labor_cost_override: "",
+      overhead_cost_override: "",
+      transaction_date: "",
+      notes: "",
+    };
+    setMfgPostForm(formVals);
+    setMfgPreviewLoading(true);
+    setIsMfgPreviewModalOpen(true);
+    try {
+      const res = await getManufacturingAccountingPreview(order.id);
+      setMfgPreviewData(res.data);
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || "Failed to generate manufacturing accounting preview");
+      setIsMfgPreviewModalOpen(false);
+    } finally {
+      setMfgPreviewLoading(false);
+    }
+  };
+
+  const handleUpdateMfgPreview = async (newForm: typeof mfgPostForm) => {
+    if (!selectedOrderForPreview) return;
+    try {
+      const res = await getManufacturingAccountingPreview(selectedOrderForPreview.id, {
+        completed_quantity_override: newForm.completed_quantity_override || undefined,
+        scrap_quantity: newForm.scrap_quantity || undefined,
+        labor_cost_override: newForm.labor_cost_override || undefined,
+        overhead_cost_override: newForm.overhead_cost_override || undefined,
+      });
+      setMfgPreviewData(res.data);
+    } catch (err: any) {
+      console.error("Manufacturing preview update error:", err);
+    }
+  };
+
+  const handleConfirmMfgPost = async () => {
+    if (!selectedOrderForPreview) return;
+    setMfgPostingLoading(true);
+    try {
+      const res = await postManufacturingAccounting(selectedOrderForPreview.id, {
+        completed_quantity_override: mfgPostForm.completed_quantity_override || undefined,
+        scrap_quantity: mfgPostForm.scrap_quantity || undefined,
+        scrap_reason: mfgPostForm.scrap_reason || undefined,
+        labor_cost_override: mfgPostForm.labor_cost_override || undefined,
+        overhead_cost_override: mfgPostForm.overhead_cost_override || undefined,
+        transaction_date: mfgPostForm.transaction_date || undefined,
+        notes: mfgPostForm.notes || undefined,
+      });
+      toast.success(res.data?.message || "Production accounting successfully posted to General Ledger!");
+      setIsMfgPreviewModalOpen(false);
+      setSelectedOrderForPreview(null);
+      fetchManufacturingData();
+      fetchData();
+    } catch (err: any) {
+      toast.error("Failed to post manufacturing accounting", {
+        description: err.response?.data?.error || err.message,
+      });
+    } finally {
+      setMfgPostingLoading(false);
+    }
+  };
+
+  const handleOpenMfgReverse = (order: any) => {
+    setSelectedOrderForReverse(order);
+    setMfgReverseReason("");
+    setIsMfgReverseModalOpen(true);
+  };
+
+  const handleConfirmMfgReverse = async () => {
+    if (!selectedOrderForReverse) return;
+    setMfgPostingLoading(true);
+    try {
+      const res = await reverseManufacturingAccounting(selectedOrderForReverse.id, {
+        reason: mfgReverseReason,
+      });
+      toast.success(res.data?.message || "Production order accounting reversed successfully");
+      setIsMfgReverseModalOpen(false);
+      setSelectedOrderForReverse(null);
+      setMfgReverseReason("");
+      fetchManufacturingData();
+      fetchData();
+    } catch (err: any) {
+      toast.error("Failed to reverse manufacturing accounting", {
+        description: err.response?.data?.error || err.message,
+      });
+    } finally {
+      setMfgPostingLoading(false);
+    }
+  };
+
+  const handleOpenMfgVariance = (order: any) => {
+    setSelectedOrderForVariance(order);
+    setMfgVarianceAmount("");
+    setMfgVarianceReason("");
+    setIsMfgVarianceModalOpen(true);
+  };
+
+  const handleConfirmMfgVariance = async () => {
+    if (!selectedOrderForVariance || !mfgVarianceAmount) {
+      toast.error("Variance amount is required");
+      return;
+    }
+    setMfgVarianceLoading(true);
+    try {
+      const res = await postManufacturingVariance(selectedOrderForVariance.id, {
+        variance_amount: mfgVarianceAmount,
+        reason: mfgVarianceReason || undefined,
+      });
+      toast.success(res.data?.message || "Manufacturing variance adjustment posted!");
+      setIsMfgVarianceModalOpen(false);
+      setSelectedOrderForVariance(null);
+      setMfgVarianceAmount("");
+      setMfgVarianceReason("");
+      fetchManufacturingData();
+      fetchData();
+    } catch (err: any) {
+      toast.error("Failed to post manufacturing variance", {
+        description: err.response?.data?.error || err.message,
+      });
+    } finally {
+      setMfgVarianceLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (activeTab === "receivables") {
       fetchARData();
@@ -1458,6 +1651,9 @@ export default function Accounting() {
     if (activeTab === "inventory") {
       fetchInventoryData();
     }
+    if (activeTab === "manufacturing") {
+      fetchManufacturingData();
+    }
   }, [
     activeTab,
     arStatusFilter,
@@ -1473,6 +1669,9 @@ export default function Accounting() {
     inventoryTypeFilter,
     inventoryStatusFilter,
     inventorySearchQuery,
+    mfgStatusFilter,
+    mfgAccountingStatusFilter,
+    mfgSearchQuery,
   ]);
 
 
@@ -1558,6 +1757,7 @@ export default function Accounting() {
             { id: "sales", label: "Sales-to-Accounting", icon: TrendingUp },
             { id: "purchases", label: "Purchase-to-Accounting", icon: ShoppingCart },
             { id: "inventory", label: "Inventory-to-Accounting", icon: Boxes },
+            { id: "manufacturing", label: "Manufacturing-to-Accounting", icon: Factory },
             { id: "settings", label: "Accounting Settings", icon: Sliders },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -5455,7 +5655,356 @@ export default function Accounting() {
           </div>
         )}
 
-        {/* TAB 12: SETTINGS */}
+        {/* TAB 12: MANUFACTURING-TO-ACCOUNTING SUBLEDGER */}
+        {activeTab === "manufacturing" && (
+          <div className="space-y-6">
+            {/* Header */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-card p-4 rounded-xl border border-border/60 shadow-xs">
+              <div>
+                <h2 className="text-lg font-bold tracking-tight text-foreground flex items-center gap-2">
+                  <Factory className="h-5 w-5 text-primary" />
+                  Manufacturing-to-Accounting Subledger
+                </h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Converts production orders, raw material consumption, direct labor, and overhead into WIP & Finished Goods GL postings via Section #14 valuation and #8 Double-Entry engine.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => fetchManufacturingData()}
+                  disabled={mfgLoading}
+                  className="gap-1.5 text-xs h-8"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${mfgLoading ? "animate-spin" : ""}`} />
+                  Refresh
+                </Button>
+              </div>
+            </div>
+
+            {/* KPI Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <Card className="border border-border/60 shadow-xs bg-card/60">
+                <CardHeader className="p-4 pb-2">
+                  <CardTitle className="text-xs font-medium text-muted-foreground flex items-center justify-between">
+                    <span>GL WIP Balance</span>
+                    <Factory className="h-4 w-4 text-amber-500" />
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold font-mono tracking-tight text-foreground">
+                    ${(mfgSummary?.total_wip_gl_value || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1">
+                    <span className="text-amber-600 dark:text-amber-400 font-medium">Account 1220</span>
+                    <span>• Active WIP</span>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60 shadow-xs bg-card/60">
+                <CardHeader className="p-4 pb-2">
+                  <CardTitle className="text-xs font-medium text-muted-foreground flex items-center justify-between">
+                    <span>Finished Goods Output</span>
+                    <Boxes className="h-4 w-4 text-emerald-500" />
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold font-mono tracking-tight text-foreground">
+                    ${(mfgSummary?.finished_goods_gl_value || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1">
+                    <span className="text-emerald-600 dark:text-emerald-400 font-medium">Account 1230</span>
+                    <span>• Completed stock</span>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60 shadow-xs bg-card/60">
+                <CardHeader className="p-4 pb-2">
+                  <CardTitle className="text-xs font-medium text-muted-foreground flex items-center justify-between">
+                    <span>Production Orders</span>
+                    <Layers className="h-4 w-4 text-blue-500" />
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold font-mono tracking-tight text-foreground">
+                    {mfgSummary?.total_orders || 0}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground mt-1 flex gap-2">
+                    <span>In-Prog: {mfgSummary?.in_progress_orders || 0}</span>
+                    <span>•</span>
+                    <span>Done: {mfgSummary?.completed_orders || 0}</span>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60 shadow-xs bg-card/60">
+                <CardHeader className="p-4 pb-2">
+                  <CardTitle className="text-xs font-medium text-muted-foreground flex items-center justify-between">
+                    <span>Pending Postings</span>
+                    <AlertCircle className="h-4 w-4 text-rose-500" />
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold font-mono tracking-tight text-foreground">
+                    {mfgSummary?.pending_accounting_orders || 0}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground mt-1">
+                    <span>Requiring GL integration</span>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60 shadow-xs bg-card/60">
+                <CardHeader className="p-4 pb-2">
+                  <CardTitle className="text-xs font-medium text-muted-foreground flex items-center justify-between">
+                    <span>Total Cost Posted</span>
+                    <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold font-mono tracking-tight text-foreground">
+                    ${(mfgSummary?.total_production_cost_posted || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground mt-1">
+                    <span>Recognized manufacturing cost</span>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Filter & Search Bar */}
+            <Card className="border border-border/60 shadow-xs">
+              <CardContent className="p-3">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                  <div className="flex flex-1 items-center gap-2">
+                    <div className="relative flex-1 max-w-sm">
+                      <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                      <Input
+                        placeholder="Search production orders or products..."
+                        value={mfgSearchQuery}
+                        onChange={(e) => setMfgSearchQuery(e.target.value)}
+                        className="pl-8 h-8 text-xs bg-background"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <Label className="text-xs text-muted-foreground whitespace-nowrap">Production:</Label>
+                      <Select value={mfgStatusFilter} onValueChange={setMfgStatusFilter}>
+                        <SelectTrigger className="h-8 text-xs w-[130px]">
+                          <SelectValue placeholder="All Statuses" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Statuses</SelectItem>
+                          <SelectItem value="in_progress">In Progress</SelectItem>
+                          <SelectItem value="completed">Completed</SelectItem>
+                          <SelectItem value="closed">Closed</SelectItem>
+                          <SelectItem value="draft">Draft</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <Label className="text-xs text-muted-foreground whitespace-nowrap">Accounting:</Label>
+                      <Select value={mfgAccountingStatusFilter} onValueChange={setMfgAccountingStatusFilter}>
+                        <SelectTrigger className="h-8 text-xs w-[140px]">
+                          <SelectValue placeholder="All Statuses" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Accounting</SelectItem>
+                          <SelectItem value="pending">Pending GL</SelectItem>
+                          <SelectItem value="posted">Posted to GL</SelectItem>
+                          <SelectItem value="not_applicable">Not Applicable</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Orders Table */}
+            <Card className="border border-border/60 shadow-xs">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/40 hover:bg-muted/40">
+                      <TableHead className="text-xs font-semibold">Order / Reference</TableHead>
+                      <TableHead className="text-xs font-semibold">Product</TableHead>
+                      <TableHead className="text-xs font-semibold text-center">Status</TableHead>
+                      <TableHead className="text-xs font-semibold text-right">Target / Done</TableHead>
+                      <TableHead className="text-xs font-semibold text-right">Material Cost</TableHead>
+                      <TableHead className="text-xs font-semibold text-right">Labor / Overhead</TableHead>
+                      <TableHead className="text-xs font-semibold text-right">Total Cost</TableHead>
+                      <TableHead className="text-xs font-semibold text-right">FG Value</TableHead>
+                      <TableHead className="text-xs font-semibold text-center">Accounting Status</TableHead>
+                      <TableHead className="text-xs font-semibold text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {mfgLoading ? (
+                      <TableRow>
+                        <TableCell colSpan={10} className="text-center py-10 text-muted-foreground">
+                          <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2 text-primary" />
+                          <p className="text-xs">Loading manufacturing accounting data...</p>
+                        </TableCell>
+                      </TableRow>
+                    ) : mfgOrders.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={10} className="text-center py-10 text-muted-foreground text-xs">
+                          No production orders matching filters.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      mfgOrders.map((order: any) => {
+                        const isPosted = order.has_posted_accounting;
+                        const isPending = order.requires_accounting;
+
+                        return (
+                          <TableRow key={order.id} className="hover:bg-muted/20">
+                            <TableCell className="text-xs">
+                              <span className="font-mono font-semibold text-primary block">
+                                {order.order_number}
+                              </span>
+                              <span className="text-[10px] text-muted-foreground block">
+                                {order.created_at ? new Date(order.created_at).toLocaleDateString() : ""}
+                              </span>
+                            </TableCell>
+
+                            <TableCell className="text-xs">
+                              <span className="font-medium text-foreground block truncate max-w-[160px]">
+                                {order.product_name}
+                              </span>
+                              <span className="text-[10px] font-mono text-muted-foreground">
+                                {order.product_sku || `ID: ${order.product_id}`}
+                              </span>
+                            </TableCell>
+
+                            <TableCell className="text-xs text-center">
+                              <Badge
+                                variant="outline"
+                                className={`text-[10px] capitalize ${
+                                  order.status === "completed"
+                                    ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
+                                    : order.status === "in_progress"
+                                    ? "bg-blue-500/10 text-blue-600 border-blue-500/20"
+                                    : order.status === "closed"
+                                    ? "bg-gray-500/10 text-gray-600 border-gray-500/20"
+                                    : "bg-amber-500/10 text-amber-600 border-amber-500/20"
+                                }`}
+                              >
+                                {order.status?.replace("_", " ")}
+                              </Badge>
+                            </TableCell>
+
+                            <TableCell className="text-xs font-mono text-right">
+                              <span className="font-semibold text-foreground">{order.completed_quantity}</span>
+                              <span className="text-muted-foreground"> / {order.target_quantity}</span>
+                            </TableCell>
+
+                            <TableCell className="text-xs font-mono text-right">
+                              ${(order.material_cost || 0).toFixed(2)}
+                            </TableCell>
+
+                            <TableCell className="text-xs font-mono text-right text-muted-foreground">
+                              <span>${((order.labor_cost || 0) + (order.overhead_cost || 0)).toFixed(2)}</span>
+                            </TableCell>
+
+                            <TableCell className="text-xs font-mono text-right font-medium text-foreground">
+                              ${(order.total_production_cost || 0).toFixed(2)}
+                            </TableCell>
+
+                            <TableCell className="text-xs font-mono text-right font-semibold text-emerald-600 dark:text-emerald-400">
+                              ${(order.finished_goods_cost || 0).toFixed(2)}
+                            </TableCell>
+
+                            <TableCell className="text-xs text-center">
+                              {isPosted ? (
+                                <div className="inline-flex flex-col items-center">
+                                  <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] gap-1">
+                                    <CheckCircle2 className="h-2.5 w-2.5" />
+                                    Posted to GL
+                                  </Badge>
+                                  {order.accounting_journal_number && (
+                                    <span className="text-[10px] font-mono text-primary font-medium mt-0.5">
+                                      {order.accounting_journal_number}
+                                    </span>
+                                  )}
+                                </div>
+                              ) : isPending ? (
+                                <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 text-[10px] gap-1">
+                                  <Clock className="h-2.5 w-2.5" />
+                                  Pending GL
+                                </Badge>
+                              ) : (
+                                <Badge variant="secondary" className="text-[10px] text-muted-foreground">
+                                  Not Applicable
+                                </Badge>
+                              )}
+                            </TableCell>
+
+                            <TableCell className="text-xs text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                {isPending ? (
+                                  <Button
+                                    size="sm"
+                                    onClick={() => handleOpenMfgPreview(order)}
+                                    className="h-7 text-xs gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs"
+                                  >
+                                    <Sparkles className="h-3 w-3" />
+                                    Preview & Post
+                                  </Button>
+                                ) : isPosted ? (
+                                  <>
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => handleOpenMfgVariance(order)}
+                                      className="h-7 text-xs gap-1 text-muted-foreground hover:text-foreground"
+                                      title="Post manufacturing variance adjustment"
+                                    >
+                                      <Scale className="h-3 w-3" />
+                                      Variance
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => handleOpenMfgReverse(order)}
+                                      className="h-7 text-xs gap-1.5 text-rose-600 hover:text-rose-700 hover:bg-rose-50 border-rose-200"
+                                    >
+                                      <Undo2 className="h-3 w-3" />
+                                      Reverse
+                                    </Button>
+                                  </>
+                                ) : (
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => handleOpenMfgPreview(order)}
+                                    className="h-7 text-xs gap-1 text-muted-foreground"
+                                  >
+                                    <BookOpen className="h-3 w-3" />
+                                    Inspect
+                                  </Button>
+                                )}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </Card>
+          </div>
+        )}
+
+        {/* TAB 13: SETTINGS */}
         {activeTab === "settings" && (
           <div className="max-w-2xl space-y-6">
             <Card className="border border-border/60">
@@ -7470,6 +8019,357 @@ export default function Accounting() {
               >
                 <CheckCircle2 className="h-4 w-4" />
                 {revaluationLoading ? "Posting Revaluation..." : "Post Revaluation"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* DIALOG: MANUFACTURING ACCOUNTING PREVIEW & POST */}
+        <Dialog open={isMfgPreviewModalOpen} onOpenChange={setIsMfgPreviewModalOpen}>
+          <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-primary" />
+                Manufacturing Accounting Impact Preview
+              </DialogTitle>
+              <DialogDescription>
+                Review prospective double-entry journal lines before posting production completion and cost allocation to the General Ledger.
+              </DialogDescription>
+            </DialogHeader>
+
+            {mfgPreviewLoading ? (
+              <div className="py-12 flex flex-col items-center justify-center text-muted-foreground">
+                <RefreshCw className="h-8 w-8 animate-spin text-primary mb-3" />
+                <p className="text-sm">Calculating WIP accumulation and prospective journal lines...</p>
+              </div>
+            ) : mfgPreviewData ? (
+              <div className="space-y-4">
+                {/* Order Summary Cards */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-muted/30 p-3 rounded-lg border border-border/60 text-xs">
+                  <div>
+                    <span className="text-muted-foreground block">Order:</span>
+                    <span className="font-mono font-semibold text-primary">{mfgPreviewData.order_number}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Product:</span>
+                    <span className="font-semibold truncate block">{mfgPreviewData.product_name}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Quantities:</span>
+                    <span className="font-semibold font-mono">{mfgPreviewData.completed_quantity} / {mfgPreviewData.target_quantity}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Total Prod Cost:</span>
+                    <span className="font-semibold text-foreground font-mono">${(mfgPreviewData.total_production_cost || 0).toFixed(2)}</span>
+                  </div>
+                </div>
+
+                {/* Cost Breakdown */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 bg-card border border-border/60 rounded-lg text-xs">
+                  <div>
+                    <span className="text-muted-foreground block">Material Cost:</span>
+                    <span className="font-mono font-semibold">${(mfgPreviewData.material_cost || 0).toFixed(2)}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Labor Cost:</span>
+                    <span className="font-mono font-semibold">${(mfgPreviewData.labor_cost || 0).toFixed(2)}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Overhead Cost:</span>
+                    <span className="font-mono font-semibold">${(mfgPreviewData.overhead_cost || 0).toFixed(2)}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Finished Goods Value:</span>
+                    <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                      ${(mfgPreviewData.finished_goods_cost || 0).toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Overrides & Options Form */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-muted/20 border border-border/60 rounded-lg">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Completed Qty (Partial)</Label>
+                    <Input
+                      type="number"
+                      step="1"
+                      min="0"
+                      value={mfgPostForm.completed_quantity_override}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const newF = { ...mfgPostForm, completed_quantity_override: val };
+                        setMfgPostForm(newF);
+                        handleUpdateMfgPreview(newF);
+                      }}
+                      placeholder={String(mfgPreviewData.completed_quantity)}
+                      className="h-8 text-xs font-mono"
+                    />
+                    <p className="text-[10px] text-muted-foreground">
+                      Remaining WIP stays in account 1220
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Direct Labor Override ($)</Label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={mfgPostForm.labor_cost_override}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const newF = { ...mfgPostForm, labor_cost_override: val };
+                        setMfgPostForm(newF);
+                        handleUpdateMfgPreview(newF);
+                      }}
+                      placeholder={String((mfgPreviewData.labor_cost || 0).toFixed(2))}
+                      className="h-8 text-xs font-mono"
+                    />
+                    <p className="text-[10px] text-muted-foreground">
+                      Credits Labor Clearing
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Overhead Override ($)</Label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={mfgPostForm.overhead_cost_override}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const newF = { ...mfgPostForm, overhead_cost_override: val };
+                        setMfgPostForm(newF);
+                        handleUpdateMfgPreview(newF);
+                      }}
+                      placeholder={String((mfgPreviewData.overhead_cost || 0).toFixed(2))}
+                      className="h-8 text-xs font-mono"
+                    />
+                    <p className="text-[10px] text-muted-foreground">
+                      Credits Overhead Applied
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Scrap / Loss Qty</Label>
+                    <Input
+                      type="number"
+                      step="1"
+                      min="0"
+                      value={mfgPostForm.scrap_quantity}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const newF = { ...mfgPostForm, scrap_quantity: val };
+                        setMfgPostForm(newF);
+                        handleUpdateMfgPreview(newF);
+                      }}
+                      placeholder="0"
+                      className="h-8 text-xs font-mono"
+                    />
+                    <p className="text-[10px] text-muted-foreground">
+                      Expensed to Scrap Loss Account
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Scrap Reason / Loss Cause</Label>
+                    <Input
+                      value={mfgPostForm.scrap_reason}
+                      onChange={(e) => setMfgPostForm({ ...mfgPostForm, scrap_reason: e.target.value })}
+                      placeholder="e.g. Quality defect, thermal loss"
+                      className="h-8 text-xs"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Transaction Date</Label>
+                    <Input
+                      type="date"
+                      value={mfgPostForm.transaction_date}
+                      onChange={(e) => setMfgPostForm({ ...mfgPostForm, transaction_date: e.target.value })}
+                      className="h-8 text-xs"
+                    />
+                  </div>
+                </div>
+
+                {/* Prospective Journal Table */}
+                <div className="rounded-lg border border-border/80 overflow-hidden">
+                  <div className="bg-muted/60 px-3 py-2 text-xs font-semibold text-foreground flex items-center justify-between">
+                    <span>Prospective Double-Entry Journal Lines</span>
+                    <span className="text-[11px] font-normal text-muted-foreground">
+                      Source: manufacturing / {mfgPreviewData.order_number}
+                    </span>
+                  </div>
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/30">
+                        <TableHead className="text-xs">Account</TableHead>
+                        <TableHead className="text-xs">Description</TableHead>
+                        <TableHead className="text-xs text-right">Debit ($)</TableHead>
+                        <TableHead className="text-xs text-right">Credit ($)</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {mfgPreviewData.prospective_lines?.map((line: any, idx: number) => (
+                        <TableRow key={idx}>
+                          <TableCell className="text-xs">
+                            <span className="font-mono font-semibold text-primary mr-1.5">{line.account_code}</span>
+                            <span>{line.account_name}</span>
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground truncate max-w-[200px]">
+                            {line.description}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs text-right font-medium text-emerald-600 dark:text-emerald-400">
+                            {line.debit > 0 ? `$${Number(line.debit).toFixed(2)}` : "—"}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs text-right font-medium text-foreground">
+                            {line.credit > 0 ? `$${Number(line.credit).toFixed(2)}` : "—"}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                {/* Equilibrium Banner */}
+                <div className="flex items-center justify-between p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-xs">
+                  <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-semibold">
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>Balanced Double-Entry Journal</span>
+                  </div>
+                  <div className="font-mono text-xs text-right flex gap-4">
+                    <span>Total Debits: <strong>${Number(mfgPreviewData.total_debit || 0).toFixed(2)}</strong></span>
+                    <span>Total Credits: <strong>${Number(mfgPreviewData.total_credit || 0).toFixed(2)}</strong></span>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setIsMfgPreviewModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={handleConfirmMfgPost}
+                disabled={mfgPostingLoading || mfgPreviewLoading}
+                className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                {mfgPostingLoading ? "Posting to GL..." : "Post to General Ledger"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* DIALOG: MANUFACTURING REVERSAL */}
+        <Dialog open={isMfgReverseModalOpen} onOpenChange={setIsMfgReverseModalOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-rose-600">
+                <Undo2 className="h-5 w-5" />
+                Reverse Production Accounting
+              </DialogTitle>
+              <DialogDescription>
+                This will generate an offsetting reversal journal in the General Ledger for production order{" "}
+                <span className="font-mono font-semibold text-foreground">
+                  {selectedOrderForReverse?.order_number}
+                </span>.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-3 py-2">
+              <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-lg text-xs text-rose-700 dark:text-rose-400 flex gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <div>
+                  <strong>Audit Compliance Warning:</strong> Historical journal entries are never deleted. A mirror-image reversing entry will be posted into the active accounting period.
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs">Reversal Reason / Justification</Label>
+                <Input
+                  placeholder="e.g. Production cancellation, rework reclassification"
+                  value={mfgReverseReason}
+                  onChange={(e) => setMfgReverseReason(e.target.value)}
+                  className="h-8 text-xs"
+                />
+              </div>
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setIsMfgReverseModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={handleConfirmMfgReverse}
+                disabled={mfgPostingLoading}
+                className="gap-1.5 bg-rose-600 text-white hover:bg-rose-700"
+              >
+                <Undo2 className="h-4 w-4" />
+                {mfgPostingLoading ? "Reversing..." : "Confirm Reversal"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* DIALOG: MANUFACTURING VARIANCE ADJUSTMENT */}
+        <Dialog open={isMfgVarianceModalOpen} onOpenChange={setIsMfgVarianceModalOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Scale className="h-5 w-5 text-primary" />
+                Manufacturing Variance Adjustment
+              </DialogTitle>
+              <DialogDescription>
+                Post standard vs. actual cost variance or scrap loss adjustment for production order{" "}
+                <span className="font-mono font-semibold text-foreground">
+                  {selectedOrderForVariance?.order_number}
+                </span>.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-3 py-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs">Variance Amount ($)</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  placeholder="e.g. 150.00 (positive = unfavorable DR Variance / CR WIP)"
+                  value={mfgVarianceAmount}
+                  onChange={(e) => setMfgVarianceAmount(e.target.value)}
+                  className="h-8 text-xs font-mono"
+                />
+                <p className="text-[10px] text-muted-foreground">
+                  Positive: Unfavorable variance (DR 5090 Variance, CR 1220 WIP). Negative: Favorable.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs">Reason / Justification</Label>
+                <Input
+                  placeholder="e.g. Raw material price variance, machine downtime loss"
+                  value={mfgVarianceReason}
+                  onChange={(e) => setMfgVarianceReason(e.target.value)}
+                  className="h-8 text-xs"
+                />
+              </div>
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setIsMfgVarianceModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={handleConfirmMfgVariance}
+                disabled={mfgVarianceLoading || !mfgVarianceAmount}
+                className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                <Scale className="h-4 w-4" />
+                {mfgVarianceLoading ? "Posting Variance..." : "Post Variance"}
               </Button>
             </DialogFooter>
           </DialogContent>

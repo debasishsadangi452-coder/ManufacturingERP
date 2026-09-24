@@ -727,6 +727,62 @@ export const postInventoryRevaluation = (data: {
 export const getInventoryAccountingSettings = () =>
     api.get('/api/accounting/inventory/settings/');
 
+// ==========================================
+// Blueprint #15 — Manufacturing-to-Accounting
+// ==========================================
+export const getManufacturingAccountingSummary = () =>
+    api.get('/api/accounting/manufacturing/summary/');
+
+export const getManufacturingAccountingOrders = (params?: {
+    status?: string;
+    accounting_status?: string;
+    search?: string;
+    page?: number;
+    page_size?: number;
+}) => api.get('/api/accounting/manufacturing/orders/', { params });
+
+export const getManufacturingAccountingDetail = (orderId: number | string) =>
+    api.get(`/api/accounting/manufacturing/${orderId}/detail/`);
+
+export const getManufacturingAccountingPreview = (
+    orderId: number | string,
+    data?: {
+        completed_quantity?: number | string;
+        scrap_quantity?: number | string;
+        labor_cost?: number | string;
+        overhead_cost?: number | string;
+    }
+) => api.post(`/api/accounting/manufacturing/${orderId}/preview/`, data || {});
+
+export const postManufacturingAccounting = (
+    orderId: number | string,
+    data?: {
+        notes?: string;
+        completed_quantity?: number | string;
+        scrap_quantity?: number | string;
+        labor_cost?: number | string;
+        overhead_cost?: number | string;
+        accounting_date?: string;
+    }
+) => api.post(`/api/accounting/manufacturing/${orderId}/post/`, data || {});
+
+export const reverseManufacturingAccounting = (
+    orderId: number | string,
+    data?: { reason?: string }
+) => api.post(`/api/accounting/manufacturing/${orderId}/reverse/`, data || {});
+
+export const postManufacturingVariance = (
+    orderId: number | string,
+    data: {
+        variance_amount: number | string;
+        reason?: string;
+    }
+) => api.post(`/api/accounting/manufacturing/${orderId}/variance/`, data);
+
+export const getManufacturingAccountingSettings = () =>
+    api.get('/api/accounting/manufacturing/settings/');
+
+
 
 
 
