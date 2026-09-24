@@ -575,4 +575,40 @@ export const getCustomerARStatement = (
     params?: { start_date?: string; end_date?: string }
 ) => api.get(`/api/accounting/receivables/customer/${customerId}/statement/`, { params });
 
+// ==========================================
+// Blueprint #11 — Accounts Payable
+// ==========================================
+export const getAPSummary = (params?: { as_of_date?: string }) =>
+    api.get('/api/accounting/payables/summary/', { params });
+
+export const getAPAgingReport = (params?: { as_of_date?: string }) =>
+    api.get('/api/accounting/payables/aging/', { params });
+
+export const getAPBills = (params?: {
+    vendor_id?: number | string;
+    status?: string;
+    search?: string;
+    as_of_date?: string;
+}) => api.get('/api/accounting/payables/bills/', { params });
+
+export const postBillToAP = (data: { bill_id: number | string; expense_account_id?: number | string }) =>
+    api.post('/api/accounting/payables/post-bill/', data);
+
+export const recordAPPayment = (data: {
+    vendor_id: number | string;
+    amount: number | string;
+    payment_date?: string;
+    method?: string;
+    reference?: string;
+    bank_account_id?: number | string;
+    bill_id?: number | string;
+    allocations?: Array<{ bill_id: number | string; amount: number | string }>;
+}) => api.post('/api/accounting/payables/record-payment/', data);
+
+export const getVendorAPStatement = (
+    vendorId: number | string,
+    params?: { start_date?: string; end_date?: string }
+) => api.get(`/api/accounting/payables/vendor/${vendorId}/statement/`, { params });
+
+
 
