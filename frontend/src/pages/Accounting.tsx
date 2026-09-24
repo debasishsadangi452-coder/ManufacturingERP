@@ -32,6 +32,12 @@ import {
   Factory,
   ShoppingCart,
   Database,
+  ReceiptText,
+  Undo2,
+  CheckCheck,
+  FilePlus2,
+  Calculator,
+  CornerDownRight,
 } from "lucide-react";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -65,9 +71,14 @@ import {
   seedStandardCOA,
   getAccountingSettings,
   updateAccountingSettings,
+  getJournalEntries,
+  createJournalEntry,
+  deleteJournalEntry,
+  postJournalEntry,
+  reverseJournalEntry,
 } from "@/lib/api";
 
-type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "settings";
+type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "settings";
 
 const CATEGORY_COLORS: Record<string, string> = {
   asset: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
@@ -127,10 +138,32 @@ export default function Accounting() {
     lock_date: "",
   });
 
+  // Blueprint #8: Double-Entry Journal Entries State
+  const [journalEntries, setJournalEntries] = useState<any[]>([]);
+  const [journalFilter, setJournalFilter] = useState<string>("all");
+  const [journalSearch, setJournalSearch] = useState<string>("");
+  const [expandedEntryId, setExpandedEntryId] = useState<number | null>(null);
+  const [isJournalModalOpen, setIsJournalModalOpen] = useState(false);
+  const [isPostingAction, setIsPostingAction] = useState(false);
+  const [reversingEntry, setReversingEntry] = useState<any | null>(null);
+  const [reversalReason, setReversalReason] = useState<string>("");
+  const [isReversalModalOpen, setIsReversalModalOpen] = useState(false);
+
+  const [journalForm, setJournalForm] = useState({
+    transaction_date: new Date().toISOString().split("T")[0],
+    reference: "",
+    description: "",
+    accounting_period: "",
+    lines: [
+      { account: "", debit: "", credit: "", description: "" },
+      { account: "", debit: "", credit: "", description: "" },
+    ],
+  });
+
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [sumRes, typesRes, acctsRes, treeRes, fyRes, setRes, erpRes] = await Promise.all([
+      const [sumRes, typesRes, acctsRes, treeRes, fyRes, setRes, erpRes, jeRes] = await Promise.all([
         getAccountingSummary().catch(() => ({ data: null })),
         getAccountTypes().catch(() => ({ data: [] })),
         getAccounts().catch(() => ({ data: [] })),
@@ -138,6 +171,7 @@ export default function Accounting() {
         getFiscalYears().catch(() => ({ data: [] })),
         getAccountingSettings().catch(() => ({ data: null })),
         getERPContext().catch(() => ({ data: null })),
+        getJournalEntries().catch(() => ({ data: [] })),
       ]);
 
       setSummary(sumRes.data);
@@ -147,6 +181,7 @@ export default function Accounting() {
       setFiscalYears(fyRes.data || []);
       setSettings(setRes.data);
       setErpContext(erpRes.data);
+      setJournalEntries(jeRes.data || []);
 
       if (setRes.data) {
         setSettingsForm({
@@ -344,6 +379,234 @@ export default function Accounting() {
     }
   };
 
+  // Blueprint #8: Double-Entry Journal Handlers
+  const leafAccounts = accounts
+    .filter((a) => !a.is_header && a.is_active !== false)
+    .sort((a, b) => a.code.localeCompare(b.code));
+
+  const handleOpenJournalModal = () => {
+    setJournalForm({
+      transaction_date: new Date().toISOString().split("T")[0],
+      reference: "",
+      description: "",
+      accounting_period: "",
+      lines: [
+        { account: leafAccounts.length > 0 ? String(leafAccounts[0].id) : "", debit: "", credit: "", description: "" },
+        { account: leafAccounts.length > 1 ? String(leafAccounts[1].id) : "", debit: "", credit: "", description: "" },
+      ],
+    });
+    setIsJournalModalOpen(true);
+  };
+
+  const handleAddJournalLine = () => {
+    setJournalForm((prev) => ({
+      ...prev,
+      lines: [...prev.lines, { account: "", debit: "", credit: "", description: "" }],
+    }));
+  };
+
+  const handleRemoveJournalLine = (index: number) => {
+    if (journalForm.lines.length <= 2) {
+      toast.error("A double-entry transaction requires at least two lines.");
+      return;
+    }
+    setJournalForm((prev) => ({
+      ...prev,
+      lines: prev.lines.filter((_, i) => i !== index),
+    }));
+  };
+
+  const handleJournalLineChange = (index: number, field: string, value: string) => {
+    setJournalForm((prev) => {
+      const updatedLines = [...prev.lines];
+      const line = { ...updatedLines[index] };
+
+      if (field === "debit") {
+        line.debit = value;
+        if (parseFloat(value) > 0) {
+          line.credit = "";
+        }
+      } else if (field === "credit") {
+        line.credit = value;
+        if (parseFloat(value) > 0) {
+          line.debit = "";
+        }
+      } else {
+        (line as any)[field] = value;
+      }
+
+      updatedLines[index] = line;
+      return { ...prev, lines: updatedLines };
+    });
+  };
+
+  const calculateJournalTotals = () => {
+    let debits = 0;
+    let credits = 0;
+    journalForm.lines.forEach((l) => {
+      const d = parseFloat(l.debit) || 0;
+      const c = parseFloat(l.credit) || 0;
+      debits += d;
+      credits += c;
+    });
+    const diff = Math.abs(debits - credits);
+    const isBalanced = debits > 0 && credits > 0 && diff < 0.005;
+    return { debits, credits, diff, isBalanced };
+  };
+
+  const handleSaveJournalEntry = async (postImmediately: boolean) => {
+    const { debits, credits, isBalanced } = calculateJournalTotals();
+
+    if (journalForm.lines.length < 2) {
+      toast.error("A journal entry requires at least 2 lines.");
+      return;
+    }
+
+    for (let i = 0; i < journalForm.lines.length; i++) {
+      const l = journalForm.lines[i];
+      if (!l.account) {
+        toast.error(`Line ${i + 1} has no account selected.`);
+        return;
+      }
+      const d = parseFloat(l.debit) || 0;
+      const c = parseFloat(l.credit) || 0;
+      if (d === 0 && c === 0) {
+        toast.error(`Line ${i + 1} must have either a debit or credit amount.`);
+        return;
+      }
+      if (d > 0 && c > 0) {
+        toast.error(`Line ${i + 1} cannot have both debit and credit.`);
+        return;
+      }
+    }
+
+    if (postImmediately && !isBalanced) {
+      toast.error("Double-Entry Equilibrium Error", {
+        description: `Total debits ($${debits.toFixed(2)}) must equal total credits ($${credits.toFixed(2)}) before posting.`,
+      });
+      return;
+    }
+
+    setIsPostingAction(true);
+    try {
+      const payload: any = {
+        transaction_date: journalForm.transaction_date,
+        reference: journalForm.reference,
+        description: journalForm.description,
+        lines: journalForm.lines.map((l, idx) => ({
+          account: Number(l.account),
+          debit: l.debit ? parseFloat(l.debit).toFixed(2) : "0.00",
+          credit: l.credit ? parseFloat(l.credit).toFixed(2) : "0.00",
+          description: l.description,
+          line_number: idx + 1,
+        })),
+      };
+
+      if (journalForm.accounting_period) {
+        payload.accounting_period = Number(journalForm.accounting_period);
+      }
+
+      const res = await createJournalEntry(payload);
+      const createdEntry = res.data;
+
+      if (postImmediately) {
+        await postJournalEntry(createdEntry.id);
+        toast.success(`Journal entry ${createdEntry.entry_number} posted successfully!`);
+      } else {
+        toast.success(`Draft journal entry ${createdEntry.entry_number} saved.`);
+      }
+
+      setIsJournalModalOpen(false);
+      const jeRes = await getJournalEntries();
+      setJournalEntries(jeRes.data || []);
+      const sumRes = await getAccountingSummary();
+      setSummary(sumRes.data);
+    } catch (err: any) {
+      const errorMsg =
+        err.response?.data?.error ||
+        err.response?.data?.non_field_errors?.[0] ||
+        (err.response?.data && typeof err.response.data === "object"
+          ? Object.entries(err.response.data)
+              .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : v}`)
+              .join("; ")
+          : err.message);
+      toast.error("Failed to save journal entry", { description: errorMsg });
+    } finally {
+      setIsPostingAction(false);
+    }
+  };
+
+  const handlePostEntry = async (id: number) => {
+    setIsPostingAction(true);
+    try {
+      await postJournalEntry(id);
+      toast.success("Journal entry posted successfully to the ledger.");
+      const jeRes = await getJournalEntries();
+      setJournalEntries(jeRes.data || []);
+      const sumRes = await getAccountingSummary();
+      setSummary(sumRes.data);
+    } catch (err: any) {
+      toast.error("Failed to post entry", {
+        description: err.response?.data?.error || err.message,
+      });
+    } finally {
+      setIsPostingAction(false);
+    }
+  };
+
+  const handleOpenReverseModal = (entry: any) => {
+    setReversingEntry(entry);
+    setReversalReason(`Reversal of ${entry.entry_number}`);
+    setIsReversalModalOpen(true);
+  };
+
+  const handleConfirmReversal = async () => {
+    if (!reversingEntry) return;
+    setIsPostingAction(true);
+    try {
+      const res = await reverseJournalEntry(reversingEntry.id, {
+        reason: reversalReason,
+        transaction_date: reversingEntry.transaction_date,
+      });
+      toast.success(`Reversal entry ${res.data?.reversal_entry?.entry_number || ""} generated and posted.`);
+      setIsReversalModalOpen(false);
+      setReversingEntry(null);
+      const jeRes = await getJournalEntries();
+      setJournalEntries(jeRes.data || []);
+    } catch (err: any) {
+      toast.error("Failed to reverse entry", {
+        description: err.response?.data?.error || err.message,
+      });
+    } finally {
+      setIsPostingAction(false);
+    }
+  };
+
+  const handleDeleteEntry = async (id: number) => {
+    if (!window.confirm("Are you sure you want to delete this draft journal entry?")) return;
+    try {
+      await deleteJournalEntry(id);
+      toast.success("Draft entry deleted.");
+      const jeRes = await getJournalEntries();
+      setJournalEntries(jeRes.data || []);
+    } catch (err: any) {
+      toast.error("Failed to delete entry", {
+        description: err.response?.data?.error || err.message,
+      });
+    }
+  };
+
+  // Filtered journal entries
+  const filteredJournalEntries = journalEntries.filter((je) => {
+    const matchesFilter = journalFilter === "all" || je.status === journalFilter;
+    const matchesSearch =
+      journalSearch === "" ||
+      je.entry_number.toLowerCase().includes(journalSearch.toLowerCase()) ||
+      (je.reference && je.reference.toLowerCase().includes(journalSearch.toLowerCase())) ||
+      (je.description && je.description.toLowerCase().includes(journalSearch.toLowerCase()));
+    return matchesFilter && matchesSearch;
+  });
+
   // Filtered accounts for table view
   const filteredAccounts = accounts.filter((acc) => {
     const matchesSearch =
@@ -388,14 +651,25 @@ export default function Accounting() {
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
               Refresh
             </Button>
-            <Button
-              size="sm"
-              onClick={() => handleOpenAccountModal()}
-              className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Add Account
-            </Button>
+            {activeTab === "journals" ? (
+              <Button
+                size="sm"
+                onClick={() => handleOpenJournalModal()}
+                className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                New Journal Entry
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                onClick={() => handleOpenAccountModal()}
+                className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add Account
+              </Button>
+            )}
           </div>
         </div>
 
@@ -408,6 +682,7 @@ export default function Accounting() {
             { id: "years", label: "Fiscal Years", icon: Calendar },
             { id: "periods", label: "Accounting Periods", icon: Lock },
             { id: "erp_context", label: "ERP Context", icon: Network },
+            { id: "journals", label: "Journal Entries", icon: ReceiptText },
             { id: "settings", label: "Accounting Settings", icon: Sliders },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -1456,7 +1731,409 @@ export default function Accounting() {
           </div>
         )}
 
-        {/* TAB 6: SETTINGS */}
+        {/* TAB 7: DOUBLE-ENTRY JOURNAL ENTRIES */}
+        {activeTab === "journals" && (
+          <div className="space-y-6">
+            {/* KPI Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <Card className="border border-border/60">
+                <CardContent className="p-4 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-muted-foreground">Total Journal Entries</p>
+                    <p className="text-2xl font-bold tracking-tight text-foreground">{journalEntries.length}</p>
+                    <p className="text-[11px] text-muted-foreground">Double-entry audit log</p>
+                  </div>
+                  <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
+                    <ReceiptText className="h-5 w-5" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60">
+                <CardContent className="p-4 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-muted-foreground">Posted Entries</p>
+                    <p className="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
+                      {journalEntries.filter((j) => j.status === "posted").length}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      $
+                      {journalEntries
+                        .filter((j) => j.status === "posted")
+                        .reduce((sum, j) => sum + (parseFloat(j.total_debit) || 0), 0)
+                        .toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{" "}
+                      posted volume
+                    </p>
+                  </div>
+                  <div className="h-10 w-10 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+                    <CheckCircle2 className="h-5 w-5" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60">
+                <CardContent className="p-4 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-muted-foreground">Draft Entries</p>
+                    <p className="text-2xl font-bold tracking-tight text-amber-600 dark:text-amber-400">
+                      {journalEntries.filter((j) => j.status === "draft").length}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">Pending balance verification</p>
+                  </div>
+                  <div className="h-10 w-10 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-600 dark:text-amber-400">
+                    <AlertCircle className="h-5 w-5" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60">
+                <CardContent className="p-4 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-muted-foreground">Reversals</p>
+                    <p className="text-2xl font-bold tracking-tight text-slate-600 dark:text-slate-400">
+                      {journalEntries.filter((j) => j.status === "reversed" || j.reversal_of).length}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">Audit corrections & cancellations</p>
+                  </div>
+                  <div className="h-10 w-10 rounded-lg bg-slate-500/10 flex items-center justify-center text-slate-600 dark:text-slate-400">
+                    <Undo2 className="h-5 w-5" />
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Actions & Filters */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex flex-1 items-center gap-3">
+                <div className="relative flex-1 max-w-sm">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Search by entry #, reference, description..."
+                    value={journalSearch}
+                    onChange={(e) => setJournalSearch(e.target.value)}
+                    className="pl-9 h-9 text-xs"
+                  />
+                </div>
+                <div className="flex items-center gap-1 bg-muted/50 p-1 rounded-lg border border-border/40">
+                  {(["all", "draft", "posted", "reversed"] as const).map((st) => (
+                    <Button
+                      key={st}
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setJournalFilter(st)}
+                      className={`h-7 px-3 text-xs capitalize ${
+                        journalFilter === st
+                          ? "bg-background text-foreground shadow-xs font-medium"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {st === "all" ? "All Entries" : st}
+                      <span className="ml-1.5 text-[10px] text-muted-foreground">
+                        (
+                        {st === "all"
+                          ? journalEntries.length
+                          : journalEntries.filter((j) => j.status === st).length}
+                        )
+                      </span>
+                    </Button>
+                  ))}
+                </div>
+              </div>
+
+              <Button
+                size="sm"
+                onClick={handleOpenJournalModal}
+                className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                New Journal Entry
+              </Button>
+            </div>
+
+            {/* Entries Table */}
+            <Card className="border border-border/60 overflow-hidden">
+              <Table>
+                <TableHeader className="bg-muted/30">
+                  <TableRow>
+                    <TableHead className="w-[36px]"></TableHead>
+                    <TableHead className="w-[150px]">Entry #</TableHead>
+                    <TableHead className="w-[110px]">Date</TableHead>
+                    <TableHead className="w-[130px]">Reference</TableHead>
+                    <TableHead>Description</TableHead>
+                    <TableHead className="w-[120px]">Period</TableHead>
+                    <TableHead className="w-[120px] text-right">Debit ($)</TableHead>
+                    <TableHead className="w-[120px] text-right">Credit ($)</TableHead>
+                    <TableHead className="w-[110px] text-center">Status</TableHead>
+                    <TableHead className="w-[140px] text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredJournalEntries.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={10} className="h-32 text-center text-muted-foreground">
+                        <div className="flex flex-col items-center justify-center gap-2">
+                          <ReceiptText className="h-8 w-8 text-muted-foreground/40" />
+                          <p className="text-sm font-medium">No journal entries found</p>
+                          <p className="text-xs text-muted-foreground">
+                            Create a balanced double-entry transaction to record ledger entries.
+                          </p>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={handleOpenJournalModal}
+                            className="mt-2 text-xs gap-1.5"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            Create First Journal Entry
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    filteredJournalEntries.map((entry) => {
+                      const isExpanded = expandedEntryId === entry.id;
+                      const isReversal = Boolean(entry.reversal_of);
+                      return (
+                        <>
+                          <TableRow
+                            key={entry.id}
+                            className={`hover:bg-muted/30 transition-colors cursor-pointer ${
+                              isExpanded ? "bg-muted/20" : ""
+                            }`}
+                            onClick={() => setExpandedEntryId(isExpanded ? null : entry.id)}
+                          >
+                            <TableCell className="p-2 text-center" onClick={(e) => e.stopPropagation()}>
+                              <button
+                                onClick={() => setExpandedEntryId(isExpanded ? null : entry.id)}
+                                className="h-5 w-5 flex items-center justify-center text-muted-foreground hover:text-foreground"
+                              >
+                                {isExpanded ? (
+                                  <ChevronDown className="h-3.5 w-3.5" />
+                                ) : (
+                                  <ChevronRight className="h-3.5 w-3.5" />
+                                )}
+                              </button>
+                            </TableCell>
+
+                            <TableCell className="font-mono text-xs font-semibold text-primary">
+                              <div className="flex items-center gap-1.5">
+                                {isReversal && <Undo2 className="h-3 w-3 text-slate-400" />}
+                                {entry.entry_number}
+                              </div>
+                            </TableCell>
+
+                            <TableCell className="text-xs text-muted-foreground">
+                              {entry.transaction_date}
+                            </TableCell>
+
+                            <TableCell className="text-xs">
+                              {entry.reference ? (
+                                <Badge variant="secondary" className="text-[10px] font-mono">
+                                  {entry.reference}
+                                </Badge>
+                              ) : (
+                                <span className="text-muted-foreground text-[11px]">—</span>
+                              )}
+                            </TableCell>
+
+                            <TableCell className="text-xs max-w-xs truncate text-foreground font-medium">
+                              {entry.description || <span className="text-muted-foreground italic">No narration</span>}
+                              {entry.reversal_of_entry_number && (
+                                <span className="ml-2 text-[10px] text-muted-foreground font-mono">
+                                  (Reversal of {entry.reversal_of_entry_number})
+                                </span>
+                              )}
+                            </TableCell>
+
+                            <TableCell className="text-xs text-muted-foreground">
+                              {entry.accounting_period_name || <span className="text-[11px]">—</span>}
+                            </TableCell>
+
+                            <TableCell className="text-xs font-mono text-right font-medium">
+                              ${parseFloat(entry.total_debit || "0").toFixed(2)}
+                            </TableCell>
+
+                            <TableCell className="text-xs font-mono text-right font-medium">
+                              ${parseFloat(entry.total_credit || "0").toFixed(2)}
+                            </TableCell>
+
+                            <TableCell className="text-center">
+                              <Badge
+                                variant="outline"
+                                className={`text-[10px] uppercase font-semibold ${
+                                  entry.status === "posted"
+                                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                                    : entry.status === "draft"
+                                    ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                                    : "bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/30"
+                                }`}
+                              >
+                                {entry.status}
+                              </Badge>
+                            </TableCell>
+
+                            <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                              <div className="flex items-center justify-end gap-1.5">
+                                {entry.status === "draft" && (
+                                  <>
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      disabled={isPostingAction}
+                                      onClick={() => handlePostEntry(entry.id)}
+                                      className="h-7 px-2 text-xs gap-1 border-emerald-500/30 text-emerald-600 hover:bg-emerald-500/10"
+                                    >
+                                      <Check className="h-3 w-3" />
+                                      Post
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      onClick={() => handleDeleteEntry(entry.id)}
+                                      className="h-7 w-7 p-0 text-rose-500 hover:text-rose-600 hover:bg-rose-500/10"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </>
+                                )}
+
+                                {entry.status === "posted" && !isReversal && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => handleOpenReverseModal(entry)}
+                                    className="h-7 px-2 text-xs gap-1 text-muted-foreground hover:text-foreground"
+                                  >
+                                    <Undo2 className="h-3 w-3" />
+                                    Reverse
+                                  </Button>
+                                )}
+
+                                {entry.status === "reversed" && (
+                                  <span className="text-[11px] text-muted-foreground italic">Reversed</span>
+                                )}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+
+                          {/* Expanded Line Details */}
+                          {isExpanded && (
+                            <TableRow key={`${entry.id}-lines`} className="bg-muted/15 border-b border-border/60">
+                              <TableCell colSpan={10} className="p-4 pl-12">
+                                <div className="space-y-3">
+                                  <div className="flex items-center justify-between">
+                                    <h4 className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                                      <ReceiptText className="h-3.5 w-3.5 text-primary" />
+                                      Transaction Lines ({entry.lines?.length || 0} lines)
+                                    </h4>
+                                    <Badge
+                                      variant="outline"
+                                      className={`text-[10px] ${
+                                        entry.is_balanced
+                                          ? "border-emerald-500/30 text-emerald-600 bg-emerald-500/10"
+                                          : "border-rose-500/30 text-rose-600 bg-rose-500/10"
+                                      }`}
+                                    >
+                                      {entry.is_balanced ? "✓ Equilibrium Balanced" : "⚠ Unbalanced"}
+                                    </Badge>
+                                  </div>
+
+                                  <div className="rounded-lg border border-border/60 bg-background overflow-hidden">
+                                    <Table>
+                                      <TableHeader className="bg-muted/20">
+                                        <TableRow className="text-[11px]">
+                                          <TableHead className="w-[50px]">#</TableHead>
+                                          <TableHead className="w-[200px]">Account Code & Name</TableHead>
+                                          <TableHead className="w-[110px]">Category</TableHead>
+                                          <TableHead>Line Narration / Memo</TableHead>
+                                          <TableHead className="w-[120px] text-right">Debit ($)</TableHead>
+                                          <TableHead className="w-[120px] text-right">Credit ($)</TableHead>
+                                        </TableRow>
+                                      </TableHeader>
+                                      <TableBody>
+                                        {(entry.lines || []).map((line: any) => (
+                                          <TableRow key={line.id} className="text-xs">
+                                            <TableCell className="font-mono text-muted-foreground">
+                                              {line.line_number}
+                                            </TableCell>
+                                            <TableCell className="font-medium text-foreground">
+                                              <span className="font-mono text-primary font-semibold mr-1.5">
+                                                {line.account_code}
+                                              </span>
+                                              {line.account_name}
+                                            </TableCell>
+                                            <TableCell>
+                                              <Badge
+                                                variant="outline"
+                                                className={`text-[9px] capitalize ${
+                                                  CATEGORY_COLORS[line.account_category] || ""
+                                                }`}
+                                              >
+                                                {line.account_category}
+                                              </Badge>
+                                            </TableCell>
+                                            <TableCell className="text-muted-foreground">
+                                              {line.description || "—"}
+                                            </TableCell>
+                                            <TableCell className="text-right font-mono font-medium">
+                                              {parseFloat(line.debit) > 0 ? (
+                                                `$${parseFloat(line.debit).toFixed(2)}`
+                                              ) : (
+                                                <span className="text-muted-foreground/40">—</span>
+                                              )}
+                                            </TableCell>
+                                            <TableCell className="text-right font-mono font-medium">
+                                              {parseFloat(line.credit) > 0 ? (
+                                                `$${parseFloat(line.credit).toFixed(2)}`
+                                              ) : (
+                                                <span className="text-muted-foreground/40">—</span>
+                                              )}
+                                            </TableCell>
+                                          </TableRow>
+                                        ))}
+                                        {/* Subtotal Balance Row */}
+                                        <TableRow className="bg-muted/30 font-semibold text-xs border-t border-border/80">
+                                          <TableCell colSpan={4} className="text-right">
+                                            Total Double-Entry Amount:
+                                          </TableCell>
+                                          <TableCell className="text-right font-mono text-primary">
+                                            ${parseFloat(entry.total_debit || "0").toFixed(2)}
+                                          </TableCell>
+                                          <TableCell className="text-right font-mono text-primary">
+                                            ${parseFloat(entry.total_credit || "0").toFixed(2)}
+                                          </TableCell>
+                                        </TableRow>
+                                      </TableBody>
+                                    </Table>
+                                  </div>
+
+                                  <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1">
+                                    <span>
+                                      Created by: <strong className="text-foreground">{entry.created_by_name || "System"}</strong> on{" "}
+                                      {entry.created_at ? new Date(entry.created_at).toLocaleString() : "—"}
+                                    </span>
+                                    {entry.posted_by_name && (
+                                      <span>
+                                        Posted by: <strong className="text-foreground">{entry.posted_by_name}</strong> on{" "}
+                                        {entry.posted_at ? new Date(entry.posted_at).toLocaleString() : "—"}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </TableCell>
+                            </TableRow>
+                          )}
+                        </>
+                      );
+                    })
+                  )}
+                </TableBody>
+              </Table>
+            </Card>
+          </div>
+        )}
+
+        {/* TAB 8: SETTINGS */}
         {activeTab === "settings" && (
           <div className="max-w-2xl space-y-6">
             <Card className="border border-border/60">
@@ -1725,6 +2402,322 @@ export default function Accounting() {
                 <Button type="submit">Create Fiscal Year</Button>
               </DialogFooter>
             </form>
+          </DialogContent>
+        </Dialog>
+
+        {/* MODAL: CREATE JOURNAL ENTRY */}
+        <Dialog open={isJournalModalOpen} onOpenChange={setIsJournalModalOpen}>
+          <DialogContent className="sm:max-w-[850px] max-h-[90vh] flex flex-col p-0 overflow-hidden">
+            <DialogHeader className="p-6 pb-2">
+              <DialogTitle className="text-lg flex items-center gap-2">
+                <ReceiptText className="h-5 w-5 text-primary" />
+                New Journal Entry
+              </DialogTitle>
+              <DialogDescription>
+                Record a balanced double-entry transaction. Every transaction must satisfy Total Debits = Total Credits.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="flex-1 overflow-y-auto px-6 py-2 space-y-4">
+              {/* Header Fields */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="je_date">Transaction Date *</Label>
+                  <Input
+                    id="je_date"
+                    type="date"
+                    value={journalForm.transaction_date}
+                    onChange={(e) => setJournalForm({ ...journalForm, transaction_date: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="je_ref">Reference / Voucher #</Label>
+                  <Input
+                    id="je_ref"
+                    placeholder="e.g. INV-2026-001 or EXP-42"
+                    value={journalForm.reference}
+                    onChange={(e) => setJournalForm({ ...journalForm, reference: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="je_period">Accounting Period (Optional)</Label>
+                  <Select
+                    value={journalForm.accounting_period}
+                    onValueChange={(val) => setJournalForm({ ...journalForm, accounting_period: val === "auto" ? "" : val })}
+                  >
+                    <SelectTrigger id="je_period">
+                      <SelectValue placeholder="Auto-assign from date" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="auto">Auto-assign based on date</SelectItem>
+                      {periods
+                        .filter((p) => p.status === "open")
+                        .map((p) => (
+                          <SelectItem key={p.id} value={String(p.id)}>
+                            {p.name} ({p.start_date} to {p.end_date})
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="je_desc">Narration / Description</Label>
+                <Input
+                  id="je_desc"
+                  placeholder="e.g. Allocation of manufacturing overhead or cash receipt from customer"
+                  value={journalForm.description}
+                  onChange={(e) => setJournalForm({ ...journalForm, description: e.target.value })}
+                />
+              </div>
+
+              {/* Transaction Lines Editor */}
+              <div className="space-y-2 pt-2">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-semibold text-foreground uppercase tracking-wider">
+                    Transaction Lines ({journalForm.lines.length} lines)
+                  </Label>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleAddJournalLine}
+                    className="h-7 text-xs gap-1.5"
+                  >
+                    <Plus className="h-3 w-3" />
+                    Add Line
+                  </Button>
+                </div>
+
+                <div className="rounded-lg border border-border/70 overflow-hidden bg-background">
+                  <Table>
+                    <TableHeader className="bg-muted/40">
+                      <TableRow className="text-[11px]">
+                        <TableHead className="w-[280px]">Account *</TableHead>
+                        <TableHead>Line Narration / Memo</TableHead>
+                        <TableHead className="w-[125px] text-right">Debit ($)</TableHead>
+                        <TableHead className="w-[125px] text-right">Credit ($)</TableHead>
+                        <TableHead className="w-[45px] text-center"></TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {journalForm.lines.map((line, idx) => (
+                        <TableRow key={idx} className="hover:bg-muted/20">
+                          <TableCell className="p-2">
+                            <Select
+                              value={line.account}
+                              onValueChange={(val) => handleJournalLineChange(idx, "account", val)}
+                            >
+                              <SelectTrigger className="h-8 text-xs font-medium">
+                                <SelectValue placeholder="Select leaf account..." />
+                              </SelectTrigger>
+                              <SelectContent className="max-h-56">
+                                {leafAccounts.map((acc) => (
+                                  <SelectItem key={acc.id} value={String(acc.id)} className="text-xs">
+                                    <span className="font-mono text-primary font-semibold mr-1.5">{acc.code}</span>
+                                    {acc.name} ({acc.account_type_category})
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </TableCell>
+
+                          <TableCell className="p-2">
+                            <Input
+                              placeholder="Line description (optional)"
+                              value={line.description}
+                              onChange={(e) => handleJournalLineChange(idx, "description", e.target.value)}
+                              className="h-8 text-xs"
+                            />
+                          </TableCell>
+
+                          <TableCell className="p-2">
+                            <Input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              placeholder="0.00"
+                              value={line.debit}
+                              onChange={(e) => handleJournalLineChange(idx, "debit", e.target.value)}
+                              className="h-8 text-xs text-right font-mono"
+                            />
+                          </TableCell>
+
+                          <TableCell className="p-2">
+                            <Input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              placeholder="0.00"
+                              value={line.credit}
+                              onChange={(e) => handleJournalLineChange(idx, "credit", e.target.value)}
+                              className="h-8 text-xs text-right font-mono"
+                            />
+                          </TableCell>
+
+                          <TableCell className="p-2 text-center">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              disabled={journalForm.lines.length <= 2}
+                              onClick={() => handleRemoveJournalLine(idx)}
+                              className="h-7 w-7 p-0 text-muted-foreground hover:text-rose-500 disabled:opacity-30"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
+
+              {/* Mathematical Equilibrium Card */}
+              {(() => {
+                const { debits, credits, diff, isBalanced } = calculateJournalTotals();
+                return (
+                  <div className="space-y-2 pt-2">
+                    <div className="grid grid-cols-3 gap-3">
+                      <div className="p-3 rounded-lg border border-border/70 bg-muted/20 text-center">
+                        <p className="text-[11px] text-muted-foreground font-medium uppercase tracking-wider">Total Debits</p>
+                        <p className="text-base font-bold font-mono text-foreground mt-0.5">${debits.toFixed(2)}</p>
+                      </div>
+                      <div className="p-3 rounded-lg border border-border/70 bg-muted/20 text-center">
+                        <p className="text-[11px] text-muted-foreground font-medium uppercase tracking-wider">Total Credits</p>
+                        <p className="text-base font-bold font-mono text-foreground mt-0.5">${credits.toFixed(2)}</p>
+                      </div>
+                      <div
+                        className={`p-3 rounded-lg border text-center ${
+                          isBalanced
+                            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                            : "border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                        }`}
+                      >
+                        <p className="text-[11px] font-medium uppercase tracking-wider">Difference</p>
+                        <p className="text-base font-bold font-mono mt-0.5">${diff.toFixed(2)}</p>
+                      </div>
+                    </div>
+
+                    <div
+                      className={`p-3 rounded-lg border text-xs flex items-center gap-2 font-medium ${
+                        isBalanced
+                          ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                          : "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                      }`}
+                    >
+                      {isBalanced ? (
+                        <>
+                          <CheckCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                          <span>
+                            Equilibrium Achieved: Total Debits equal Total Credits (${debits.toFixed(2)}). Entry is eligible for posting.
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />
+                          <span>
+                            {debits === 0 && credits === 0
+                              ? "Enter debit and credit amounts to balance the journal entry."
+                              : `Unbalanced: Debits ($${debits.toFixed(2)}) ≠ Credits ($${credits.toFixed(2)}). Difference: $${diff.toFixed(2)}. Cannot post until balanced.`}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+
+            <DialogFooter className="p-4 border-t border-border/70 bg-muted/20 gap-2">
+              <Button type="button" variant="outline" onClick={() => setIsJournalModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={isPostingAction}
+                onClick={() => handleSaveJournalEntry(false)}
+                className="gap-1.5"
+              >
+                Save as Draft
+              </Button>
+              <Button
+                type="button"
+                disabled={!calculateJournalTotals().isBalanced || isPostingAction}
+                onClick={() => handleSaveJournalEntry(true)}
+                className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                <Check className="h-4 w-4" />
+                {isPostingAction ? "Posting..." : "Save & Post Entry"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* MODAL: REVERSE JOURNAL ENTRY */}
+        <Dialog open={isReversalModalOpen} onOpenChange={setIsReversalModalOpen}>
+          <DialogContent className="sm:max-w-[460px]">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-base">
+                <Undo2 className="h-5 w-5 text-rose-500" />
+                Reverse Journal Entry
+              </DialogTitle>
+              <DialogDescription>
+                Reverse {reversingEntry?.entry_number} by creating an atomic inverse double-entry transaction.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4 py-2">
+              <div className="rounded-lg p-3 bg-muted/40 border border-border/60 text-xs space-y-1.5">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Original Entry:</span>
+                  <span className="font-mono font-semibold text-primary">{reversingEntry?.entry_number}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Date:</span>
+                  <span>{reversingEntry?.transaction_date}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Total Balanced Amount:</span>
+                  <span className="font-mono font-semibold">${parseFloat(reversingEntry?.total_debit || "0").toFixed(2)}</span>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="rev_reason">Reversal Reason / Justification *</Label>
+                <Input
+                  id="rev_reason"
+                  placeholder="e.g. Correction of incorrect expense allocation"
+                  value={reversalReason}
+                  onChange={(e) => setReversalReason(e.target.value)}
+                  required
+                />
+              </div>
+
+              <p className="text-xs text-muted-foreground">
+                Reversing will swap all debit and credit lines and immediately post the reversal entry. The original entry status will be updated to <strong>Reversed</strong>.
+              </p>
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setIsReversalModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={isPostingAction || !reversalReason.trim()}
+                onClick={handleConfirmReversal}
+                className="gap-1.5"
+              >
+                <Undo2 className="h-3.5 w-3.5" />
+                {isPostingAction ? "Reversing..." : "Confirm Reversal"}
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       </div>
