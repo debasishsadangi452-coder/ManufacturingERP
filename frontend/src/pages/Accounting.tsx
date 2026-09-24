@@ -97,9 +97,14 @@ import {
   postBillToAP,
   recordAPPayment,
   getVendorAPStatement,
+  getSalesAccountingSummary,
+  getSalesAccountingInvoices,
+  getSalesAccountingPreview,
+  postSalesInvoiceToAccounting,
+  reverseSalesInvoiceAccounting,
 } from "@/lib/api";
 
-type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "payables" | "settings";
+type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "payables" | "sales" | "settings";
 
 const CATEGORY_COLORS: Record<string, string> = {
   asset: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
@@ -1000,6 +1005,131 @@ export default function Accounting() {
     }
   };
 
+  // ==========================================
+  // Blueprint #12 — Sales-to-Accounting State & Handlers
+  // ==========================================
+  const [salesSummary, setSalesSummary] = useState<any>(null);
+  const [salesInvoices, setSalesInvoices] = useState<any[]>([]);
+  const [salesLoading, setSalesLoading] = useState(false);
+  const [salesSearchQuery, setSalesSearchQuery] = useState("");
+  const [salesStatusFilter, setSalesStatusFilter] = useState("all");
+  const [salesPostedFilter, setSalesPostedFilter] = useState("all");
+  const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
+  const [previewData, setPreviewData] = useState<any>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [selectedInvoiceForPost, setSelectedInvoiceForPost] = useState<any>(null);
+  const [postForm, setPostForm] = useState({
+    tax_amount: "0.00",
+    revenue_account_id: "",
+  });
+  const [isSalesReverseModalOpen, setIsSalesReverseModalOpen] = useState(false);
+  const [selectedInvoiceForReverse, setSelectedInvoiceForReverse] = useState<any>(null);
+  const [salesReverseReason, setSalesReverseReason] = useState("");
+  const [salesPostingLoading, setSalesPostingLoading] = useState(false);
+
+  const fetchSalesData = async () => {
+    setSalesLoading(true);
+    try {
+      const [sumRes, invRes] = await Promise.all([
+        getSalesAccountingSummary(),
+        getSalesAccountingInvoices({
+          search: salesSearchQuery || undefined,
+          status: salesStatusFilter !== "all" ? salesStatusFilter : undefined,
+          posted: salesPostedFilter !== "all" ? salesPostedFilter : undefined,
+        }),
+      ]);
+      setSalesSummary(sumRes.data);
+      setSalesInvoices(invRes.data);
+    } catch (err: any) {
+      console.error("Failed to load sales accounting data:", err);
+      toast.error("Failed to load sales accounting data", { description: err.response?.data?.error || err.message });
+    } finally {
+      setSalesLoading(false);
+    }
+  };
+
+  const handleOpenPreview = async (inv: any) => {
+    setSelectedInvoiceForPost(inv);
+    setPostForm({
+      tax_amount: "0.00",
+      revenue_account_id: "",
+    });
+    setPreviewLoading(true);
+    setIsPreviewModalOpen(true);
+    try {
+      const res = await getSalesAccountingPreview(inv.id, { tax_amount: "0.00" });
+      setPreviewData(res.data);
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || "Failed to generate accounting preview");
+      setIsPreviewModalOpen(false);
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
+  const handleUpdatePreview = async (taxAmt: string, revAccId: string) => {
+    if (!selectedInvoiceForPost) return;
+    try {
+      const res = await getSalesAccountingPreview(selectedInvoiceForPost.id, {
+        tax_amount: taxAmt || "0.00",
+        revenue_account_id: revAccId || undefined,
+      });
+      setPreviewData(res.data);
+    } catch (err: any) {
+      console.error("Preview error:", err);
+    }
+  };
+
+  const handleConfirmPost = async () => {
+    if (!selectedInvoiceForPost) return;
+    setSalesPostingLoading(true);
+    try {
+      const res = await postSalesInvoiceToAccounting(selectedInvoiceForPost.id, {
+        tax_amount: postForm.tax_amount || "0.00",
+        revenue_account_id: postForm.revenue_account_id || undefined,
+      });
+      toast.success(res.data?.message || "Sales invoice posted to General Ledger!");
+      setIsPreviewModalOpen(false);
+      setSelectedInvoiceForPost(null);
+      fetchSalesData();
+      fetchData(); // Refresh summary and journals
+    } catch (err: any) {
+      toast.error("Failed to post sales invoice to accounting", {
+        description: err.response?.data?.error || err.message
+      });
+    } finally {
+      setSalesPostingLoading(false);
+    }
+  };
+
+  const handleOpenReverse = (inv: any) => {
+    setSelectedInvoiceForReverse(inv);
+    setSalesReverseReason("");
+    setIsSalesReverseModalOpen(true);
+  };
+
+  const handleConfirmSalesReverse = async () => {
+    if (!selectedInvoiceForReverse) return;
+    setSalesPostingLoading(true);
+    try {
+      const res = await reverseSalesInvoiceAccounting(selectedInvoiceForReverse.id, {
+        reason: salesReverseReason,
+      });
+      toast.success(res.data?.message || "Invoice reversed and cancelled successfully");
+      setIsSalesReverseModalOpen(false);
+      setSelectedInvoiceForReverse(null);
+      setSalesReverseReason("");
+      fetchSalesData();
+      fetchData();
+    } catch (err: any) {
+      toast.error("Failed to reverse sales invoice", {
+        description: err.response?.data?.error || err.message
+      });
+    } finally {
+      setSalesPostingLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (activeTab === "receivables") {
       fetchARData();
@@ -1007,7 +1137,10 @@ export default function Accounting() {
     if (activeTab === "payables") {
       fetchAPData();
     }
-  }, [activeTab, arStatusFilter, arSearchQuery, apStatusFilter, apSearchQuery]);
+    if (activeTab === "sales") {
+      fetchSalesData();
+    }
+  }, [activeTab, arStatusFilter, arSearchQuery, apStatusFilter, apSearchQuery, salesStatusFilter, salesPostedFilter, salesSearchQuery]);
 
 
   // Filtered accounts for table view
@@ -1089,6 +1222,7 @@ export default function Accounting() {
             { id: "general_ledger", label: "General Ledger", icon: BookText },
             { id: "receivables", label: "Accounts Receivable", icon: BadgeDollarSign },
             { id: "payables", label: "Accounts Payable", icon: CreditCard },
+            { id: "sales", label: "Sales-to-Accounting", icon: TrendingUp },
             { id: "settings", label: "Accounting Settings", icon: Sliders },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -4070,7 +4204,301 @@ export default function Accounting() {
           </div>
         )}
 
-        {/* TAB 10: SETTINGS */}
+        {/* TAB 11: SALES-TO-ACCOUNTING */}
+        {activeTab === "sales" && (
+          <div className="space-y-6">
+            {/* Header info */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <h3 className="text-lg font-semibold flex items-center gap-2">
+                  <TrendingUp className="h-5 w-5 text-primary" />
+                  Sales-to-Accounting Subledger
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Synchronizes sales orders, customer invoices, revenue recognition, and output tax into the Double-Entry Engine & General Ledger.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={fetchSalesData}
+                  disabled={salesLoading}
+                  className="gap-1.5 shadow-sm"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${salesLoading ? "animate-spin" : ""}`} />
+                  Refresh
+                </Button>
+              </div>
+            </div>
+
+            {/* KPI Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+              <Card className="border border-border/60 bg-card/60 backdrop-blur-sm">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-xs font-medium flex items-center justify-between">
+                    <span>Total Sales Invoices</span>
+                    <ShoppingCart className="h-4 w-4 text-primary opacity-80" />
+                  </CardDescription>
+                  <CardTitle className="text-2xl font-bold tracking-tight">
+                    ${(salesSummary?.total_invoices_amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <p className="text-xs text-muted-foreground">
+                    <span className="font-semibold text-foreground">{salesSummary?.total_invoices_count || 0}</span> total orders created
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-emerald-500/20 bg-emerald-500/5 backdrop-blur-sm">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-xs font-medium text-emerald-600 dark:text-emerald-400 flex items-center justify-between">
+                    <span>Posted to GL</span>
+                    <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                  </CardDescription>
+                  <CardTitle className="text-2xl font-bold tracking-tight text-emerald-700 dark:text-emerald-300">
+                    ${(salesSummary?.posted_invoices_amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <p className="text-xs text-emerald-600/80 dark:text-emerald-400/80">
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-300">{salesSummary?.posted_invoices_count || 0}</span> invoices recognized
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-amber-500/20 bg-amber-500/5 backdrop-blur-sm">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-xs font-medium text-amber-600 dark:text-amber-400 flex items-center justify-between">
+                    <span>Unposted Invoices</span>
+                    <Clock className="h-4 w-4 text-amber-500" />
+                  </CardDescription>
+                  <CardTitle className="text-2xl font-bold tracking-tight text-amber-700 dark:text-amber-300">
+                    ${(salesSummary?.unposted_invoices_amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <p className="text-xs text-amber-600/80 dark:text-amber-400/80">
+                    <span className="font-semibold text-amber-700 dark:text-amber-300">{salesSummary?.unposted_invoices_count || 0}</span> awaiting posting
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-purple-500/20 bg-purple-500/5 backdrop-blur-sm">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-xs font-medium text-purple-600 dark:text-purple-400 flex items-center justify-between">
+                    <span>GL Sales Revenue</span>
+                    <BookText className="h-4 w-4 text-purple-500" />
+                  </CardDescription>
+                  <CardTitle className="text-2xl font-bold tracking-tight text-purple-700 dark:text-purple-300">
+                    ${(salesSummary?.gl_sales_revenue || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <p className="text-xs text-purple-600/80 dark:text-purple-400/80">
+                    Credit balance in Account 4010
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-blue-500/20 bg-blue-500/5 backdrop-blur-sm">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-xs font-medium text-blue-600 dark:text-blue-400 flex items-center justify-between">
+                    <span>GL Sales Tax</span>
+                    <Scale className="h-4 w-4 text-blue-500" />
+                  </CardDescription>
+                  <CardTitle className="text-2xl font-bold tracking-tight text-blue-700 dark:text-blue-300">
+                    ${(salesSummary?.gl_tax_payable || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <p className="text-xs text-blue-600/80 dark:text-blue-400/80">
+                    Tax liability in Account 2200
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Filter Bar */}
+            <Card className="border border-border/60">
+              <CardContent className="p-4">
+                <div className="flex flex-col md:flex-row items-center gap-3">
+                  <div className="relative flex-1 w-full">
+                    <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search by invoice number, order #, or customer name..."
+                      value={salesSearchQuery}
+                      onChange={(e) => setSalesSearchQuery(e.target.value)}
+                      className="pl-9 h-9"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-2 w-full md:w-auto">
+                    <Select value={salesStatusFilter} onValueChange={setSalesStatusFilter}>
+                      <SelectTrigger className="w-[150px] h-9">
+                        <SelectValue placeholder="Order Status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Statuses</SelectItem>
+                        <SelectItem value="open">Open</SelectItem>
+                        <SelectItem value="partial">Partially Paid</SelectItem>
+                        <SelectItem value="paid">Paid</SelectItem>
+                        <SelectItem value="cancelled">Cancelled</SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    <Select value={salesPostedFilter} onValueChange={setSalesPostedFilter}>
+                      <SelectTrigger className="w-[160px] h-9">
+                        <SelectValue placeholder="Accounting Status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Posting States</SelectItem>
+                        <SelectItem value="posted">Posted to GL</SelectItem>
+                        <SelectItem value="unposted">Not Posted</SelectItem>
+                        <SelectItem value="reversed">Reversed</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Invoices Table */}
+            <Card className="border border-border/60">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/40">
+                      <TableHead className="font-semibold text-xs">Invoice #</TableHead>
+                      <TableHead className="font-semibold text-xs">Sales Order</TableHead>
+                      <TableHead className="font-semibold text-xs">Customer</TableHead>
+                      <TableHead className="font-semibold text-xs">Invoice Date</TableHead>
+                      <TableHead className="font-semibold text-xs">Due Date</TableHead>
+                      <TableHead className="font-semibold text-xs text-right">Total Amount</TableHead>
+                      <TableHead className="font-semibold text-xs text-right">Paid</TableHead>
+                      <TableHead className="font-semibold text-xs text-right">Balance Due</TableHead>
+                      <TableHead className="font-semibold text-xs text-center">Order Status</TableHead>
+                      <TableHead className="font-semibold text-xs text-center">Accounting Status</TableHead>
+                      <TableHead className="font-semibold text-xs text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {salesLoading ? (
+                      <TableRow>
+                        <TableCell colSpan={11} className="h-32 text-center text-muted-foreground">
+                          <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-primary" />
+                          Loading Sales Invoices...
+                        </TableCell>
+                      </TableRow>
+                    ) : salesInvoices.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={11} className="h-32 text-center text-muted-foreground">
+                          No sales invoices found matching the selected filters.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      salesInvoices.map((inv) => {
+                        return (
+                          <TableRow key={inv.id} className="hover:bg-muted/30">
+                            <TableCell className="font-mono font-semibold text-xs text-primary">
+                              {inv.invoice_number}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs text-muted-foreground">
+                              {inv.sales_order_number}
+                            </TableCell>
+                            <TableCell className="font-medium text-xs">
+                              {inv.customer_name}
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                              {inv.invoice_date}
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                              {inv.due_date || "-"}
+                            </TableCell>
+                            <TableCell className="text-xs text-right font-medium">
+                              ${inv.total_amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </TableCell>
+                            <TableCell className="text-xs text-right text-muted-foreground">
+                              ${inv.amount_paid.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </TableCell>
+                            <TableCell className="text-xs text-right font-semibold">
+                              ${inv.balance_due.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </TableCell>
+                            <TableCell className="text-center">
+                              <Badge
+                                variant="outline"
+                                className={`text-[10px] uppercase font-semibold capitalize ${
+                                  inv.status === "paid"
+                                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                                    : inv.status === "partial"
+                                    ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30"
+                                    : inv.status === "cancelled"
+                                    ? "bg-slate-500/10 text-slate-500 border-slate-500/30"
+                                    : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                                }`}
+                              >
+                                {inv.status}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-center">
+                              {inv.accounting_status === "posted" ? (
+                                <Badge className="text-[10px] font-mono bg-emerald-600 hover:bg-emerald-700 text-white gap-1 shadow-sm">
+                                  <CheckCircle2 className="h-3 w-3" />
+                                  {inv.journal_entry?.entry_number || "POSTED"}
+                                </Badge>
+                              ) : inv.accounting_status === "reversed" ? (
+                                <Badge variant="outline" className="text-[10px] font-mono text-rose-600 border-rose-300 bg-rose-50 dark:bg-rose-950/20 gap-1">
+                                  <Undo2 className="h-3 w-3" />
+                                  REVERSED
+                                </Badge>
+                              ) : inv.accounting_status === "cancelled" ? (
+                                <Badge variant="secondary" className="text-[10px]">
+                                  CANCELLED
+                                </Badge>
+                              ) : (
+                                <Badge variant="outline" className="text-[10px] font-mono text-amber-600 border-amber-300 bg-amber-50 dark:bg-amber-950/20 gap-1">
+                                  <Clock className="h-3 w-3" />
+                                  NOT POSTED
+                                </Badge>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right whitespace-nowrap">
+                              <div className="flex items-center justify-end gap-1.5">
+                                {inv.accounting_status === "not_posted" && inv.status !== "cancelled" ? (
+                                  <Button
+                                    size="sm"
+                                    onClick={() => handleOpenPreview(inv)}
+                                    className="h-7 text-xs gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
+                                  >
+                                    <Sparkles className="h-3 w-3" />
+                                    Preview & Post
+                                  </Button>
+                                ) : inv.accounting_status === "posted" ? (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => handleOpenReverse(inv)}
+                                    className="h-7 text-xs gap-1.5 text-rose-600 hover:text-rose-700 hover:bg-rose-50 border-rose-200"
+                                  >
+                                    <Undo2 className="h-3 w-3" />
+                                    Reverse
+                                  </Button>
+                                ) : null}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </Card>
+          </div>
+        )}
+
+        {/* TAB 12: SETTINGS */}
         {activeTab === "settings" && (
           <div className="max-w-2xl space-y-6">
             <Card className="border border-border/60">
@@ -5275,6 +5703,238 @@ export default function Accounting() {
             <DialogFooter className="p-4 border-t border-border/70 bg-muted/20">
               <Button type="button" variant="outline" onClick={() => setIsVendorStatementOpen(false)}>
                 Close Statement
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* DIALOG: SALES ACCOUNTING PREVIEW & POST */}
+        <Dialog open={isPreviewModalOpen} onOpenChange={setIsPreviewModalOpen}>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-primary" />
+                Sales Invoice Accounting Impact Preview
+              </DialogTitle>
+              <DialogDescription>
+                Inspect prospective balanced double-entry lines before posting to the General Ledger.
+              </DialogDescription>
+            </DialogHeader>
+
+            {previewLoading ? (
+              <div className="py-12 text-center text-muted-foreground">
+                <RefreshCw className="h-8 w-8 animate-spin mx-auto mb-2 text-primary" />
+                Calculating prospective double-entry impact...
+              </div>
+            ) : previewData ? (
+              <div className="space-y-4">
+                {/* Invoice summary cards */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-muted/30 p-3 rounded-lg border border-border/60 text-xs">
+                  <div>
+                    <span className="text-muted-foreground block">Invoice:</span>
+                    <span className="font-mono font-semibold text-primary">{previewData.invoice_number}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Customer:</span>
+                    <span className="font-semibold truncate block">{previewData.customer_name}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Invoice Date:</span>
+                    <span className="font-semibold">{previewData.invoice_date}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Total Invoice:</span>
+                    <span className="font-semibold text-foreground">${previewData.total_amount.toFixed(2)}</span>
+                  </div>
+                </div>
+
+                {/* Optional Configuration: Tax & Revenue Account */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-card border border-border/60 rounded-lg">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Sales Tax / Output Tax ($)</Label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      max={previewData.total_amount}
+                      value={postForm.tax_amount}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setPostForm({ ...postForm, tax_amount: val });
+                        handleUpdatePreview(val, postForm.revenue_account_id);
+                      }}
+                      placeholder="0.00"
+                      className="h-8 text-xs font-mono"
+                    />
+                    <p className="text-[10px] text-muted-foreground">
+                      Credits 2200 Sales Tax Payable if &gt; $0.00
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Revenue Account</Label>
+                    <Select
+                      value={postForm.revenue_account_id || "default"}
+                      onValueChange={(val) => {
+                        const accId = val === "default" ? "" : val;
+                        setPostForm({ ...postForm, revenue_account_id: accId });
+                        handleUpdatePreview(postForm.tax_amount, accId);
+                      }}
+                    >
+                      <SelectTrigger className="h-8 text-xs">
+                        <SelectValue placeholder="Default (4010 Finished Goods)" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="default">Default: 4010 - Finished Goods Sales</SelectItem>
+                        {accounts
+                          .filter((a) => !a.is_header && a.account_type_category === "revenue")
+                          .map((a) => (
+                            <SelectItem key={a.id} value={String(a.id)}>
+                              {a.code} - {a.name}
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-[10px] text-muted-foreground">
+                      Target leaf revenue account in Chart of Accounts
+                    </p>
+                  </div>
+                </div>
+
+                {/* Prospective Lines Table */}
+                <div className="rounded-md border border-border/60 overflow-hidden">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/40">
+                        <TableHead className="text-xs">Line</TableHead>
+                        <TableHead className="text-xs">Account</TableHead>
+                        <TableHead className="text-xs">Category</TableHead>
+                        <TableHead className="text-xs text-right">Debit ($)</TableHead>
+                        <TableHead className="text-xs text-right">Credit ($)</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {previewData.lines.map((line: any) => (
+                        <TableRow key={line.line_number}>
+                          <TableCell className="font-mono text-xs">{line.line_number}</TableCell>
+                          <TableCell className="text-xs">
+                            <span className="font-mono font-semibold text-primary mr-1.5">{line.account_code}</span>
+                            <span>{line.account_name}</span>
+                          </TableCell>
+                          <TableCell className="text-xs capitalize">
+                            <Badge variant="outline" className="text-[10px]">
+                              {line.category}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="font-mono text-xs text-right font-medium text-emerald-600 dark:text-emerald-400">
+                            {line.debit > 0 ? `$${line.debit.toFixed(2)}` : "—"}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs text-right font-medium text-foreground">
+                            {line.credit > 0 ? `$${line.credit.toFixed(2)}` : "—"}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                {/* Equilibrium Banner */}
+                <div className="flex items-center justify-between p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-xs">
+                  <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-semibold">
+                    <CheckCircle2 className="h-4 w-4" />
+                    Double-Entry Equilibrium Verified
+                  </div>
+                  <div className="flex items-center gap-4 font-mono">
+                    <span>
+                      Total Dr: <strong className="text-foreground">${previewData.total_debit.toFixed(2)}</strong>
+                    </span>
+                    <span>
+                      Total Cr: <strong className="text-foreground">${previewData.total_credit.toFixed(2)}</strong>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setIsPreviewModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={handleConfirmPost}
+                disabled={salesPostingLoading || !previewData?.is_balanced}
+                className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                {salesPostingLoading ? "Posting..." : "Confirm & Post to General Ledger"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* DIALOG: SALES INVOICE REVERSAL */}
+        <Dialog open={isSalesReverseModalOpen} onOpenChange={setIsSalesReverseModalOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-rose-600">
+                <Undo2 className="h-5 w-5" />
+                Reverse Sales Invoice Accounting
+              </DialogTitle>
+              <DialogDescription>
+                This action creates an atomic reversing journal entry in the General Ledger and marks the invoice as cancelled.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4 py-2">
+              <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-xs space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Invoice:</span>
+                  <span className="font-mono font-semibold">{selectedInvoiceForReverse?.invoice_number}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Customer:</span>
+                  <span className="font-semibold">{selectedInvoiceForReverse?.customer_name}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Invoice Amount:</span>
+                  <span className="font-semibold text-foreground">
+                    ${(selectedInvoiceForReverse?.total_amount || 0).toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Posted Journal Entry:</span>
+                  <span className="font-mono font-semibold text-primary">
+                    {selectedInvoiceForReverse?.journal_entry?.entry_number || "-"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="reverse_reason" className="text-xs">Reason for Reversal / Cancellation</Label>
+                <Input
+                  id="reverse_reason"
+                  placeholder="e.g., Customer cancelled order / billing adjustment"
+                  value={salesReverseReason}
+                  onChange={(e) => setSalesReverseReason(e.target.value)}
+                  className="text-xs"
+                />
+              </div>
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setIsSalesReverseModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={handleConfirmSalesReverse}
+                disabled={salesPostingLoading}
+                className="gap-1.5"
+              >
+                <Undo2 className="h-4 w-4" />
+                {salesPostingLoading ? "Reversing..." : "Confirm Reversal"}
               </Button>
             </DialogFooter>
           </DialogContent>

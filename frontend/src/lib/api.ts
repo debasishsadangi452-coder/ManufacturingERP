@@ -610,5 +610,41 @@ export const getVendorAPStatement = (
     params?: { start_date?: string; end_date?: string }
 ) => api.get(`/api/accounting/payables/vendor/${vendorId}/statement/`, { params });
 
+// ==========================================
+// Blueprint #12 — Sales-to-Accounting
+// ==========================================
+export const getSalesAccountingSummary = (params?: { as_of_date?: string }) =>
+    api.get('/api/accounting/sales/summary/', { params });
+
+export const getSalesAccountingInvoices = (params?: {
+    search?: string;
+    status?: string;
+    posted?: string;
+}) => api.get('/api/accounting/sales/invoices/', { params });
+
+export const getSalesAccountingPreview = (
+    invoiceId: number | string,
+    data?: {
+        revenue_account_id?: number | string;
+        tax_account_id?: number | string;
+        tax_amount?: number | string;
+    }
+) => api.post(`/api/accounting/sales/${invoiceId}/preview/`, data || {});
+
+export const postSalesInvoiceToAccounting = (
+    invoiceId: number | string,
+    data?: {
+        revenue_account_id?: number | string;
+        tax_account_id?: number | string;
+        tax_amount?: number | string;
+    }
+) => api.post(`/api/accounting/sales/${invoiceId}/post/`, data || {});
+
+export const reverseSalesInvoiceAccounting = (
+    invoiceId: number | string,
+    data?: { reason?: string }
+) => api.post(`/api/accounting/sales/${invoiceId}/reverse/`, data || {});
+
+
 
 
