@@ -1,0 +1,49 @@
+# Accounting Branches Merge — Frontend (brewmaster-ui)
+
+**Date:** 2026-09-24
+**Target:** `main`
+**Rollback point:** local tag `pre-accounting-merge` (commit `4955856`)
+
+## What was merged
+
+The accounting feature branches form a linear stack. They were merged into `main` one at a time, in order, with `--no-ff`:
+
+| # | Branch | Merge commit | Adds |
+|---|--------|--------------|------|
+| 1 | `feature/accounting-01-foundation` | `c0e669e` | `pages/Accounting.tsx` (chart of accounts, fiscal years, periods), `/accounting` route, sidebar entry, API client functions |
+| 2 | `feature/accounting-02-erp-context` | `7af3d8b` | ERP Context tab, telemetry, integration contracts |
+| 3 | `feature/accounting-08-double-entry` | `9959ea6` | Journal Entries UI with double-entry validation |
+| 4 | `feature/accounting-09-general-ledger` | `3d72236` | General Ledger UI, account statement, running balance |
+| 5 | `feature/accounting-10-accounts-receivable` | `747e66e` | AR subledger UI, aging breakdown, statement modal |
+| 6 | `feature/accounting-11-accounts-payable` | `5d70cfe` | AP tab, KPI cards, payment/bill modals |
+| 7 | `feature/accounting-12-sales-to-accounting` | `4a046cf` | Sales-to-Accounting UI: preview, post and reversal modals |
+
+There were no merge conflicts. `App.tsx` and `.gitignore` were changed on both sides and git merged them automatically. `main`'s `useLiveSync` wiring in `App.tsx` is kept.
+
+## Changes to existing files
+
+| File | Change | Impact on existing behavior |
+|------|--------|-----------------------------|
+| `frontend/src/App.tsx` | Imports `Accounting`; adds the `/accounting` route (roles: admin, finance) | None. It is a new route only. |
+| `frontend/src/components/layout/Sidebar.tsx` | Adds an "Accounting" nav item (admin, finance) | New menu entry only. |
+| `frontend/src/lib/api.ts` | Appends about 228 lines of `/api/accounting/*` client functions | Additive. No existing exports are changed or removed. |
+| `frontend/vite.config.ts` | Adds a dev-server proxy `/api` → `http://127.0.0.1:8000` | Affects `npm run dev` only. Production builds are not affected. |
+| `.gitignore` | Ignores `.env` and `.env.*` (keeps `.env.example`) | Git hygiene only. No tracked env files are affected. |
+| `.env.example` | Fixes the malformed line to `VITE_API_URL=http://127.0.0.1:8000` | Example file only. Production `VITE_API_URL` in Vercel is untouched. |
+| `package.json` (repo root, new) | Convenience scripts that delegate to `frontend/` | `vercel.json` has explicit `buildCommand`/`installCommand`, so the Vercel build is unchanged. |
+
+## Verification performed
+
+- `tsc --noEmit` after **each** of the 7 merges: `Accounting.tsx` and the other merged files have no type errors. The 3 errors in `pages/workforce/TrainingSafetyTab.tsx` were already on `main`. That file is not touched by this merge, and the errors do not block `vite build`.
+- `npm run build` (the command Vercel uses): **passes.** The main JS chunk is about 2.19 MB, and the existing "chunk > 500 kB" warning remains. Code-splitting `Accounting.tsx` with `React.lazy` would be a good follow-up.
+
+## Deployment notes
+
+- Deploy the backend (ManufacturingERP) **first or together with this**. The Accounting page calls `/api/accounting/*`, which only exists after the backend merge. The rest of the app does not depend on these endpoints.
+- No new npm dependencies or environment variables are needed.
+- To roll back: `git reset --hard pre-accounting-merge`.
+
+## Not included
+
+- `seo/crawlable-landing-pages` is not an accounting branch, so it was left out.
+- The `.gitignore` line `lerna-debug.log*x` came from a recent `main` commit (`4955856`) and looks like a typo. It was left as-is.
