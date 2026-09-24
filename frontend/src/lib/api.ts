@@ -540,3 +540,39 @@ export const getAccountLedger = (accountId: number | string, params?: {
     search?: string;
 }) => api.get(`/api/accounting/general-ledger/${accountId}/ledger/`, { params });
 
+// ==========================================
+// Blueprint #10 — Accounts Receivable
+// ==========================================
+export const getARSummary = (params?: { as_of_date?: string }) =>
+    api.get('/api/accounting/receivables/summary/', { params });
+
+export const getARAgingReport = (params?: { as_of_date?: string }) =>
+    api.get('/api/accounting/receivables/aging/', { params });
+
+export const getARInvoices = (params?: {
+    customer_id?: number | string;
+    status?: string;
+    search?: string;
+    as_of_date?: string;
+}) => api.get('/api/accounting/receivables/invoices/', { params });
+
+export const postInvoiceToAR = (invoice_id: number | string) =>
+    api.post('/api/accounting/receivables/post-invoice/', { invoice_id });
+
+export const recordARPayment = (data: {
+    customer_id: number | string;
+    amount: number | string;
+    payment_date?: string;
+    method?: string;
+    reference?: string;
+    bank_account_id?: number | string;
+    invoice_id?: number | string;
+    allocations?: Array<{ invoice_id: number | string; amount: number | string }>;
+}) => api.post('/api/accounting/receivables/record-payment/', data);
+
+export const getCustomerARStatement = (
+    customerId: number | string,
+    params?: { start_date?: string; end_date?: string }
+) => api.get(`/api/accounting/receivables/customer/${customerId}/statement/`, { params });
+
+
