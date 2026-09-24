@@ -34,7 +34,7 @@ There were no merge conflicts. `App.tsx` and `.gitignore` were changed on both s
 
 ## Verification performed
 
-- `tsc --noEmit` after **each** of the 7 merges: `Accounting.tsx` and the other merged files have no type errors. The 3 errors in `pages/workforce/TrainingSafetyTab.tsx` were already on `main`. That file is not touched by this merge, and the errors do not block `vite build`.
+- `tsc --noEmit`: **correction.** An earlier version of these notes said the merged files had no type errors. That was wrong: the check output had been truncated. The merged `Accounting.tsx` had 2 errors. One was a missing `AlertTriangle` import, which would crash the Accounts Payable tab at runtime. The other was a missing `MainLayout` title. Both are fixed in the follow-up below. `main` still has 12 other type errors in `Finance.tsx`, `Inventory.tsx`, `Settings.tsx`, `OrdersFromEmail.tsx` and `workforce/TrainingSafetyTab.tsx`. They were there before this merge and are untouched. `vite build` does not type-check, so they do not fail the build, but some are missing imports that can crash at runtime.
 - `npm run build` (the command Vercel uses): **passes.** The main JS chunk is about 2.19 MB, and the existing "chunk > 500 kB" warning remains. Code-splitting `Accounting.tsx` with `React.lazy` would be a good follow-up.
 
 ## Deployment notes
@@ -47,3 +47,14 @@ There were no merge conflicts. `App.tsx` and `.gitignore` were changed on both s
 
 - `seo/crawlable-landing-pages` is not an accounting branch, so it was left out.
 - The `.gitignore` line `lerna-debug.log*x` came from a recent `main` commit (`4955856`) and looks like a typo. It was left as-is.
+
+## Follow-up: Automatic GL posting UI + fixes
+
+| File | Change |
+|---|---|
+| `frontend/src/pages/Accounting.tsx` | New **Automatic GL Posting** card on the Accounting Settings tab: on/off switch, the event → debit/credit rules, a recent activity log (posted/skipped/failed with the journal entry number), and Retry / Retry all failed buttons |
+| `frontend/src/pages/Accounting.tsx` | Fix: import `AlertTriangle`, which the Accounts Payable tab uses (it previously crashed that tab at runtime) |
+| `frontend/src/pages/Accounting.tsx` | Fix: pass `title`/`subtitle` to `MainLayout`, so the page header is no longer blank |
+| `frontend/src/lib/api.ts` | `getAutoPostingLogs`, `retryAutoPosting`, `retryFailedAutoPostings` |
+
+This needs the backend follow-up (`/api/accounting/auto-posting/`). `npm run build` passes.

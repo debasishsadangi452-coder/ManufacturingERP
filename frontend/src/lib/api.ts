@@ -478,6 +478,12 @@ export const seedStandardCOA = () =>
 export const getAccountingSettings = () => api.get('/api/accounting/settings/current/');
 export const updateAccountingSettings = (data: any) => api.post('/api/accounting/settings/current/', data);
 
+// GL Auto-Posting (operational events -> General Ledger)
+export const getAutoPostingLogs = (params?: { status?: string; event?: string }) =>
+    api.get('/api/accounting/auto-posting/', { params });
+export const retryAutoPosting = (id: number) => api.post(`/api/accounting/auto-posting/${id}/retry/`);
+export const retryFailedAutoPostings = () => api.post('/api/accounting/auto-posting/retry_failed/');
+
 // ==========================================
 // Blueprint #8 — Double-Entry Journal Entries
 // ==========================================

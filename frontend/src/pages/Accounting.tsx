@@ -45,6 +45,7 @@ import {
   ArrowDownRight,
   UserCheck,
   CreditCard,
+  AlertTriangle,
 } from "lucide-react";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -55,6 +56,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -102,6 +104,9 @@ import {
   getSalesAccountingPreview,
   postSalesInvoiceToAccounting,
   reverseSalesInvoiceAccounting,
+  getAutoPostingLogs,
+  retryAutoPosting,
+  retryFailedAutoPostings,
 } from "@/lib/api";
 
 type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "payables" | "sales" | "settings";
@@ -113,6 +118,17 @@ const CATEGORY_COLORS: Record<string, string> = {
   revenue: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20",
   expense: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20",
 };
+
+
+// Mirrors the event -> journal mapping in the backend's accounting/auto_posting.py.
+const AUTO_POST_RULES = [
+  { event: "goods_receipt", label: "Goods received (PO)", debit: "1210 Raw Materials Inventory", credit: "2050 Goods Received Not Invoiced" },
+  { event: "vendor_bill", label: "Vendor bill", debit: "2050 GRNI (1210 if not yet received)", credit: "2010 Accounts Payable" },
+  { event: "production_completed", label: "Production completed", debit: "1220 WIP, then 1230 Finished Goods", credit: "1210 Raw Materials, then 1220 WIP" },
+  { event: "sales_shipment", label: "Order shipped (SO)", debit: "5050 Cost of Goods Sold", credit: "1230 Finished Goods" },
+  { event: "sales_invoice", label: "Sales invoice", debit: "1100 Accounts Receivable", credit: "4010 Finished Goods Sales" },
+  { event: "customer_payment", label: "Customer payment", debit: "1010 Operating Bank Account", credit: "1100 Accounts Receivable" },
+];
 
 export default function Accounting() {
   const { user } = useAuth();
@@ -163,6 +179,10 @@ export default function Accounting() {
     retained_earnings_account: "",
     lock_date: "",
   });
+
+  // GL Auto-Posting State
+  const [autoPostLogs, setAutoPostLogs] = useState<any[]>([]);
+  const [autoPostBusy, setAutoPostBusy] = useState(false);
 
   // Blueprint #8: Double-Entry Journal Entries State
   const [journalEntries, setJournalEntries] = useState<any[]>([]);
@@ -417,6 +437,48 @@ export default function Accounting() {
       fetchData();
     } catch (err: any) {
       toast.error("Failed to save settings: " + err.message);
+    }
+  };
+
+  // GL Auto-Posting Handlers
+  const fetchAutoPostLogs = async () => {
+    try {
+      const res = await getAutoPostingLogs();
+      setAutoPostLogs(res.data || []);
+    } catch (err: any) {
+      toast.error("Failed to load auto-posting activity: " + err.message);
+    }
+  };
+
+  const handleToggleAutoPost = async (enabled: boolean) => {
+    setAutoPostBusy(true);
+    try {
+      const res = await updateAccountingSettings({ auto_post_enabled: enabled });
+      setSettings(res.data);
+      toast.success(enabled ? "Automatic GL posting turned on" : "Automatic GL posting turned off");
+    } catch (err: any) {
+      toast.error("Failed to update auto-posting: " + err.message);
+    } finally {
+      setAutoPostBusy(false);
+    }
+  };
+
+  const handleRetryAutoPost = async (id?: number) => {
+    setAutoPostBusy(true);
+    try {
+      if (id) {
+        const res = await retryAutoPosting(id);
+        if (res.data.status === "posted") toast.success(res.data.message);
+        else toast.error(res.data.message || "Posting failed again");
+      } else {
+        const res = await retryFailedAutoPostings();
+        toast.success(`Retried: ${res.data.posted} posted, ${res.data.skipped} skipped, ${res.data.failed} still failing`);
+      }
+      fetchAutoPostLogs();
+    } catch (err: any) {
+      toast.error("Retry failed: " + (err.response?.data?.error || err.message));
+    } finally {
+      setAutoPostBusy(false);
     }
   };
 
@@ -1140,6 +1202,9 @@ export default function Accounting() {
     if (activeTab === "sales") {
       fetchSalesData();
     }
+    if (activeTab === "settings") {
+      fetchAutoPostLogs();
+    }
   }, [activeTab, arStatusFilter, arSearchQuery, apStatusFilter, apSearchQuery, salesStatusFilter, salesPostedFilter, salesSearchQuery]);
 
 
@@ -1155,7 +1220,7 @@ export default function Accounting() {
   });
 
   return (
-    <MainLayout>
+    <MainLayout title="Accounting" subtitle="General ledger, receivables, payables and automatic posting">
       <div className="space-y-6 p-6">
         {/* Top Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border/40 pb-5">
@@ -4500,8 +4565,8 @@ export default function Accounting() {
 
         {/* TAB 12: SETTINGS */}
         {activeTab === "settings" && (
-          <div className="max-w-2xl space-y-6">
-            <Card className="border border-border/60">
+          <div className="space-y-6">
+            <Card className="max-w-2xl border border-border/60">
               <CardHeader>
                 <CardTitle className="text-lg flex items-center gap-2">
                   <Sliders className="h-5 w-5 text-primary" />
@@ -4595,6 +4660,143 @@ export default function Accounting() {
                     </Button>
                   </div>
                 </form>
+              </CardContent>
+            </Card>
+
+            <Card className="border border-border/60">
+              <CardHeader>
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <CardTitle className="text-lg flex items-center gap-2">
+                      <Network className="h-5 w-5 text-primary" />
+                      Automatic GL Posting
+                    </CardTitle>
+                    <CardDescription className="mt-1">
+                      Post operational events to the General Ledger as they happen. Orders themselves are
+                      commitments and are not posted; failures never block the operation and can be retried here.
+                    </CardDescription>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Label htmlFor="auto_post_enabled" className="text-sm">
+                      {settings?.auto_post_enabled ? "On" : "Off"}
+                    </Label>
+                    <Switch
+                      id="auto_post_enabled"
+                      checked={!!settings?.auto_post_enabled}
+                      disabled={autoPostBusy || !settings}
+                      onCheckedChange={handleToggleAutoPost}
+                    />
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="overflow-x-auto rounded-md border border-border/60">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Event</TableHead>
+                        <TableHead>Debit</TableHead>
+                        <TableHead>Credit</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {AUTO_POST_RULES.map((rule) => (
+                        <TableRow key={rule.event}>
+                          <TableCell className="font-medium">{rule.label}</TableCell>
+                          <TableCell className="text-sm text-muted-foreground">{rule.debit}</TableCell>
+                          <TableCell className="text-sm text-muted-foreground">{rule.credit}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold">Recent activity</h3>
+                    <div className="flex gap-2">
+                      <Button size="sm" variant="outline" className="gap-1.5" onClick={fetchAutoPostLogs}>
+                        <RefreshCw className="h-3.5 w-3.5" />
+                        Refresh
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="gap-1.5"
+                        disabled={autoPostBusy || !autoPostLogs.some((l) => l.status === "failed")}
+                        onClick={() => handleRetryAutoPost()}
+                      >
+                        <Undo2 className="h-3.5 w-3.5" />
+                        Retry all failed
+                      </Button>
+                    </div>
+                  </div>
+                  {autoPostLogs.length === 0 ? (
+                    <p className="text-sm text-muted-foreground py-6 text-center border border-dashed rounded-md">
+                      No automatic postings yet. They appear here when goods are received, bills recorded,
+                      production completed, orders shipped, invoices generated or payments recorded.
+                    </p>
+                  ) : (
+                    <div className="overflow-x-auto rounded-md border border-border/60">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>When</TableHead>
+                            <TableHead>Event</TableHead>
+                            <TableHead>Status</TableHead>
+                            <TableHead>Result</TableHead>
+                            <TableHead className="text-right">Action</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {autoPostLogs.slice(0, 50).map((log) => (
+                            <TableRow key={log.id}>
+                              <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                                {new Date(log.updated_at).toLocaleString()}
+                              </TableCell>
+                              <TableCell className="whitespace-nowrap text-sm">
+                                {AUTO_POST_RULES.find((r) => r.event === log.event)?.label || log.event} #{log.source_id}
+                              </TableCell>
+                              <TableCell>
+                                <Badge
+                                  variant="outline"
+                                  className={
+                                    log.status === "posted"
+                                      ? "border-emerald-500/30 text-emerald-600 bg-emerald-500/5"
+                                      : log.status === "failed"
+                                      ? "border-red-500/30 text-red-600 bg-red-500/5"
+                                      : "text-muted-foreground"
+                                  }
+                                >
+                                  {log.status}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="text-sm max-w-md">
+                                {log.journal_entry_number ? (
+                                  <span className="font-mono">{log.journal_entry_number}</span>
+                                ) : (
+                                  <span className="text-muted-foreground">{log.message}</span>
+                                )}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                {log.status === "failed" && (
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    disabled={autoPostBusy}
+                                    onClick={() => handleRetryAutoPost(log.id)}
+                                  >
+                                    Retry
+                                  </Button>
+                                )}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  )}
+                </div>
               </CardContent>
             </Card>
           </div>
