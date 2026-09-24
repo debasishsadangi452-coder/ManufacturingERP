@@ -782,9 +782,85 @@ export const postManufacturingVariance = (
 export const getManufacturingAccountingSettings = () =>
     api.get('/api/accounting/manufacturing/settings/');
 
+// ==========================================
+// Blueprint #16 — Expenses-to-Accounting
+// ==========================================
+export const getExpensesSummary = () =>
+    api.get('/api/accounting/expenses/summary/');
 
+export const getExpenses = (params?: {
+    expense_type?: string;
+    approval_status?: string;
+    accounting_status?: string;
+    payment_source?: string;
+    category?: number | string;
+    search?: string;
+    ordering?: string;
+}) => api.get('/api/accounting/expenses/', { params });
 
+export const getExpenseDetail = (id: number | string) =>
+    api.get(`/api/accounting/expenses/${id}/`);
 
+export const createExpense = (data: FormData | any) =>
+    api.post('/api/accounting/expenses/', data);
 
+export const updateExpense = (id: number | string, data: any) =>
+    api.put(`/api/accounting/expenses/${id}/`, data);
 
+export const submitExpense = (id: number | string) =>
+    api.post(`/api/accounting/expenses/${id}/submit/`);
 
+export const approveExpense = (id: number | string, data?: { notes?: string }) =>
+    api.post(`/api/accounting/expenses/${id}/approve/`, data || {});
+
+export const rejectExpense = (id: number | string, data?: { reason?: string }) =>
+    api.post(`/api/accounting/expenses/${id}/reject/`, data || {});
+
+export const cancelExpense = (id: number | string) =>
+    api.post(`/api/accounting/expenses/${id}/cancel/`);
+
+export const uploadExpenseReceipt = (id: number | string, formData: FormData) =>
+    api.post(`/api/accounting/expenses/${id}/receipt/`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+    });
+
+export const getExpenseAccountingPreview = (
+    id: number | string,
+    data?: {
+        expense_account_id?: number | string;
+        tax_account_id?: number | string;
+        payment_account_id?: number | string;
+        payment_source?: string;
+        amount_before_tax?: number | string;
+        tax_amount?: number | string;
+    }
+) => api.post(`/api/accounting/expenses/${id}/preview/`, data || {});
+
+export const postExpenseAccounting = (
+    id: number | string,
+    data?: {
+        transaction_date?: string;
+        expense_account_id?: number | string;
+        tax_account_id?: number | string;
+        payment_account_id?: number | string;
+        notes?: string;
+    }
+) => api.post(`/api/accounting/expenses/${id}/post/`, data || {});
+
+export const reverseExpenseAccounting = (
+    id: number | string,
+    data?: { reason?: string; reversal_date?: string }
+) => api.post(`/api/accounting/expenses/${id}/reverse/`, data || {});
+
+export const getExpenseCategories = () =>
+    api.get('/api/accounting/expense-categories/');
+
+export const createExpenseCategory = (data: {
+    code: string;
+    name: string;
+    description?: string;
+    expense_account_id?: number | string;
+}) => api.post('/api/accounting/expense-categories/', data);
+
+export const seedDefaultExpenseCategories = () =>
+    api.post('/api/accounting/expense-categories/seed-defaults/');
