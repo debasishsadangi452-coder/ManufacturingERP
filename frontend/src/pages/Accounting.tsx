@@ -45,6 +45,7 @@ import {
   ArrowDownRight,
   UserCheck,
   CreditCard,
+  History,
 } from "lucide-react";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -107,9 +108,17 @@ import {
   getPurchaseAccountingPreview,
   postPurchaseBillToAccounting,
   reversePurchaseBillAccounting,
+  getInventoryAccountingSummary,
+  getInventoryAccountingMovements,
+  getInventoryAccountingPreview,
+  postInventoryMovementToAccounting,
+  reverseInventoryMovementAccounting,
+  postInventoryRevaluation,
+  getItems,
+  getWarehouses,
 } from "@/lib/api";
 
-type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "payables" | "sales" | "purchases" | "settings";
+type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "payables" | "sales" | "purchases" | "inventory" | "settings";
 
 const CATEGORY_COLORS: Record<string, string> = {
   asset: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
@@ -1260,6 +1269,179 @@ export default function Accounting() {
     }
   };
 
+  // ==========================================
+  // SECTION #14 — INVENTORY-TO-ACCOUNTING STATE & HANDLERS
+  // ==========================================
+  const [inventorySummary, setInventorySummary] = useState<any>(null);
+  const [inventoryMovements, setInventoryMovements] = useState<any[]>([]);
+  const [inventoryLoading, setInventoryLoading] = useState(false);
+  const [inventorySearchQuery, setInventorySearchQuery] = useState("");
+  const [inventoryTypeFilter, setInventoryTypeFilter] = useState("all");
+  const [inventoryStatusFilter, setInventoryStatusFilter] = useState("all");
+  const [isInventoryPreviewModalOpen, setIsInventoryPreviewModalOpen] = useState(false);
+  const [inventoryPreviewData, setInventoryPreviewData] = useState<any>(null);
+  const [inventoryPreviewLoading, setInventoryPreviewLoading] = useState(false);
+  const [selectedMovementForPost, setSelectedMovementForPost] = useState<any>(null);
+  const [inventoryPostForm, setInventoryPostForm] = useState({
+    inventory_account_id: "",
+    offset_account_id: "",
+    unit_cost_override: "",
+    transaction_date: "",
+  });
+  const [isInventoryReverseModalOpen, setIsInventoryReverseModalOpen] = useState(false);
+  const [selectedMovementForReverse, setSelectedMovementForReverse] = useState<any>(null);
+  const [inventoryReverseReason, setInventoryReverseReason] = useState("");
+  const [inventoryPostingLoading, setInventoryPostingLoading] = useState(false);
+  const [isRevaluationModalOpen, setIsRevaluationModalOpen] = useState(false);
+  const [revaluationForm, setRevaluationForm] = useState({
+    item_id: "",
+    warehouse_id: "",
+    new_unit_cost: "",
+    reason: "",
+  });
+  const [revaluationLoading, setRevaluationLoading] = useState(false);
+  const [itemList, setItemList] = useState<any[]>([]);
+  const [warehouseList, setWarehouseList] = useState<any[]>([]);
+
+  const fetchInventoryData = async () => {
+    setInventoryLoading(true);
+    try {
+      const [sumRes, movRes, itemsRes, whRes] = await Promise.all([
+        getInventoryAccountingSummary(),
+        getInventoryAccountingMovements({
+          search: inventorySearchQuery || undefined,
+          movement_type: inventoryTypeFilter !== "all" ? inventoryTypeFilter : undefined,
+          status: inventoryStatusFilter !== "all" ? inventoryStatusFilter : undefined,
+        }),
+        getItems().catch(() => ({ data: [] })),
+        getWarehouses().catch(() => ({ data: [] })),
+      ]);
+      setInventorySummary(sumRes.data);
+      setInventoryMovements(movRes.data);
+      if (itemsRes?.data) setItemList(itemsRes.data);
+      if (whRes?.data) setWarehouseList(whRes.data);
+    } catch (err: any) {
+      console.error("Failed to load inventory accounting data:", err);
+      toast.error("Failed to load inventory accounting data", { description: err.response?.data?.error || err.message });
+    } finally {
+      setInventoryLoading(false);
+    }
+  };
+
+  const handleOpenInventoryPreview = async (mov: any) => {
+    setSelectedMovementForPost(mov);
+    setInventoryPostForm({
+      inventory_account_id: "",
+      offset_account_id: "",
+      unit_cost_override: mov.unit_cost ? String(mov.unit_cost) : "",
+      transaction_date: "",
+    });
+    setInventoryPreviewLoading(true);
+    setIsInventoryPreviewModalOpen(true);
+    try {
+      const res = await getInventoryAccountingPreview(mov.id);
+      setInventoryPreviewData(res.data);
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || "Failed to generate inventory accounting preview");
+      setIsInventoryPreviewModalOpen(false);
+    } finally {
+      setInventoryPreviewLoading(false);
+    }
+  };
+
+  const handleUpdateInventoryPreview = async (invAccId: string, offAccId: string, unitCost: string) => {
+    if (!selectedMovementForPost) return;
+    try {
+      const res = await getInventoryAccountingPreview(selectedMovementForPost.id, {
+        inventory_account_id: invAccId || undefined,
+        offset_account_id: offAccId || undefined,
+        unit_cost_override: unitCost || undefined,
+      });
+      setInventoryPreviewData(res.data);
+    } catch (err: any) {
+      console.error("Inventory preview update error:", err);
+    }
+  };
+
+  const handleConfirmInventoryPost = async () => {
+    if (!selectedMovementForPost) return;
+    setInventoryPostingLoading(true);
+    try {
+      const res = await postInventoryMovementToAccounting(selectedMovementForPost.id, {
+        inventory_account_id: inventoryPostForm.inventory_account_id || undefined,
+        offset_account_id: inventoryPostForm.offset_account_id || undefined,
+        unit_cost_override: inventoryPostForm.unit_cost_override || undefined,
+        transaction_date: inventoryPostForm.transaction_date || undefined,
+      });
+      toast.success(res.data?.message || "Inventory movement posted to General Ledger!");
+      setIsInventoryPreviewModalOpen(false);
+      setSelectedMovementForPost(null);
+      fetchInventoryData();
+      fetchData();
+    } catch (err: any) {
+      toast.error("Failed to post inventory movement to accounting", {
+        description: err.response?.data?.error || err.message,
+      });
+    } finally {
+      setInventoryPostingLoading(false);
+    }
+  };
+
+  const handleOpenInventoryReverse = (mov: any) => {
+    setSelectedMovementForReverse(mov);
+    setInventoryReverseReason("");
+    setIsInventoryReverseModalOpen(true);
+  };
+
+  const handleConfirmInventoryReverse = async () => {
+    if (!selectedMovementForReverse) return;
+    setInventoryPostingLoading(true);
+    try {
+      const res = await reverseInventoryMovementAccounting(selectedMovementForReverse.id, {
+        reason: inventoryReverseReason,
+      });
+      toast.success(res.data?.message || "Inventory movement accounting reversed successfully");
+      setIsInventoryReverseModalOpen(false);
+      setSelectedMovementForReverse(null);
+      setInventoryReverseReason("");
+      fetchInventoryData();
+      fetchData();
+    } catch (err: any) {
+      toast.error("Failed to reverse inventory movement accounting", {
+        description: err.response?.data?.error || err.message,
+      });
+    } finally {
+      setInventoryPostingLoading(false);
+    }
+  };
+
+  const handleConfirmRevaluation = async () => {
+    if (!revaluationForm.item_id || !revaluationForm.new_unit_cost) {
+      toast.error("Item and New Unit Cost are required.");
+      return;
+    }
+    setRevaluationLoading(true);
+    try {
+      const res = await postInventoryRevaluation({
+        item_id: revaluationForm.item_id,
+        warehouse_id: revaluationForm.warehouse_id || undefined,
+        new_unit_cost: revaluationForm.new_unit_cost,
+        reason: revaluationForm.reason,
+      });
+      toast.success(`Inventory revaluation posted! Delta: $${Number(res.data?.delta_amount || 0).toFixed(2)} (JE: ${res.data?.journal_entry_number})`);
+      setIsRevaluationModalOpen(false);
+      setRevaluationForm({ item_id: "", warehouse_id: "", new_unit_cost: "", reason: "" });
+      fetchInventoryData();
+      fetchData();
+    } catch (err: any) {
+      toast.error("Inventory revaluation failed", {
+        description: err.response?.data?.error || err.message,
+      });
+    } finally {
+      setRevaluationLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (activeTab === "receivables") {
       fetchARData();
@@ -1273,7 +1455,25 @@ export default function Accounting() {
     if (activeTab === "purchases") {
       fetchPurchasesData();
     }
-  }, [activeTab, arStatusFilter, arSearchQuery, apStatusFilter, apSearchQuery, salesStatusFilter, salesPostedFilter, salesSearchQuery, purchasesStatusFilter, purchasesPostedFilter, purchasesSearchQuery]);
+    if (activeTab === "inventory") {
+      fetchInventoryData();
+    }
+  }, [
+    activeTab,
+    arStatusFilter,
+    arSearchQuery,
+    apStatusFilter,
+    apSearchQuery,
+    salesStatusFilter,
+    salesPostedFilter,
+    salesSearchQuery,
+    purchasesStatusFilter,
+    purchasesPostedFilter,
+    purchasesSearchQuery,
+    inventoryTypeFilter,
+    inventoryStatusFilter,
+    inventorySearchQuery,
+  ]);
 
 
   // Filtered accounts for table view
@@ -1357,6 +1557,7 @@ export default function Accounting() {
             { id: "payables", label: "Accounts Payable", icon: CreditCard },
             { id: "sales", label: "Sales-to-Accounting", icon: TrendingUp },
             { id: "purchases", label: "Purchase-to-Accounting", icon: ShoppingCart },
+            { id: "inventory", label: "Inventory-to-Accounting", icon: Boxes },
             { id: "settings", label: "Accounting Settings", icon: Sliders },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -4927,6 +5128,333 @@ export default function Accounting() {
           </div>
         )}
 
+        {/* TAB 13: INVENTORY-TO-ACCOUNTING */}
+        {activeTab === "inventory" && (
+          <div className="space-y-6">
+            {/* Header & Revalue Action */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-card p-4 rounded-xl border border-border/60 shadow-xs">
+              <div>
+                <h2 className="text-lg font-bold tracking-tight text-foreground flex items-center gap-2">
+                  <Boxes className="h-5 w-5 text-primary" />
+                  Inventory-to-Accounting Subledger
+                </h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Synchronizes warehouse receipts, production consumption, adjustments, scrap write-offs, and revaluations directly to the General Ledger.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setIsRevaluationModalOpen(true)}
+                  className="gap-1.5 text-xs h-8"
+                >
+                  <Scale className="h-3.5 w-3.5 text-primary" />
+                  Revalue Inventory
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => fetchInventoryData()}
+                  disabled={inventoryLoading}
+                  className="gap-1.5 text-xs h-8"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${inventoryLoading ? "animate-spin" : ""}`} />
+                  Refresh
+                </Button>
+              </div>
+            </div>
+
+            {/* KPI Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <Card className="border border-border/60 shadow-xs bg-card/60">
+                <CardHeader className="p-4 pb-2">
+                  <CardTitle className="text-xs font-medium text-muted-foreground flex items-center justify-between">
+                    <span>GL Total Inventory Value</span>
+                    <Boxes className="h-4 w-4 text-emerald-500" />
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold font-mono tracking-tight text-foreground">
+                    ${(inventorySummary?.total_inventory_gl_value || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground mt-1 flex gap-2">
+                    <span>Raw: ${(inventorySummary?.raw_materials_gl_value || 0).toFixed(2)}</span>
+                    <span>•</span>
+                    <span>FG: ${(inventorySummary?.finished_goods_gl_value || 0).toFixed(2)}</span>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60 shadow-xs bg-card/60">
+                <CardHeader className="p-4 pb-2">
+                  <CardTitle className="text-xs font-medium text-muted-foreground flex items-center justify-between">
+                    <span>Stock Movements</span>
+                    <History className="h-4 w-4 text-blue-500" />
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold font-mono tracking-tight text-foreground">
+                    {inventorySummary?.total_movements_count || 0}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    {inventorySummary?.posted_movements_count || 0} movements posted to GL
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60 shadow-xs bg-card/60">
+                <CardHeader className="p-4 pb-2">
+                  <CardTitle className="text-xs font-medium text-muted-foreground flex items-center justify-between">
+                    <span>Pending Accounting</span>
+                    <Clock className="h-4 w-4 text-amber-500" />
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold font-mono tracking-tight text-amber-600 dark:text-amber-400">
+                    {inventorySummary?.pending_movements_count || 0}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    Awaiting accounting journal generation
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60 shadow-xs bg-card/60">
+                <CardHeader className="p-4 pb-2">
+                  <CardTitle className="text-xs font-medium text-muted-foreground flex items-center justify-between">
+                    <span>Variance / Adjustments</span>
+                    <Scale className="h-4 w-4 text-purple-500" />
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold font-mono tracking-tight text-foreground">
+                    ${(inventorySummary?.net_adjustment_expense || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    GL Account 5090 (Net shrinkage/gain)
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60 shadow-xs bg-card/60">
+                <CardHeader className="p-4 pb-2">
+                  <CardTitle className="text-xs font-medium text-muted-foreground flex items-center justify-between">
+                    <span>Valuation Policy</span>
+                    <Shield className="h-4 w-4 text-primary" />
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-lg font-bold font-mono tracking-tight text-foreground uppercase mt-1">
+                    {inventorySummary?.policy?.costing_method || "FIFO"}
+                  </div>
+                  <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-1 flex items-center gap-1">
+                    <CheckCircle2 className="h-3 w-3" />
+                    Perpetual Accounting Active
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Filter Bar */}
+            <Card className="border border-border/60">
+              <div className="p-3 flex flex-col md:flex-row items-center justify-between gap-3 bg-muted/20">
+                <div className="flex items-center gap-2 w-full md:w-auto flex-1">
+                  <div className="relative flex-1 max-w-sm">
+                    <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                    <Input
+                      placeholder="Search by item, warehouse, reference..."
+                      value={inventorySearchQuery}
+                      onChange={(e) => setInventorySearchQuery(e.target.value)}
+                      className="pl-8 h-8 text-xs bg-background"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 w-full md:w-auto">
+                  <Select value={inventoryTypeFilter} onValueChange={setInventoryTypeFilter}>
+                    <SelectTrigger className="h-8 text-xs w-[140px] bg-background">
+                      <SelectValue placeholder="All Movement Types" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Movement Types</SelectItem>
+                      <SelectItem value="IN">Stock In (Receipt)</SelectItem>
+                      <SelectItem value="OUT">Stock Out (Issue)</SelectItem>
+                      <SelectItem value="ADJUST">Adjustment</SelectItem>
+                    </SelectContent>
+                  </Select>
+
+                  <Select value={inventoryStatusFilter} onValueChange={setInventoryStatusFilter}>
+                    <SelectTrigger className="h-8 text-xs w-[150px] bg-background">
+                      <SelectValue placeholder="All Statuses" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Statuses</SelectItem>
+                      <SelectItem value="pending">Pending Posting</SelectItem>
+                      <SelectItem value="posted">Posted to GL</SelectItem>
+                      <SelectItem value="not_required">Not Required</SelectItem>
+                      <SelectItem value="reversed">Reversed</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              {/* Table of Stock Movements */}
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/40">
+                      <TableHead className="text-xs">ID & Date</TableHead>
+                      <TableHead className="text-xs">Type</TableHead>
+                      <TableHead className="text-xs">Item & Category</TableHead>
+                      <TableHead className="text-xs">Warehouse</TableHead>
+                      <TableHead className="text-xs text-right">Quantity</TableHead>
+                      <TableHead className="text-xs text-right">Unit Cost</TableHead>
+                      <TableHead className="text-xs text-right">Total Valuation</TableHead>
+                      <TableHead className="text-xs">Accounting Status</TableHead>
+                      <TableHead className="text-xs">GL Journal Entry</TableHead>
+                      <TableHead className="text-xs text-right">Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {inventoryLoading ? (
+                      <TableRow>
+                        <TableCell colSpan={10} className="text-center py-8 text-muted-foreground text-xs">
+                          <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2 text-primary" />
+                          Loading inventory movements...
+                        </TableCell>
+                      </TableRow>
+                    ) : inventoryMovements.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={10} className="text-center py-8 text-muted-foreground text-xs">
+                          No inventory stock movements found matching filter criteria.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      inventoryMovements.map((mov) => {
+                        const isPosted = mov.accounting_status === "posted";
+                        const isPending = mov.accounting_status === "pending";
+                        const isNotRequired = mov.accounting_status === "not_required";
+                        const isReversed = mov.accounting_status === "reversed";
+
+                        return (
+                          <TableRow key={mov.id} className="hover:bg-muted/30">
+                            <TableCell className="text-xs font-mono">
+                              <span className="font-semibold text-primary">#{mov.id}</span>
+                              <span className="block text-[10px] text-muted-foreground">
+                                {mov.created_at ? new Date(mov.created_at).toLocaleDateString() : ""}
+                              </span>
+                            </TableCell>
+
+                            <TableCell className="text-xs">
+                              {mov.movement_type === "IN" ? (
+                                <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[10px] gap-1 font-mono">
+                                  <ArrowDownRight className="h-3 w-3" /> IN
+                                </Badge>
+                              ) : mov.movement_type === "OUT" ? (
+                                <Badge variant="outline" className="bg-blue-500/10 text-blue-600 border-blue-500/20 text-[10px] gap-1 font-mono">
+                                  <ArrowUpRight className="h-3 w-3" /> OUT
+                                </Badge>
+                              ) : (
+                                <Badge variant="outline" className="bg-purple-500/10 text-purple-600 border-purple-500/20 text-[10px] gap-1 font-mono">
+                                  <Scale className="h-3 w-3" /> ADJUST
+                                </Badge>
+                              )}
+                              <span className="block text-[10px] text-muted-foreground capitalize mt-0.5">
+                                {mov.event_subtype ? mov.event_subtype.replace("_", " ") : mov.reference}
+                              </span>
+                            </TableCell>
+
+                            <TableCell className="text-xs">
+                              <span className="font-semibold text-foreground">{mov.item_name}</span>
+                              <span className="block text-[10px] text-muted-foreground capitalize">
+                                {mov.item_category ? mov.item_category.replace("_", " ") : "Item"}
+                              </span>
+                            </TableCell>
+
+                            <TableCell className="text-xs text-muted-foreground">
+                              {mov.warehouse_name}
+                            </TableCell>
+
+                            <TableCell className="text-xs font-mono text-right font-medium">
+                              {mov.quantity > 0 ? `+${mov.quantity}` : mov.quantity} {mov.unit}
+                            </TableCell>
+
+                            <TableCell className="text-xs font-mono text-right text-muted-foreground">
+                              ${(mov.unit_cost || 0).toFixed(2)}
+                            </TableCell>
+
+                            <TableCell className="text-xs font-mono text-right font-semibold text-foreground">
+                              ${(mov.valuation_amount || 0).toFixed(2)}
+                            </TableCell>
+
+                            <TableCell className="text-xs">
+                              {isPosted ? (
+                                <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[10px] gap-1">
+                                  <CheckCircle2 className="h-3 w-3" /> Posted
+                                </Badge>
+                              ) : isPending ? (
+                                <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-amber-500/20 text-[10px] gap-1">
+                                  <Clock className="h-3 w-3" /> Pending
+                                </Badge>
+                              ) : isReversed ? (
+                                <Badge variant="outline" className="bg-rose-500/10 text-rose-600 border-rose-500/20 text-[10px] gap-1">
+                                  <Undo2 className="h-3 w-3" /> Reversed
+                                </Badge>
+                              ) : (
+                                <Badge variant="outline" className="bg-muted text-muted-foreground border-border text-[10px]">
+                                  Not Required
+                                </Badge>
+                              )}
+                            </TableCell>
+
+                            <TableCell className="text-xs font-mono">
+                              {mov.journal_entry_number ? (
+                                <span className="font-semibold text-primary bg-primary/10 px-1.5 py-0.5 rounded text-[11px]">
+                                  {mov.journal_entry_number}
+                                </span>
+                              ) : (
+                                <span className="text-muted-foreground text-[11px]">—</span>
+                              )}
+                            </TableCell>
+
+                            <TableCell className="text-xs text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                {isPending ? (
+                                  <Button
+                                    size="sm"
+                                    onClick={() => handleOpenInventoryPreview(mov)}
+                                    className="h-7 text-xs gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs"
+                                  >
+                                    <Sparkles className="h-3 w-3" />
+                                    Preview & Post
+                                  </Button>
+                                ) : isPosted ? (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => handleOpenInventoryReverse(mov)}
+                                    className="h-7 text-xs gap-1.5 text-rose-600 hover:text-rose-700 hover:bg-rose-50 border-rose-200"
+                                  >
+                                    <Undo2 className="h-3 w-3" />
+                                    Reverse
+                                  </Button>
+                                ) : (
+                                  <span className="text-[11px] text-muted-foreground">—</span>
+                                )}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </Card>
+          </div>
+        )}
+
         {/* TAB 12: SETTINGS */}
         {activeTab === "settings" && (
           <div className="max-w-2xl space-y-6">
@@ -6596,6 +7124,352 @@ export default function Accounting() {
               >
                 <Undo2 className="h-4 w-4" />
                 {purchasePostingLoading ? "Reversing..." : "Confirm Reversal"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* DIALOG: INVENTORY MOVEMENT ACCOUNTING PREVIEW & POST */}
+        <Dialog open={isInventoryPreviewModalOpen} onOpenChange={setIsInventoryPreviewModalOpen}>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-primary" />
+                Inventory Accounting Impact Preview
+              </DialogTitle>
+              <DialogDescription>
+                Review prospective double-entry journal lines before posting inventory movement to the General Ledger.
+              </DialogDescription>
+            </DialogHeader>
+
+            {inventoryPreviewLoading ? (
+              <div className="py-12 flex flex-col items-center justify-center text-muted-foreground">
+                <RefreshCw className="h-8 w-8 animate-spin text-primary mb-3" />
+                <p className="text-sm">Generating prospective inventory journal...</p>
+              </div>
+            ) : inventoryPreviewData ? (
+              <div className="space-y-4">
+                {/* Movement summary cards */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-muted/30 p-3 rounded-lg border border-border/60 text-xs">
+                  <div>
+                    <span className="text-muted-foreground block">Movement:</span>
+                    <span className="font-mono font-semibold text-primary">#{inventoryPreviewData.movement_id} ({inventoryPreviewData.movement_type})</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Item:</span>
+                    <span className="font-semibold truncate block">{inventoryPreviewData.item_name}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Quantity:</span>
+                    <span className="font-semibold font-mono">{inventoryPreviewData.quantity}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Valuation:</span>
+                    <span className="font-semibold text-foreground font-mono">${(inventoryPreviewData.valuation_amount || 0).toFixed(2)}</span>
+                  </div>
+                </div>
+
+                {/* Optional Configuration: Accounts & Unit Cost */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-card border border-border/60 rounded-lg">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Unit Cost Override ($)</Label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={inventoryPostForm.unit_cost_override}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setInventoryPostForm({ ...inventoryPostForm, unit_cost_override: val });
+                        handleUpdateInventoryPreview(inventoryPostForm.inventory_account_id, inventoryPostForm.offset_account_id, val);
+                      }}
+                      placeholder="0.00"
+                      className="h-8 text-xs font-mono"
+                    />
+                    <p className="text-[10px] text-muted-foreground">
+                      Method: {inventoryPreviewData.costing_method?.toUpperCase()}
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Inventory Asset Account</Label>
+                    <Select
+                      value={inventoryPostForm.inventory_account_id || "default"}
+                      onValueChange={(val) => {
+                        const accId = val === "default" ? "" : val;
+                        setInventoryPostForm({ ...inventoryPostForm, inventory_account_id: accId });
+                        handleUpdateInventoryPreview(accId, inventoryPostForm.offset_account_id, inventoryPostForm.unit_cost_override);
+                      }}
+                    >
+                      <SelectTrigger className="h-8 text-xs">
+                        <SelectValue placeholder="Default (1210 / 1230)" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="default">Default Asset Account</SelectItem>
+                        {accounts
+                          .filter((a) => !a.is_header && a.account_type_category === "asset")
+                          .map((a) => (
+                            <SelectItem key={a.id} value={String(a.id)}>
+                              {a.code} - {a.name}
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-[10px] text-muted-foreground">
+                      Leaf inventory asset account
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Offset / Clearing Account</Label>
+                    <Select
+                      value={inventoryPostForm.offset_account_id || "default"}
+                      onValueChange={(val) => {
+                        const accId = val === "default" ? "" : val;
+                        setInventoryPostForm({ ...inventoryPostForm, offset_account_id: accId });
+                        handleUpdateInventoryPreview(inventoryPostForm.inventory_account_id, accId, inventoryPostForm.unit_cost_override);
+                      }}
+                    >
+                      <SelectTrigger className="h-8 text-xs">
+                        <SelectValue placeholder="Default (COGS / Clearing)" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="default">Default Offset Account</SelectItem>
+                        {accounts
+                          .filter((a) => !a.is_header && (a.account_type_category === "liability" || a.account_type_category === "expense"))
+                          .map((a) => (
+                            <SelectItem key={a.id} value={String(a.id)}>
+                              {a.code} - {a.name}
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-[10px] text-muted-foreground">
+                      Clearing or Expense account
+                    </p>
+                  </div>
+                </div>
+
+                {/* Prospective Lines Table */}
+                <div className="rounded-md border border-border/60 overflow-hidden">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/40">
+                        <TableHead className="text-xs">Account</TableHead>
+                        <TableHead className="text-xs">Category</TableHead>
+                        <TableHead className="text-xs text-right">Debit ($)</TableHead>
+                        <TableHead className="text-xs text-right">Credit ($)</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {inventoryPreviewData.lines.map((line: any, idx: number) => (
+                        <TableRow key={idx}>
+                          <TableCell className="text-xs">
+                            <span className="font-mono font-semibold text-primary mr-1.5">{line.account_code}</span>
+                            <span>{line.account_name}</span>
+                          </TableCell>
+                          <TableCell className="text-xs capitalize">
+                            <Badge variant="outline" className="text-[10px]">
+                              {line.category}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="font-mono text-xs text-right font-medium text-emerald-600 dark:text-emerald-400">
+                            {line.debit > 0 ? `$${line.debit.toFixed(2)}` : "—"}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs text-right font-medium text-foreground">
+                            {line.credit > 0 ? `$${line.credit.toFixed(2)}` : "—"}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                {/* Equilibrium Banner */}
+                <div className="flex items-center justify-between p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-xs">
+                  <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-semibold">
+                    <CheckCircle2 className="h-4 w-4" />
+                    Double-Entry Equilibrium Verified
+                  </div>
+                  <div className="flex items-center gap-4 font-mono">
+                    <span>
+                      Total Dr: <strong className="text-foreground">${inventoryPreviewData.total_debit?.toFixed(2)}</strong>
+                    </span>
+                    <span>
+                      Total Cr: <strong className="text-foreground">${inventoryPreviewData.total_credit?.toFixed(2)}</strong>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setIsInventoryPreviewModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={handleConfirmInventoryPost}
+                disabled={inventoryPostingLoading || !inventoryPreviewData?.is_balanced}
+                className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                {inventoryPostingLoading ? "Posting..." : "Confirm & Post to General Ledger"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* DIALOG: INVENTORY MOVEMENT REVERSAL */}
+        <Dialog open={isInventoryReverseModalOpen} onOpenChange={setIsInventoryReverseModalOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-rose-600">
+                <Undo2 className="h-5 w-5" />
+                Reverse Inventory Accounting
+              </DialogTitle>
+              <DialogDescription>
+                Creates an atomic reversing journal entry in the General Ledger that cancels out the financial impact of this stock movement.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4 py-2">
+              <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-xs space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Movement #:</span>
+                  <span className="font-mono font-semibold">#{selectedMovementForReverse?.id}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Item:</span>
+                  <span className="font-semibold">{selectedMovementForReverse?.item_name}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Posted Journal:</span>
+                  <span className="font-mono font-semibold text-primary">
+                    {selectedMovementForReverse?.journal_entry_number || "-"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="inventory_reverse_reason" className="text-xs">Reason for Reversal</Label>
+                <Input
+                  id="inventory_reverse_reason"
+                  placeholder="e.g., Physical count discrepancy correction"
+                  value={inventoryReverseReason}
+                  onChange={(e) => setInventoryReverseReason(e.target.value)}
+                  className="text-xs"
+                />
+              </div>
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setIsInventoryReverseModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={handleConfirmInventoryReverse}
+                disabled={inventoryPostingLoading}
+                className="gap-1.5"
+              >
+                <Undo2 className="h-4 w-4" />
+                {inventoryPostingLoading ? "Reversing..." : "Confirm Reversal"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* DIALOG: INVENTORY REVALUATION */}
+        <Dialog open={isRevaluationModalOpen} onOpenChange={setIsRevaluationModalOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Scale className="h-5 w-5 text-primary" />
+                Inventory Revaluation
+              </DialogTitle>
+              <DialogDescription>
+                Record standard cost revaluation or market adjustment across current on-hand stock with immediate delta General Ledger posting.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4 py-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs">Select Inventory Item *</Label>
+                <Select
+                  value={revaluationForm.item_id}
+                  onValueChange={(val) => setRevaluationForm({ ...revaluationForm, item_id: val })}
+                >
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue placeholder="Choose an item..." />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-56">
+                    {itemList.map((it: any) => (
+                      <SelectItem key={it.id} value={String(it.id)}>
+                        {it.name} (Current Cost: ${(Number(it.purchase_cost) || 0).toFixed(2)})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs">Warehouse (Optional)</Label>
+                <Select
+                  value={revaluationForm.warehouse_id || "all"}
+                  onValueChange={(val) => setRevaluationForm({ ...revaluationForm, warehouse_id: val === "all" ? "" : val })}
+                >
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue placeholder="All Warehouses (Global Stock)" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Warehouses (Global Stock)</SelectItem>
+                    {warehouseList.map((wh: any) => (
+                      <SelectItem key={wh.id} value={String(wh.id)}>
+                        {wh.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs">New Unit Cost ($) *</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  placeholder="0.00"
+                  value={revaluationForm.new_unit_cost}
+                  onChange={(e) => setRevaluationForm({ ...revaluationForm, new_unit_cost: e.target.value })}
+                  className="h-8 text-xs font-mono"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs">Business Reason / Justification</Label>
+                <Input
+                  placeholder="e.g. Annual standard cost adjustment / index revaluation"
+                  value={revaluationForm.reason}
+                  onChange={(e) => setRevaluationForm({ ...revaluationForm, reason: e.target.value })}
+                  className="h-8 text-xs"
+                />
+              </div>
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setIsRevaluationModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={handleConfirmRevaluation}
+                disabled={revaluationLoading || !revaluationForm.item_id || !revaluationForm.new_unit_cost}
+                className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                {revaluationLoading ? "Posting Revaluation..." : "Post Revaluation"}
               </Button>
             </DialogFooter>
           </DialogContent>

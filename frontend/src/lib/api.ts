@@ -680,6 +680,54 @@ export const reversePurchaseBillAccounting = (
     data?: { reason?: string }
 ) => api.post(`/api/accounting/purchases/${billId}/reverse/`, data || {});
 
+// ==========================================
+// Blueprint #14 — Inventory-to-Accounting
+// ==========================================
+export const getInventoryAccountingSummary = (params?: { as_of_date?: string }) =>
+    api.get('/api/accounting/inventory/summary/', { params });
+
+export const getInventoryAccountingMovements = (params?: {
+    search?: string;
+    movement_type?: string;
+    status?: string;
+}) => api.get('/api/accounting/inventory/movements/', { params });
+
+export const getInventoryAccountingPreview = (
+    movementId: number | string,
+    data?: {
+        inventory_account_id?: number | string;
+        offset_account_id?: number | string;
+        unit_cost_override?: number | string;
+    }
+) => api.post(`/api/accounting/inventory/${movementId}/preview/`, data || {});
+
+export const postInventoryMovementToAccounting = (
+    movementId: number | string,
+    data?: {
+        inventory_account_id?: number | string;
+        offset_account_id?: number | string;
+        unit_cost_override?: number | string;
+        transaction_date?: string;
+    }
+) => api.post(`/api/accounting/inventory/${movementId}/post/`, data || {});
+
+export const reverseInventoryMovementAccounting = (
+    movementId: number | string,
+    data?: { reason?: string }
+) => api.post(`/api/accounting/inventory/${movementId}/reverse/`, data || {});
+
+export const postInventoryRevaluation = (data: {
+    item_id: number | string;
+    warehouse_id?: number | string;
+    new_unit_cost: number | string;
+    reason?: string;
+    transaction_date?: string;
+}) => api.post('/api/accounting/inventory/revalue/', data);
+
+export const getInventoryAccountingSettings = () =>
+    api.get('/api/accounting/inventory/settings/');
+
+
 
 
 
