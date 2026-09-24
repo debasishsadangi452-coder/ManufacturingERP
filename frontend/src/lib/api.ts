@@ -425,6 +425,7 @@ export const getDigitalTwin = () => api.get('/api/ai/digital-twin/');
 // Phase 1 — Accounting Foundation Endpoints
 // ==========================================
 export const getAccountingSummary = () => api.get('/api/accounting/summary/');
+export const getERPContext = () => api.get('/api/accounting/erp-context/');
 
 // Fiscal Years
 export const getFiscalYears = (params?: any) => api.get('/api/accounting/fiscal-years/', { params });
