@@ -44,6 +44,7 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   UserCheck,
+  CreditCard,
 } from "lucide-react";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -90,9 +91,15 @@ import {
   postInvoiceToAR,
   recordARPayment,
   getCustomerARStatement,
+  getAPSummary,
+  getAPAgingReport,
+  getAPBills,
+  postBillToAP,
+  recordAPPayment,
+  getVendorAPStatement,
 } from "@/lib/api";
 
-type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "settings";
+type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "payables" | "settings";
 
 const CATEGORY_COLORS: Record<string, string> = {
   asset: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
@@ -842,11 +849,165 @@ export default function Accounting() {
     }
   };
 
+  // ==========================================
+  // Blueprint #11 — Accounts Payable State & Handlers
+  // ==========================================
+  const [apSummary, setApSummary] = useState<any>(null);
+  const [apAging, setApAging] = useState<any>(null);
+  const [apBills, setApBills] = useState<any[]>([]);
+  const [apLoading, setApLoading] = useState(false);
+  const [apSubTab, setApSubTab] = useState<"bills" | "aging">("bills");
+  const [apStatusFilter, setApStatusFilter] = useState<string>("all");
+  const [apSearchQuery, setApSearchQuery] = useState("");
+  const [selectedVendorStatement, setSelectedVendorStatement] = useState<any>(null);
+  const [isVendorStatementOpen, setIsVendorStatementOpen] = useState(false);
+  const [vendorStatementLoading, setVendorStatementLoading] = useState(false);
+
+  // AP Payment Modal State
+  const [isApPaymentModalOpen, setIsApPaymentModalOpen] = useState(false);
+  const [apPaymentSubmitting, setApPaymentSubmitting] = useState(false);
+  const [apPaymentForm, setApPaymentForm] = useState({
+    vendor_id: "",
+    vendor_name: "",
+    bill_id: "",
+    bill_number: "",
+    amount: "",
+    max_amount: 0,
+    payment_date: new Date().toISOString().split("T")[0],
+    method: "bank_transfer",
+    reference: "",
+    bank_account_id: "",
+  });
+
+  const [postingBillId, setPostingBillId] = useState<number | null>(null);
+
+  const fetchAPData = async () => {
+    setApLoading(true);
+    try {
+      const [sumRes, agingRes, billsRes] = await Promise.all([
+        getAPSummary(),
+        getAPAgingReport(),
+        getAPBills({
+          status: apStatusFilter !== "all" ? apStatusFilter : undefined,
+          search: apSearchQuery || undefined,
+        }),
+      ]);
+      setApSummary(sumRes.data);
+      setApAging(agingRes.data);
+      setApBills(billsRes.data);
+    } catch (err: any) {
+      toast.error("Failed to load Accounts Payable data", { description: err.message });
+    } finally {
+      setApLoading(false);
+    }
+  };
+
+  const handlePostBillToAP = async (billId: number) => {
+    setPostingBillId(billId);
+    try {
+      const res = await postBillToAP({ bill_id: billId });
+      toast.success(res.data.message || `Bill #${billId} posted to General Ledger!`, {
+        description: `Journal Entry: ${res.data.journal_entry_number}`,
+      });
+      fetchAPData();
+    } catch (err: any) {
+      const msg = err.response?.data?.error || err.message;
+      toast.error("Failed to post bill to General Ledger", {
+        description: typeof msg === "string" ? msg : JSON.stringify(msg),
+      });
+    } finally {
+      setPostingBillId(null);
+    }
+  };
+
+  const handleOpenApPaymentModal = (bill?: any) => {
+    if (bill) {
+      setApPaymentForm({
+        vendor_id: String(bill.vendor_id),
+        vendor_name: bill.vendor_name,
+        bill_id: String(bill.id),
+        bill_number: bill.bill_number,
+        amount: parseFloat(bill.balance_due || "0").toFixed(2),
+        max_amount: parseFloat(bill.balance_due || "0"),
+        payment_date: new Date().toISOString().split("T")[0],
+        method: "bank_transfer",
+        reference: "",
+        bank_account_id: "",
+      });
+    } else {
+      setApPaymentForm({
+        vendor_id: "",
+        vendor_name: "",
+        bill_id: "",
+        bill_number: "",
+        amount: "",
+        max_amount: 0,
+        payment_date: new Date().toISOString().split("T")[0],
+        method: "bank_transfer",
+        reference: "",
+        bank_account_id: "",
+      });
+    }
+    setIsApPaymentModalOpen(true);
+  };
+
+  const handleRecordApPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!apPaymentForm.vendor_id || !apPaymentForm.amount || parseFloat(apPaymentForm.amount) <= 0) {
+      toast.error("Please specify vendor and valid payment amount.");
+      return;
+    }
+    setApPaymentSubmitting(true);
+    try {
+      const payload: any = {
+        vendor_id: parseInt(apPaymentForm.vendor_id),
+        amount: apPaymentForm.amount,
+        payment_date: apPaymentForm.payment_date,
+        method: apPaymentForm.method,
+        reference: apPaymentForm.reference || undefined,
+        bank_account_id: apPaymentForm.bank_account_id ? parseInt(apPaymentForm.bank_account_id) : undefined,
+      };
+      if (apPaymentForm.bill_id) {
+        payload.bill_id = parseInt(apPaymentForm.bill_id);
+      }
+      const res = await recordAPPayment(payload);
+      toast.success("Vendor payment posted successfully!", {
+        description: `Journal Entry: ${res.data.journal_entry_number}`,
+      });
+      setIsApPaymentModalOpen(false);
+      fetchAPData();
+    } catch (err: any) {
+      const msg = err.response?.data?.error || err.message;
+      toast.error("Failed to record vendor payment", {
+        description: typeof msg === "string" ? msg : JSON.stringify(msg),
+      });
+    } finally {
+      setApPaymentSubmitting(false);
+    }
+  };
+
+  const handleOpenVendorStatement = async (vendorId: number) => {
+    setVendorStatementLoading(true);
+    setIsVendorStatementOpen(true);
+    try {
+      const res = await getVendorAPStatement(vendorId);
+      setSelectedVendorStatement(res.data);
+    } catch (err: any) {
+      toast.error("Failed to fetch vendor statement", { description: err.message });
+      setIsVendorStatementOpen(false);
+    } finally {
+      setVendorStatementLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (activeTab === "receivables") {
       fetchARData();
     }
-  }, [activeTab, arStatusFilter, arSearchQuery]);
+    if (activeTab === "payables") {
+      fetchAPData();
+    }
+  }, [activeTab, arStatusFilter, arSearchQuery, apStatusFilter, apSearchQuery]);
 
 
   // Filtered accounts for table view
@@ -927,6 +1088,7 @@ export default function Accounting() {
             { id: "journals", label: "Journal Entries", icon: ReceiptText },
             { id: "general_ledger", label: "General Ledger", icon: BookText },
             { id: "receivables", label: "Accounts Receivable", icon: BadgeDollarSign },
+            { id: "payables", label: "Accounts Payable", icon: CreditCard },
             { id: "settings", label: "Accounting Settings", icon: Sliders },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -3429,7 +3591,486 @@ export default function Accounting() {
           </div>
         )}
 
-        {/* TAB 9: SETTINGS */}
+        {/* TAB 9: ACCOUNTS PAYABLE (Blueprint #11) */}
+        {activeTab === "payables" && (
+          <div className="space-y-6">
+            {/* Header & Quick Action Bar */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-card p-4 rounded-xl border border-border/60 shadow-sm">
+              <div>
+                <h2 className="text-lg font-bold tracking-tight text-foreground flex items-center gap-2">
+                  <CreditCard className="h-5 w-5 text-primary" />
+                  Accounts Payable (AP) Subledger
+                </h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Track vendor obligations, monitor deterministic aging buckets, record disbursements, and post directly to the General Ledger.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={fetchAPData}
+                  disabled={apLoading}
+                  className="gap-1.5"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${apLoading ? "animate-spin" : ""}`} />
+                  Refresh
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => handleOpenApPaymentModal()}
+                  className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Record Payment
+                </Button>
+              </div>
+            </div>
+
+            {/* KPI Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+              {/* Total Payables */}
+              <Card className="border border-border/60 shadow-sm bg-card">
+                <CardHeader className="p-4 pb-2">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-xs font-medium text-muted-foreground">Total Payables</CardTitle>
+                    <CreditCard className="h-4 w-4 text-primary" />
+                  </div>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold font-mono text-foreground">
+                    ${parseFloat(apSummary?.total_payables || "0").toFixed(2)}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1">
+                    <span className="font-semibold text-foreground">{apSummary?.bill_counts?.total_open || 0}</span> open / partial bills
+                  </p>
+                </CardContent>
+              </Card>
+
+              {/* Current / Not Due */}
+              <Card className="border border-border/60 shadow-sm bg-card">
+                <CardHeader className="p-4 pb-2">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-xs font-medium text-muted-foreground">Current (Not Due)</CardTitle>
+                    <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                  </div>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                    ${parseFloat(apSummary?.current_balance || "0").toFixed(2)}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    Due date within normal terms
+                  </p>
+                </CardContent>
+              </Card>
+
+              {/* Total Overdue */}
+              <Card className="border border-border/60 shadow-sm bg-card">
+                <CardHeader className="p-4 pb-2">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-xs font-medium text-muted-foreground">Total Overdue</CardTitle>
+                    <Clock className="h-4 w-4 text-amber-500" />
+                  </div>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">
+                    ${parseFloat(apSummary?.overdue_balance || "0").toFixed(2)}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    Past contractual payment due date
+                  </p>
+                </CardContent>
+              </Card>
+
+              {/* Critical Overdue (90+ Days) */}
+              <Card className="border border-border/60 shadow-sm bg-card">
+                <CardHeader className="p-4 pb-2">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-xs font-medium text-muted-foreground">90+ Days Critical</CardTitle>
+                    <AlertTriangle className="h-4 w-4 text-rose-500" />
+                  </div>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold font-mono text-rose-600 dark:text-rose-400">
+                    ${parseFloat(apSummary?.critical_90_plus || "0").toFixed(2)}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    Requires immediate vendor management
+                  </p>
+                </CardContent>
+              </Card>
+
+              {/* Paid This Month */}
+              <Card className="border border-border/60 shadow-sm bg-card">
+                <CardHeader className="p-4 pb-2">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-xs font-medium text-muted-foreground">Paid This Month</CardTitle>
+                    <ArrowDownRight className="h-4 w-4 text-emerald-500" />
+                  </div>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                    ${parseFloat(apSummary?.paid_this_month || "0").toFixed(2)}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    <span className="font-semibold text-foreground">{apSummary?.bill_counts?.paid_this_month || 0}</span> bills settled
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Sub-tab Navigation and Filter Controls */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
+              <div className="flex items-center gap-1.5 p-1 bg-muted/40 rounded-lg border border-border/60 w-fit">
+                <button
+                  onClick={() => setApSubTab("bills")}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
+                    apSubTab === "bills"
+                      ? "bg-card text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  Vendor Bills ({apBills.length})
+                </button>
+                <button
+                  onClick={() => setApSubTab("aging")}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
+                    apSubTab === "aging"
+                      ? "bg-card text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  Aging Report ({apAging?.vendors?.length || 0} Vendors)
+                </button>
+              </div>
+
+              {apSubTab === "bills" && (
+                <div className="flex items-center gap-2">
+                  <div className="relative w-48 sm:w-60">
+                    <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                    <Input
+                      placeholder="Search vendor or bill..."
+                      value={apSearchQuery}
+                      onChange={(e) => setApSearchQuery(e.target.value)}
+                      className="pl-8 text-xs h-8"
+                    />
+                  </div>
+
+                  <Select value={apStatusFilter} onValueChange={setApStatusFilter}>
+                    <SelectTrigger className="w-32 h-8 text-xs">
+                      <SelectValue placeholder="All Status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Bills</SelectItem>
+                      <SelectItem value="open">Open</SelectItem>
+                      <SelectItem value="partial">Partially Paid</SelectItem>
+                      <SelectItem value="overdue">Overdue Only</SelectItem>
+                      <SelectItem value="paid">Paid</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+            </div>
+
+            {/* VIEW 1: VENDOR BILLS TABLE */}
+            {apSubTab === "bills" && (
+              <Card className="border border-border/60 shadow-sm overflow-hidden">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/40 text-[11px] uppercase tracking-wider">
+                      <TableHead className="w-[120px]">Bill #</TableHead>
+                      <TableHead>Vendor</TableHead>
+                      <TableHead>Bill Date</TableHead>
+                      <TableHead>Due Date</TableHead>
+                      <TableHead className="text-right">Original</TableHead>
+                      <TableHead className="text-right">Paid</TableHead>
+                      <TableHead className="text-right">Balance Due</TableHead>
+                      <TableHead>Aging</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>GL Posting</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {apLoading ? (
+                      <TableRow>
+                        <TableCell colSpan={11} className="py-12 text-center text-muted-foreground">
+                          <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-primary" />
+                          <p className="text-xs">Loading Accounts Payable bills...</p>
+                        </TableCell>
+                      </TableRow>
+                    ) : apBills.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={11} className="py-12 text-center text-muted-foreground">
+                          <CreditCard className="h-8 w-8 mx-auto mb-2 opacity-40" />
+                          <p className="text-sm font-medium text-foreground">No Payables Found</p>
+                          <p className="text-xs mt-1">No vendor bills match the current filters.</p>
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      apBills.map((b: any) => {
+                        const bal = parseFloat(b.balance_due || "0");
+                        return (
+                          <TableRow key={b.id} className="hover:bg-muted/20 text-xs transition-colors">
+                            <TableCell className="font-mono font-bold text-foreground">
+                              {b.bill_number}
+                              {b.purchase_order_id && (
+                                <div className="text-[10px] text-muted-foreground font-normal">
+                                  PO #{b.purchase_order_id}
+                                </div>
+                              )}
+                            </TableCell>
+                            <TableCell className="font-medium text-foreground">
+                              {b.vendor_name}
+                            </TableCell>
+                            <TableCell className="text-muted-foreground font-mono text-[11px]">
+                              {b.bill_date}
+                            </TableCell>
+                            <TableCell className="font-mono text-[11px]">
+                              {b.due_date}
+                              {b.is_overdue && (
+                                <span className="block text-[10px] font-semibold text-rose-500">
+                                  {b.days_overdue}d overdue
+                                </span>
+                              )}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs text-right font-medium">
+                              ${parseFloat(b.total_amount).toFixed(2)}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs text-right text-emerald-600 dark:text-emerald-400">
+                              ${parseFloat(b.amount_paid || "0").toFixed(2)}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs text-right font-bold text-foreground">
+                              ${bal.toFixed(2)}
+                            </TableCell>
+                            <TableCell>
+                              <Badge
+                                variant="outline"
+                                className={`text-[10px] font-mono capitalize ${
+                                  b.aging_bucket === "current"
+                                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                                    : b.aging_bucket === "1_30"
+                                    ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                                    : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30 font-semibold"
+                                }`}
+                              >
+                                {b.aging_bucket_label}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <Badge
+                                variant={
+                                  b.status === "paid"
+                                    ? "default"
+                                    : b.status === "partial"
+                                    ? "secondary"
+                                    : "outline"
+                                }
+                                className={`text-[10px] capitalize font-semibold ${
+                                  b.status === "paid"
+                                    ? "bg-emerald-600 text-white hover:bg-emerald-600"
+                                    : b.status === "partial"
+                                    ? "bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30"
+                                    : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                                }`}
+                              >
+                                {b.status === "partial" ? "Partially Paid" : b.status}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              {b.is_posted_to_gl ? (
+                                <Badge variant="secondary" className="text-[10px] font-mono bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20">
+                                  <CheckCheck className="h-3 w-3 mr-1" />
+                                  {b.journal_entry_number || "Posted"}
+                                </Badge>
+                              ) : (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handlePostBillToAP(b.id)}
+                                  disabled={postingBillId === b.id}
+                                  className="h-6 text-[10px] px-2 gap-1 border-primary/40 text-primary hover:bg-primary/10"
+                                >
+                                  {postingBillId === b.id ? (
+                                    <RefreshCw className="h-2.5 w-2.5 animate-spin" />
+                                  ) : (
+                                    <FilePlus2 className="h-2.5 w-2.5" />
+                                  )}
+                                  Post to GL
+                                </Button>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                {bal > 0 && (
+                                  <Button
+                                    size="sm"
+                                    onClick={() => handleOpenApPaymentModal(b)}
+                                    className="h-6 text-[10px] px-2 gap-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+                                  >
+                                    <BadgeDollarSign className="h-2.5 w-2.5" />
+                                    Pay
+                                  </Button>
+                                )}
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => handleOpenVendorStatement(b.vendor_id)}
+                                  className="h-6 text-[10px] px-2 gap-1 text-muted-foreground hover:text-foreground"
+                                >
+                                  <ReceiptText className="h-2.5 w-2.5" />
+                                  Statement
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+              </Card>
+            )}
+
+            {/* VIEW 2: AGING REPORT BREAKDOWN */}
+            {apSubTab === "aging" && (
+              <Card className="border border-border/60 shadow-sm overflow-hidden">
+                <CardHeader className="p-4 border-b border-border/60 bg-muted/20">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="text-sm font-bold text-foreground">
+                        Payables Aging Breakdown (As of {apAging?.as_of_date || "Today"})
+                      </CardTitle>
+                      <CardDescription className="text-xs mt-0.5">
+                        Deterministic breakdown of vendor obligations categorized by contract due dates.
+                      </CardDescription>
+                    </div>
+                  </div>
+                </CardHeader>
+
+                {/* Aging Total Bar */}
+                {(() => {
+                  const total = parseFloat(apSummary?.total_payables || "0");
+                  const current = parseFloat(apSummary?.aging_buckets?.current || "0");
+                  const d1_30 = parseFloat(apSummary?.aging_buckets?.days_1_30 || "0");
+                  const d31_60 = parseFloat(apSummary?.aging_buckets?.days_31_60 || "0");
+                  const d61_90 = parseFloat(apSummary?.aging_buckets?.days_61_90 || "0");
+                  const d90_plus = parseFloat(apSummary?.aging_buckets?.days_90_plus || "0");
+
+                  return (
+                    <div className="p-4 border-b border-border/60 bg-card">
+                      <div className="text-xs text-muted-foreground mb-2 flex items-center justify-between">
+                        <span>Aging Distribution (% of Total ${total.toFixed(2)})</span>
+                        <span className="font-mono text-foreground font-semibold">
+                          Overdue: ${parseFloat(apSummary?.overdue_balance || "0").toFixed(2)}
+                        </span>
+                      </div>
+                      <div className="h-3 w-full bg-muted rounded-full overflow-hidden flex">
+                        {total > 0 ? (
+                          <>
+                            <div style={{ width: `${(current / total) * 100}%` }} className="bg-emerald-500" title={`Current: $${current.toFixed(2)}`} />
+                            <div style={{ width: `${(d1_30 / total) * 100}%` }} className="bg-sky-500" title={`1–30 Days: $${d1_30.toFixed(2)}`} />
+                            <div style={{ width: `${(d31_60 / total) * 100}%` }} className="bg-amber-500" title={`31–60 Days: $${d31_60.toFixed(2)}`} />
+                            <div style={{ width: `${(d61_90 / total) * 100}%` }} className="bg-orange-500" title={`61–90 Days: $${d61_90.toFixed(2)}`} />
+                            <div style={{ width: `${(d90_plus / total) * 100}%` }} className="bg-rose-500" title={`90+ Days: $${d90_plus.toFixed(2)}`} />
+                          </>
+                        ) : (
+                          <div className="w-full bg-emerald-500/20 text-[9px] text-center text-muted-foreground flex items-center justify-center">
+                            Zero outstanding payables
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Vendor-by-Vendor Aging Table */}
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/40 text-[11px] uppercase tracking-wider">
+                      <TableHead>Vendor</TableHead>
+                      <TableHead>Terms</TableHead>
+                      <TableHead className="text-right">Total Balance</TableHead>
+                      <TableHead className="text-right text-emerald-600 dark:text-emerald-400">Current</TableHead>
+                      <TableHead className="text-right text-sky-600 dark:text-sky-400">1–30 Days</TableHead>
+                      <TableHead className="text-right text-amber-600 dark:text-amber-400">31–60 Days</TableHead>
+                      <TableHead className="text-right text-orange-600 dark:text-orange-400">61–90 Days</TableHead>
+                      <TableHead className="text-right text-rose-600 dark:text-rose-400">90+ Days</TableHead>
+                      <TableHead className="text-right">Overdue</TableHead>
+                      <TableHead className="text-right">Statement</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {!apAging?.vendors || apAging.vendors.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={10} className="py-8 text-center text-muted-foreground text-xs">
+                          No open balances found for any vendor.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      apAging.vendors.map((v: any) => {
+                        const overdue = parseFloat(v.overdue_balance || "0");
+                        return (
+                          <TableRow key={v.vendor_id} className="hover:bg-muted/20 text-xs transition-colors">
+                            <TableCell className="font-semibold text-foreground">
+                              {v.vendor_name}
+                              <div className="text-[10px] text-muted-foreground font-normal">
+                                {v.category || "Supplier"}
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-muted-foreground text-[11px]">
+                              {v.payment_terms}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs text-right font-bold text-foreground">
+                              ${parseFloat(v.total_balance || "0").toFixed(2)}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs text-right text-emerald-600 dark:text-emerald-400">
+                              ${parseFloat(v.current || "0").toFixed(2)}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs text-right text-sky-600 dark:text-sky-400">
+                              ${parseFloat(v.days_1_30 || "0").toFixed(2)}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs text-right text-amber-600 dark:text-amber-400">
+                              ${parseFloat(v.days_31_60 || "0").toFixed(2)}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs text-right text-orange-600 dark:text-orange-400">
+                              ${parseFloat(v.days_61_90 || "0").toFixed(2)}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs text-right text-rose-600 dark:text-rose-400 font-semibold">
+                              ${parseFloat(v.days_90_plus || "0").toFixed(2)}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs text-right">
+                              <span className={overdue > 0 ? "font-bold text-amber-600 dark:text-amber-400" : "text-muted-foreground"}>
+                                ${overdue.toFixed(2)}
+                              </span>
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleOpenVendorStatement(v.vendor_id)}
+                                  className="h-7 text-[11px] px-2.5 gap-1"
+                                >
+                                  <ReceiptText className="h-3 w-3" />
+                                  View Statement
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+              </Card>
+            )}
+          </div>
+        )}
+
+        {/* TAB 10: SETTINGS */}
         {activeTab === "settings" && (
           <div className="max-w-2xl space-y-6">
             <Card className="border border-border/60">
@@ -4320,6 +4961,319 @@ export default function Accounting() {
 
             <DialogFooter className="p-4 border-t border-border/70 bg-muted/20">
               <Button type="button" variant="outline" onClick={() => setIsStatementOpen(false)}>
+                Close Statement
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* DIALOG: RECORD VENDOR PAYMENT & ALLOCATION */}
+        <Dialog open={isApPaymentModalOpen} onOpenChange={setIsApPaymentModalOpen}>
+          <DialogContent className="sm:max-w-[500px]">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-base">
+                <CreditCard className="h-5 w-5 text-primary" />
+                Record Vendor Payment & Allocate
+              </DialogTitle>
+              <DialogDescription>
+                Posts an atomic double-entry transaction: <strong>Debit Accounts Payable</strong> and <strong>Credit Bank/Cash</strong>.
+              </DialogDescription>
+            </DialogHeader>
+
+            <form onSubmit={handleRecordApPayment} className="space-y-4 pt-2">
+              {apPaymentForm.bill_id ? (
+                <div className="p-3 rounded-lg border border-border/70 bg-muted/30 space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">Target Vendor:</span>
+                    <span className="font-semibold text-foreground">{apPaymentForm.vendor_name}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">Allocating to Bill:</span>
+                    <span className="font-mono font-semibold text-primary">{apPaymentForm.bill_number}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">Outstanding Balance Due:</span>
+                    <span className="font-mono font-bold text-foreground">${apPaymentForm.max_amount.toFixed(2)}</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <Label htmlFor="ap_pmt_vendor">Vendor *</Label>
+                  <Select
+                    value={apPaymentForm.vendor_id}
+                    onValueChange={(val) => {
+                      const v = apAging?.vendors?.find((vend: any) => String(vend.vendor_id) === val);
+                      setApPaymentForm({
+                        ...apPaymentForm,
+                        vendor_id: val,
+                        vendor_name: v?.vendor_name || "",
+                        amount: v?.total_balance ? parseFloat(v.total_balance).toFixed(2) : "",
+                        max_amount: v?.total_balance ? parseFloat(v.total_balance) : 0,
+                      });
+                    }}
+                  >
+                    <SelectTrigger id="ap_pmt_vendor">
+                      <SelectValue placeholder="Select vendor to disburse..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {apAging?.vendors?.map((v: any) => (
+                        <SelectItem key={v.vendor_id} value={String(v.vendor_id)}>
+                          {v.vendor_name} — Bal: ${parseFloat(v.total_balance).toFixed(2)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="ap_pmt_amount">Payment Amount ($) *</Label>
+                  <Input
+                    id="ap_pmt_amount"
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    max={apPaymentForm.max_amount > 0 ? apPaymentForm.max_amount : undefined}
+                    placeholder="0.00"
+                    value={apPaymentForm.amount}
+                    onChange={(e) => setApPaymentForm({ ...apPaymentForm, amount: e.target.value })}
+                    required
+                  />
+                  {apPaymentForm.max_amount > 0 && (
+                    <p className="text-[10px] text-muted-foreground">
+                      Max: ${apPaymentForm.max_amount.toFixed(2)}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="ap_pmt_date">Disbursement Date *</Label>
+                  <Input
+                    id="ap_pmt_date"
+                    type="date"
+                    value={apPaymentForm.payment_date}
+                    onChange={(e) => setApPaymentForm({ ...apPaymentForm, payment_date: e.target.value })}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="ap_pmt_method">Payment Method</Label>
+                  <Select
+                    value={apPaymentForm.method}
+                    onValueChange={(val) => setApPaymentForm({ ...apPaymentForm, method: val })}
+                  >
+                    <SelectTrigger id="ap_pmt_method">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="bank_transfer">Bank Transfer (Wire/ACH)</SelectItem>
+                      <SelectItem value="cheque">Cheque</SelectItem>
+                      <SelectItem value="card">Commercial Card</SelectItem>
+                      <SelectItem value="cash">Petty Cash</SelectItem>
+                      <SelectItem value="upi">UPI / Instant</SelectItem>
+                      <SelectItem value="other">Other</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="ap_pmt_ref">Reference / Check #</Label>
+                  <Input
+                    id="ap_pmt_ref"
+                    placeholder="e.g. CHK-1002, WIRE-991"
+                    value={apPaymentForm.reference}
+                    onChange={(e) => setApPaymentForm({ ...apPaymentForm, reference: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="ap_pmt_bank">Disbursement Account (Cash & Bank)</Label>
+                <Select
+                  value={apPaymentForm.bank_account_id}
+                  onValueChange={(val) => setApPaymentForm({ ...apPaymentForm, bank_account_id: val })}
+                >
+                  <SelectTrigger id="ap_pmt_bank">
+                    <SelectValue placeholder="Default Operating Bank (1010)" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {accounts
+                      .filter((acc) => acc.account_type_category === "asset" && acc.is_active && !acc.is_header)
+                      .map((acc) => (
+                        <SelectItem key={acc.id} value={String(acc.id)}>
+                          {acc.code} - {acc.name}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Double Entry Banner Preview */}
+              <div className="p-3 bg-muted/40 rounded-lg border border-border/80 text-[11px] space-y-1">
+                <div className="font-semibold text-foreground flex items-center justify-between">
+                  <span>Double-Entry Posting Plan:</span>
+                  <Badge variant="outline" className="text-[9px]">Atomic</Badge>
+                </div>
+                <div className="flex justify-between text-muted-foreground font-mono">
+                  <span>DEBIT Accounts Payable (2010):</span>
+                  <span className="text-foreground font-bold">
+                    ${parseFloat(apPaymentForm.amount || "0").toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex justify-between text-muted-foreground font-mono">
+                  <span>CREDIT Operating Bank/Cash:</span>
+                  <span className="text-foreground font-bold">
+                    ${parseFloat(apPaymentForm.amount || "0").toFixed(2)}
+                  </span>
+                </div>
+              </div>
+
+              <DialogFooter className="pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsApPaymentModalOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={apPaymentSubmitting}
+                  className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  {apPaymentSubmitting ? "Recording..." : "Record & Post Payment"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        {/* DIALOG: VENDOR AP STATEMENT */}
+        <Dialog open={isVendorStatementOpen} onOpenChange={setIsVendorStatementOpen}>
+          <DialogContent className="sm:max-w-[750px] max-h-[85vh] flex flex-col p-0 overflow-hidden">
+            <DialogHeader className="p-6 pb-2 border-b border-border/70">
+              <div className="flex items-center justify-between">
+                <div>
+                  <DialogTitle className="text-base flex items-center gap-2">
+                    <ReceiptText className="h-5 w-5 text-primary" />
+                    Vendor Payable Statement
+                  </DialogTitle>
+                  <DialogDescription className="text-xs mt-0.5">
+                    Chronological audit ledger of all vendor bills, disbursements, and running balance.
+                  </DialogDescription>
+                </div>
+              </div>
+            </DialogHeader>
+
+            <div className="p-6 space-y-4 overflow-y-auto flex-1">
+              {vendorStatementLoading ? (
+                <div className="py-12 text-center text-muted-foreground">
+                  <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-primary" />
+                  <p className="text-xs">Generating Vendor Statement...</p>
+                </div>
+              ) : selectedVendorStatement ? (
+                <>
+                  {/* Vendor Information & Summary Cards */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="p-3 rounded-lg border border-border/60 bg-muted/20">
+                      <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">Vendor Profile</p>
+                      <p className="text-sm font-bold text-foreground mt-0.5">{selectedVendorStatement.vendor?.name}</p>
+                      <p className="text-xs text-muted-foreground font-mono">{selectedVendorStatement.vendor?.email || selectedVendorStatement.vendor?.phone || "No contact"}</p>
+                      <Badge variant="outline" className="text-[9px] mt-1.5">
+                        Terms: {selectedVendorStatement.vendor?.payment_terms}
+                      </Badge>
+                    </div>
+
+                    <div className="p-3 rounded-lg border border-border/60 bg-muted/20">
+                      <p className="text-[10px] text-muted-foreground font-semibold uppercase tracking-wider">Billed & Disbursed</p>
+                      <div className="flex justify-between items-center mt-1 text-xs">
+                        <span className="text-muted-foreground">Total Billed:</span>
+                        <span className="font-mono font-bold text-foreground">
+                          ${parseFloat(selectedVendorStatement.summary?.total_billed || "0").toFixed(2)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between items-center text-xs mt-0.5">
+                        <span className="text-muted-foreground">Total Paid:</span>
+                        <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                          ${parseFloat(selectedVendorStatement.summary?.total_paid || "0").toFixed(2)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-lg border border-primary/30 bg-primary/5">
+                      <p className="text-[10px] text-primary font-semibold uppercase tracking-wider">Current Balance Due</p>
+                      <p className="text-xl font-bold font-mono text-primary mt-1">
+                        ${parseFloat(selectedVendorStatement.summary?.ending_balance || "0").toFixed(2)}
+                      </p>
+                      <p className="text-[10px] text-muted-foreground mt-0.5">
+                        Overdue: ${parseFloat(selectedVendorStatement.summary?.aging?.total_overdue || "0").toFixed(2)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Chronological Statement Table */}
+                  <div className="border border-border/60 rounded-lg overflow-hidden">
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="bg-muted/40 text-[11px] uppercase tracking-wider">
+                          <TableHead>Date</TableHead>
+                          <TableHead>Document</TableHead>
+                          <TableHead>Reference / Memo</TableHead>
+                          <TableHead className="text-right">Debit (Paid)</TableHead>
+                          <TableHead className="text-right">Credit (Billed)</TableHead>
+                          <TableHead className="text-right">Running Balance</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {selectedVendorStatement.transactions?.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={6} className="py-6 text-center text-muted-foreground text-xs">
+                              No transactions found in this period.
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                          selectedVendorStatement.transactions?.map((tx: any, idx: number) => (
+                            <TableRow key={idx} className="hover:bg-muted/20 text-xs">
+                              <TableCell className="font-mono text-[11px] text-muted-foreground">
+                                {tx.date}
+                              </TableCell>
+                              <TableCell>
+                                <span className="font-mono font-semibold text-foreground">
+                                  {tx.document_number}
+                                </span>
+                                <Badge variant="outline" className="text-[9px] ml-1.5 capitalize">
+                                  {tx.type}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="text-muted-foreground text-xs max-w-[200px] truncate">
+                                {tx.description}
+                              </TableCell>
+                              <TableCell className="font-mono text-xs text-right text-emerald-600 dark:text-emerald-400">
+                                {parseFloat(tx.debit) > 0 ? `$${parseFloat(tx.debit).toFixed(2)}` : "—"}
+                              </TableCell>
+                              <TableCell className="font-mono text-xs text-right text-foreground font-medium">
+                                {parseFloat(tx.credit) > 0 ? `$${parseFloat(tx.credit).toFixed(2)}` : "—"}
+                              </TableCell>
+                              <TableCell className="font-mono text-xs text-right font-bold text-foreground">
+                                ${parseFloat(tx.running_balance).toFixed(2)}
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        )}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </>
+              ) : null}
+            </div>
+
+            <DialogFooter className="p-4 border-t border-border/70 bg-muted/20">
+              <Button type="button" variant="outline" onClick={() => setIsVendorStatementOpen(false)}>
                 Close Statement
               </Button>
             </DialogFooter>
