@@ -88,3 +88,15 @@ This needs the backend follow-up (`/api/accounting/auto-posting/`). `npm run bui
   - Prices are edited inline (Enter saves, Esc cancels). Items without a price are marked "Not set".
 - `lib/api.ts`: `getPriceList`, `updateSellingPrice`. The vendor-price client functions already existed and are now used.
 - Invoices already generated keep their prices. Any invoice generated after a price change uses the new price, including invoices for orders placed before the change.
+
+## Follow-up: Scheduled purchase orders UI
+
+- `components/procurement/ScheduledOrdersPanel.tsx` (new):
+  - Lists schedules with their order date, ingredient, quantity, vendor (or "Best price"), repeat, status and last result.
+  - Each schedule can be edited, placed now or cancelled.
+  - The **Schedule order** form has ingredient, quantity, date, vendor (optional), repeat and notes.
+- The panel appears in two places:
+  - **AI Automation → Scheduled Orders.** This replaces the old "Autonomous Orders" placeholder, which was browser-only and never had data. The page's KPI tile now counts active schedules.
+  - **Procurement → Scheduled** (new tab), because Store users, who do the purchasing, can't open the AI page.
+- Users without procurement rights see a short "available to Store and Admin users" message instead of an error.
+- `lib/api.ts`: scheduled-order client functions.

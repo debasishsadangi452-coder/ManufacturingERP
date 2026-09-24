@@ -41,12 +41,14 @@ import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { useAI } from "@/contexts/AIContext";
+import { useQuery } from "@tanstack/react-query";
+import { getScheduledOrders } from "@/lib/api";
+import { ScheduledOrdersPanel } from "@/components/procurement/ScheduledOrdersPanel";
 import { toast } from "sonner";
 
 export default function AIAutomation() {
   const {
     notifications = [],
-    autoOrders = [],
     insights = [],
     aiEnabled,
     autoOrderEnabled,
@@ -55,10 +57,15 @@ export default function AIAutomation() {
     markAsRead,
     markAllAsRead,
     clearNotification,
-    confirmAutoOrder,
-    cancelAutoOrder,
   } = useAI();
 
+  // Active scheduled purchase orders (shared with the panel's query cache).
+  const { data: scheduledOrders = [] } = useQuery({
+    queryKey: ["scheduled-orders"],
+    queryFn: async () => (await getScheduledOrders()).data,
+    retry: false,
+  });
+  const scheduledCount = scheduledOrders.filter((o: any) => o.status === "scheduled").length;
   const [activeTab, setActiveTab] = useState<"overview" | "notifications" | "orders" | "predictions" | "decisions">("overview");
 
   const notificationTypeConfig: Record<string, { icon: any, color: string }> = {
@@ -67,13 +74,6 @@ export default function AIAutomation() {
     info: { icon: Bell, color: "text-blue-500 bg-blue-500/10 border-blue-500/20" },
     success: { icon: CheckCircle, color: "text-emerald-500 bg-emerald-500/10 border-emerald-500/20" },
     "auto-order": { icon: ShoppingCart, color: "text-indigo-500 bg-indigo-500/10 border-indigo-500/20" },
-  };
-
-  const orderStatusConfig: Record<string, { label: string, color: string }> = {
-    pending: { label: "Pending Approval", color: "bg-amber-500/20 text-amber-500" },
-    confirmed: { label: "Confirmed", color: "bg-emerald-500/20 text-emerald-500" },
-    shipped: { label: "Shipped", color: "bg-blue-500/20 text-blue-500" },
-    delivered: { label: "Delivered", color: "bg-emerald-500/20 text-emerald-500" },
   };
 
   const aiModules = [
@@ -161,7 +161,7 @@ export default function AIAutomation() {
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {[
             { label: "AI Predictions", value: 1472, icon: Sparkles, trend: "+12.4%", trendUp: true },
-            { label: "Autonomous Cycles", value: autoOrders.length, icon: Cpu, trend: "Optimal", trendColor: "text-blue-500" },
+            { label: "Scheduled Orders", value: scheduledCount, icon: Cpu, trend: "Auto-placed on date", trendColor: "text-blue-500" },
             { label: "Operational Yield", value: "$42.1K", icon: DollarSign, trend: "Saved", trendColor: "text-emerald-500" },
             { label: "AI Latency", value: "14ms", icon: Activity, trend: "Sub-zero", trendColor: "text-blue-500" },
           ].map((stat, index) => (
@@ -197,7 +197,7 @@ export default function AIAutomation() {
               {[
                 { id: "overview", label: "Intelligence Grid", icon: Layers },
                 { id: "notifications", label: `Notifications (${notifications.filter(n => !n.read).length})`, icon: Bell },
-                { id: "orders", label: "Autonomous Orders", icon: ShoppingCart },
+                { id: "orders", label: "Scheduled Orders", icon: ShoppingCart },
                 { id: "predictions", label: "AI Forecasts", icon: TrendingUp },
                 { id: "decisions", label: "Strategic Decisions", icon: Target },
               ].map((tab) => (
@@ -309,55 +309,7 @@ export default function AIAutomation() {
 
           {activeTab === "orders" && (
             <motion.div key="orders" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-               <Card variant="glass" className="overflow-hidden border-none shadow-none">
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
-                      <thead>
-                        <tr className="bg-slate-50/50 dark:bg-slate-900/50 border-b border-blue-50 dark:border-blue-900/10">
-                          <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400">Order ID</th>
-                          <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400">Operational SKU</th>
-                          <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400">Quantity</th>
-                          <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400">Intelligence</th>
-                          <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400">Status</th>
-                          <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400 text-right">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-blue-50 dark:divide-blue-900/10">
-                        {autoOrders.map((o: any) => (
-                          <tr key={o.id} className="hover:bg-blue-50/20 dark:hover:bg-blue-900/10 transition-colors">
-                            <td className="px-6 py-5 font-semibold text-xs text-blue-600">{o.id}</td>
-                            <td className="px-6 py-5">
-                               <div className="space-y-0.5">
-                                  <p className="text-sm font-semibold text-slate-900 dark:text-white uppercase tracking-tight">{o.itemName}</p>
-                                  <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">{o.itemId}</p>
-                               </div>
-                            </td>
-                            <td className="px-6 py-5 text-sm font-semibold">{o.quantity.toLocaleString()}</td>
-                            <td className="px-6 py-5">
-                               <Badge variant={o.triggeredBy === "ai" ? "glass" : "outline"} className="text-[9px] h-5 font-semibold uppercase">
-                                  {o.triggeredBy === "ai" && <Bot className="mr-1 h-3 w-3" />}
-                                  {o.triggeredBy}
-                               </Badge>
-                            </td>
-                            <td className="px-6 py-5">
-                               <Badge className={cn("text-[9px] h-5 font-semibold uppercase", orderStatusConfig[o.status]?.color)}>
-                                  {orderStatusConfig[o.status]?.label || o.status}
-                               </Badge>
-                            </td>
-                            <td className="px-6 py-5 text-right">
-                               {o.status === "pending" && (
-                                 <div className="flex justify-end gap-2">
-                                    <Button size="sm" className="h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[9px] uppercase tracking-widest" onClick={() => confirmAutoOrder(o.id)}>Confirm</Button>
-                                    <Button size="sm" className="h-8 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[9px] uppercase tracking-widest" onClick={() => cancelAutoOrder(o.id)}>Abort</Button>
-                                 </div>
-                               )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-               </Card>
+               <ScheduledOrdersPanel />
             </motion.div>
           )}
 

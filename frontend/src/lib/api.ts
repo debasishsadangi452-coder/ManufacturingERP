@@ -224,6 +224,16 @@ export const createVendorPrice = (data: any) => api.post('/api/procurement/vendo
 export const updateVendorPrice = (id: number, data: any) => api.patch(`/api/procurement/vendor-prices/${id}/`, data);
 export const deleteVendorPrice = (id: number) => api.delete(`/api/procurement/vendor-prices/${id}/`);
 
+// Scheduled purchase orders (placed automatically on their date)
+export const getScheduledOrders = (params?: { status?: string }) =>
+    api.get('/api/procurement/scheduled-orders/', { params });
+export const createScheduledOrder = (data: any) => api.post('/api/procurement/scheduled-orders/', data);
+export const updateScheduledOrder = (id: number, data: any) =>
+    api.patch(`/api/procurement/scheduled-orders/${id}/`, data);
+export const cancelScheduledOrder = (id: number) => api.delete(`/api/procurement/scheduled-orders/${id}/`);
+export const placeScheduledOrderNow = (id: number) =>
+    api.post(`/api/procurement/scheduled-orders/${id}/place_now/`);
+
 // Quality
 export const getQualityChecks = () => api.get('/api/quality/quality-checks/');
 export const createQualityCheck = (data: any) => api.post('/api/quality/quality-checks/', data);

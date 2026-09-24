@@ -66,6 +66,7 @@ import api, {
   deleteVendorPrice,
 } from "@/lib/api";
 import { EmailEditor } from "@/components/procurement/EmailEditor";
+import { ScheduledOrdersPanel } from "@/components/procurement/ScheduledOrdersPanel";
 
 const statusConfig: Record<string, { label: string; color: string }> = {
   draft:     { label: "Draft",     color: "bg-slate-100 text-slate-500 border-slate-200" },
@@ -88,7 +89,7 @@ export default function Procurement() {
   const canModify = user?.role === "admin" || user?.role === "store";
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeTab, setActiveTab] = useState<"orders" | "history" | "mail" | "vendors" | "prices">("orders");
+  const [activeTab, setActiveTab] = useState<"orders" | "history" | "mail" | "vendors" | "prices" | "scheduled">("orders");
   // Mail Center filters
   const [mailStatusFilter, setMailStatusFilter] = useState<"all" | "draft" | "sent">("all");
   const [mailVendorFilter, setMailVendorFilter] = useState<string>("all");
@@ -711,6 +712,7 @@ export default function Procurement() {
                 { id: "mail", label: "Mail Center", icon: Mail, count: draftCount },
                 { id: "vendors", label: "Vendors", icon: Building2, count: null },
                 { id: "prices", label: "Catalog", icon: Tag, count: null },
+                { id: "scheduled", label: "Scheduled", icon: Clock, count: null },
               ] as const).map((tab) => (
                 <button
                   key={tab.id}
@@ -744,7 +746,7 @@ export default function Procurement() {
               <Button size="sm" onClick={() => setShowAddVendorModal(true)} className="h-8 text-xs gap-1.5 bg-primary hover:bg-primary/90">
                 <Plus className="h-3.5 w-3.5" /> Add Vendor
               </Button>
-            ) : activeTab === "prices" || activeTab === "history" || activeTab === "mail" ? null : (
+            ) : activeTab === "prices" || activeTab === "history" || activeTab === "mail" || activeTab === "scheduled" ? null : (
               <Button size="sm" onClick={() => setShowNewOrderModal(true)} className="h-8 text-xs gap-1.5 bg-primary hover:bg-primary/90">
                 <Plus className="h-3.5 w-3.5" /> New PO
               </Button>
@@ -1172,6 +1174,8 @@ export default function Procurement() {
             ))}
           </div>
         )}
+
+        {activeTab === "scheduled" && <ScheduledOrdersPanel />}
 
         {/* ── CATALOG / PRICES TAB (per-item cost, vendor-independent) ── */}
         {activeTab === "prices" && (
