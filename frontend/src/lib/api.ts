@@ -645,6 +645,42 @@ export const reverseSalesInvoiceAccounting = (
     data?: { reason?: string }
 ) => api.post(`/api/accounting/sales/${invoiceId}/reverse/`, data || {});
 
+// ==========================================
+// Blueprint #13 — Purchase-to-Accounting
+// ==========================================
+export const getPurchaseAccountingSummary = (params?: { as_of_date?: string }) =>
+    api.get('/api/accounting/purchases/summary/', { params });
+
+export const getPurchaseAccountingBills = (params?: {
+    search?: string;
+    status?: string;
+    posted?: string;
+}) => api.get('/api/accounting/purchases/bills/', { params });
+
+export const getPurchaseAccountingPreview = (
+    billId: number | string,
+    data?: {
+        expense_account_id?: number | string;
+        tax_account_id?: number | string;
+        tax_amount?: number | string;
+    }
+) => api.post(`/api/accounting/purchases/${billId}/preview/`, data || {});
+
+export const postPurchaseBillToAccounting = (
+    billId: number | string,
+    data?: {
+        expense_account_id?: number | string;
+        tax_account_id?: number | string;
+        tax_amount?: number | string;
+    }
+) => api.post(`/api/accounting/purchases/${billId}/post/`, data || {});
+
+export const reversePurchaseBillAccounting = (
+    billId: number | string,
+    data?: { reason?: string }
+) => api.post(`/api/accounting/purchases/${billId}/reverse/`, data || {});
+
+
 
 
 

@@ -102,9 +102,14 @@ import {
   getSalesAccountingPreview,
   postSalesInvoiceToAccounting,
   reverseSalesInvoiceAccounting,
+  getPurchaseAccountingSummary,
+  getPurchaseAccountingBills,
+  getPurchaseAccountingPreview,
+  postPurchaseBillToAccounting,
+  reversePurchaseBillAccounting,
 } from "@/lib/api";
 
-type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "payables" | "sales" | "settings";
+type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "payables" | "sales" | "purchases" | "settings";
 
 const CATEGORY_COLORS: Record<string, string> = {
   asset: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
@@ -1130,6 +1135,131 @@ export default function Accounting() {
     }
   };
 
+  // ==========================================
+  // Blueprint #13 — Purchase-to-Accounting State & Handlers
+  // ==========================================
+  const [purchasesSummary, setPurchasesSummary] = useState<any>(null);
+  const [purchasesBills, setPurchasesBills] = useState<any[]>([]);
+  const [purchasesLoading, setPurchasesLoading] = useState(false);
+  const [purchasesSearchQuery, setPurchasesSearchQuery] = useState("");
+  const [purchasesStatusFilter, setPurchasesStatusFilter] = useState("all");
+  const [purchasesPostedFilter, setPurchasesPostedFilter] = useState("all");
+  const [isPurchasePreviewModalOpen, setIsPurchasePreviewModalOpen] = useState(false);
+  const [purchasePreviewData, setPurchasePreviewData] = useState<any>(null);
+  const [purchasePreviewLoading, setPurchasePreviewLoading] = useState(false);
+  const [selectedBillForPost, setSelectedBillForPost] = useState<any>(null);
+  const [purchasePostForm, setPurchasePostForm] = useState({
+    tax_amount: "0.00",
+    expense_account_id: "",
+  });
+  const [isPurchaseReverseModalOpen, setIsPurchaseReverseModalOpen] = useState(false);
+  const [selectedBillForReverse, setSelectedBillForReverse] = useState<any>(null);
+  const [purchaseReverseReason, setPurchaseReverseReason] = useState("");
+  const [purchasePostingLoading, setPurchasePostingLoading] = useState(false);
+
+  const fetchPurchasesData = async () => {
+    setPurchasesLoading(true);
+    try {
+      const [sumRes, billRes] = await Promise.all([
+        getPurchaseAccountingSummary(),
+        getPurchaseAccountingBills({
+          search: purchasesSearchQuery || undefined,
+          status: purchasesStatusFilter !== "all" ? purchasesStatusFilter : undefined,
+          posted: purchasesPostedFilter !== "all" ? purchasesPostedFilter : undefined,
+        }),
+      ]);
+      setPurchasesSummary(sumRes.data);
+      setPurchasesBills(billRes.data);
+    } catch (err: any) {
+      console.error("Failed to load purchase accounting data:", err);
+      toast.error("Failed to load purchase accounting data", { description: err.response?.data?.error || err.message });
+    } finally {
+      setPurchasesLoading(false);
+    }
+  };
+
+  const handleOpenPurchasePreview = async (bill: any) => {
+    setSelectedBillForPost(bill);
+    setPurchasePostForm({
+      tax_amount: "0.00",
+      expense_account_id: "",
+    });
+    setPurchasePreviewLoading(true);
+    setIsPurchasePreviewModalOpen(true);
+    try {
+      const res = await getPurchaseAccountingPreview(bill.id, { tax_amount: "0.00" });
+      setPurchasePreviewData(res.data);
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || "Failed to generate accounting preview");
+      setIsPurchasePreviewModalOpen(false);
+    } finally {
+      setPurchasePreviewLoading(false);
+    }
+  };
+
+  const handleUpdatePurchasePreview = async (taxAmt: string, expAccId: string) => {
+    if (!selectedBillForPost) return;
+    try {
+      const res = await getPurchaseAccountingPreview(selectedBillForPost.id, {
+        tax_amount: taxAmt || "0.00",
+        expense_account_id: expAccId || undefined,
+      });
+      setPurchasePreviewData(res.data);
+    } catch (err: any) {
+      console.error("Purchase preview error:", err);
+    }
+  };
+
+  const handleConfirmPurchasePost = async () => {
+    if (!selectedBillForPost) return;
+    setPurchasePostingLoading(true);
+    try {
+      const res = await postPurchaseBillToAccounting(selectedBillForPost.id, {
+        tax_amount: purchasePostForm.tax_amount || "0.00",
+        expense_account_id: purchasePostForm.expense_account_id || undefined,
+      });
+      toast.success(res.data?.message || "Purchase bill posted to General Ledger & AP!");
+      setIsPurchasePreviewModalOpen(false);
+      setSelectedBillForPost(null);
+      fetchPurchasesData();
+      fetchData(); // Refresh summary & journals
+    } catch (err: any) {
+      toast.error("Failed to post purchase bill to accounting", {
+        description: err.response?.data?.error || err.message
+      });
+    } finally {
+      setPurchasePostingLoading(false);
+    }
+  };
+
+  const handleOpenPurchaseReverse = (bill: any) => {
+    setSelectedBillForReverse(bill);
+    setPurchaseReverseReason("");
+    setIsPurchaseReverseModalOpen(true);
+  };
+
+  const handleConfirmPurchaseReverse = async () => {
+    if (!selectedBillForReverse) return;
+    setPurchasePostingLoading(true);
+    try {
+      const res = await reversePurchaseBillAccounting(selectedBillForReverse.id, {
+        reason: purchaseReverseReason,
+      });
+      toast.success(res.data?.message || "Purchase bill reversed successfully");
+      setIsPurchaseReverseModalOpen(false);
+      setSelectedBillForReverse(null);
+      setPurchaseReverseReason("");
+      fetchPurchasesData();
+      fetchData();
+    } catch (err: any) {
+      toast.error("Failed to reverse purchase bill", {
+        description: err.response?.data?.error || err.message
+      });
+    } finally {
+      setPurchasePostingLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (activeTab === "receivables") {
       fetchARData();
@@ -1140,7 +1270,10 @@ export default function Accounting() {
     if (activeTab === "sales") {
       fetchSalesData();
     }
-  }, [activeTab, arStatusFilter, arSearchQuery, apStatusFilter, apSearchQuery, salesStatusFilter, salesPostedFilter, salesSearchQuery]);
+    if (activeTab === "purchases") {
+      fetchPurchasesData();
+    }
+  }, [activeTab, arStatusFilter, arSearchQuery, apStatusFilter, apSearchQuery, salesStatusFilter, salesPostedFilter, salesSearchQuery, purchasesStatusFilter, purchasesPostedFilter, purchasesSearchQuery]);
 
 
   // Filtered accounts for table view
@@ -1223,6 +1356,7 @@ export default function Accounting() {
             { id: "receivables", label: "Accounts Receivable", icon: BadgeDollarSign },
             { id: "payables", label: "Accounts Payable", icon: CreditCard },
             { id: "sales", label: "Sales-to-Accounting", icon: TrendingUp },
+            { id: "purchases", label: "Purchase-to-Accounting", icon: ShoppingCart },
             { id: "settings", label: "Accounting Settings", icon: Sliders },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -4498,6 +4632,301 @@ export default function Accounting() {
           </div>
         )}
 
+        {/* Blueprint #13 — Purchase-to-Accounting Tab */}
+        {activeTab === "purchases" && (
+          <div className="space-y-6">
+            {/* Header info */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <h3 className="text-lg font-semibold flex items-center gap-2">
+                  <ShoppingCart className="h-5 w-5 text-primary" />
+                  Purchase-to-Accounting Subledger
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Synchronizes vendor bills, procurement costs, raw materials inventory/expense, and input tax into the Double-Entry Engine & General Ledger.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={fetchPurchasesData}
+                  disabled={purchasesLoading}
+                  className="gap-1.5 shadow-sm"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${purchasesLoading ? "animate-spin" : ""}`} />
+                  Refresh
+                </Button>
+              </div>
+            </div>
+
+            {/* KPI Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+              <Card className="border border-border/60 bg-card/60 backdrop-blur-sm">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-xs font-medium flex items-center justify-between">
+                    <span>Total Purchase Bills</span>
+                    <ReceiptText className="h-4 w-4 text-primary opacity-80" />
+                  </CardDescription>
+                  <CardTitle className="text-2xl font-bold tracking-tight">
+                    ${(purchasesSummary?.total_bills_amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <p className="text-xs text-muted-foreground">
+                    <span className="font-semibold text-foreground">{purchasesSummary?.total_bills_count || 0}</span> total bills created
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-emerald-500/20 bg-emerald-500/5 backdrop-blur-sm">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-xs font-medium text-emerald-600 dark:text-emerald-400 flex items-center justify-between">
+                    <span>Posted to GL</span>
+                    <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                  </CardDescription>
+                  <CardTitle className="text-2xl font-bold tracking-tight text-emerald-700 dark:text-emerald-300">
+                    ${(purchasesSummary?.posted_bills_amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <p className="text-xs text-emerald-600/80 dark:text-emerald-400/80">
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-300">{purchasesSummary?.posted_bills_count || 0}</span> bills recognized
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-amber-500/20 bg-amber-500/5 backdrop-blur-sm">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-xs font-medium text-amber-600 dark:text-amber-400 flex items-center justify-between">
+                    <span>Unposted Bills</span>
+                    <Clock className="h-4 w-4 text-amber-500" />
+                  </CardDescription>
+                  <CardTitle className="text-2xl font-bold tracking-tight text-amber-700 dark:text-amber-300">
+                    ${(purchasesSummary?.unposted_bills_amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <p className="text-xs text-amber-600/80 dark:text-amber-400/80">
+                    <span className="font-semibold text-amber-700 dark:text-amber-300">{purchasesSummary?.unposted_bills_count || 0}</span> awaiting posting
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-rose-500/20 bg-rose-500/5 backdrop-blur-sm">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-xs font-medium text-rose-600 dark:text-rose-400 flex items-center justify-between">
+                    <span>GL Purchase/Expense</span>
+                    <Boxes className="h-4 w-4 text-rose-500" />
+                  </CardDescription>
+                  <CardTitle className="text-2xl font-bold tracking-tight text-rose-700 dark:text-rose-300">
+                    ${(purchasesSummary?.gl_purchase_expense || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <p className="text-xs text-rose-600/80 dark:text-rose-400/80">
+                    Balance in Inventory / Expense Account
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-blue-500/20 bg-blue-500/5 backdrop-blur-sm">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-xs font-medium text-blue-600 dark:text-blue-400 flex items-center justify-between">
+                    <span>GL Input Tax</span>
+                    <Scale className="h-4 w-4 text-blue-500" />
+                  </CardDescription>
+                  <CardTitle className="text-2xl font-bold tracking-tight text-blue-700 dark:text-blue-300">
+                    ${(purchasesSummary?.gl_input_tax || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <p className="text-xs text-blue-600/80 dark:text-blue-400/80">
+                    Tax asset in Account 1310
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Filter Bar */}
+            <Card className="border border-border/60">
+              <CardContent className="p-4">
+                <div className="flex flex-col md:flex-row items-center gap-3">
+                  <div className="relative flex-1 w-full">
+                    <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search by bill number, PO #, or vendor name..."
+                      value={purchasesSearchQuery}
+                      onChange={(e) => setPurchasesSearchQuery(e.target.value)}
+                      className="pl-9 h-9"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-2 w-full md:w-auto">
+                    <Select value={purchasesStatusFilter} onValueChange={setPurchasesStatusFilter}>
+                      <SelectTrigger className="w-[150px] h-9">
+                        <SelectValue placeholder="Bill Status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Statuses</SelectItem>
+                        <SelectItem value="draft">Draft</SelectItem>
+                        <SelectItem value="received">Received</SelectItem>
+                        <SelectItem value="approved">Approved</SelectItem>
+                        <SelectItem value="paid">Paid</SelectItem>
+                        <SelectItem value="cancelled">Cancelled</SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    <Select value={purchasesPostedFilter} onValueChange={setPurchasesPostedFilter}>
+                      <SelectTrigger className="w-[160px] h-9">
+                        <SelectValue placeholder="Accounting Status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Posting States</SelectItem>
+                        <SelectItem value="posted">Posted to GL</SelectItem>
+                        <SelectItem value="unposted">Not Posted</SelectItem>
+                        <SelectItem value="reversed">Reversed</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Purchase Bills Table */}
+            <Card className="border border-border/60">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/40">
+                      <TableHead className="font-semibold text-xs">Bill #</TableHead>
+                      <TableHead className="font-semibold text-xs">Purchase Order</TableHead>
+                      <TableHead className="font-semibold text-xs">Vendor</TableHead>
+                      <TableHead className="font-semibold text-xs">Bill Date</TableHead>
+                      <TableHead className="font-semibold text-xs">Due Date</TableHead>
+                      <TableHead className="font-semibold text-xs text-right">Total Amount</TableHead>
+                      <TableHead className="font-semibold text-xs text-right">Paid</TableHead>
+                      <TableHead className="font-semibold text-xs text-right">Balance Due</TableHead>
+                      <TableHead className="font-semibold text-xs text-center">Bill Status</TableHead>
+                      <TableHead className="font-semibold text-xs text-center">Accounting Status</TableHead>
+                      <TableHead className="font-semibold text-xs text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {purchasesLoading ? (
+                      <TableRow>
+                        <TableCell colSpan={11} className="h-32 text-center text-muted-foreground">
+                          <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-primary" />
+                          Loading Purchase Bills...
+                        </TableCell>
+                      </TableRow>
+                    ) : purchasesBills.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={11} className="h-32 text-center text-muted-foreground">
+                          No purchase bills found matching the selected filters.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      purchasesBills.map((bill) => {
+                        return (
+                          <TableRow key={bill.id} className="hover:bg-muted/30">
+                            <TableCell className="font-mono font-semibold text-xs text-primary">
+                              {bill.bill_number}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs text-muted-foreground">
+                              {bill.purchase_order_number || "-"}
+                            </TableCell>
+                            <TableCell className="font-medium text-xs">
+                              {bill.vendor_name}
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                              {bill.bill_date}
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                              {bill.due_date || "-"}
+                            </TableCell>
+                            <TableCell className="text-xs text-right font-medium">
+                              ${bill.total_amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </TableCell>
+                            <TableCell className="text-xs text-right text-muted-foreground">
+                              ${bill.amount_paid.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </TableCell>
+                            <TableCell className="text-xs text-right font-semibold">
+                              ${bill.balance_due.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </TableCell>
+                            <TableCell className="text-center">
+                              <Badge
+                                variant="outline"
+                                className={`text-[10px] uppercase font-semibold capitalize ${
+                                  bill.status === "paid"
+                                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
+                                    : bill.status === "received" || bill.status === "approved"
+                                    ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30"
+                                    : bill.status === "cancelled"
+                                    ? "bg-slate-500/10 text-slate-500 border-slate-500/30"
+                                    : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                                }`}
+                              >
+                                {bill.status}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-center">
+                              {bill.accounting_status === "posted" ? (
+                                <Badge className="text-[10px] font-mono bg-emerald-600 hover:bg-emerald-700 text-white gap-1 shadow-sm">
+                                  <CheckCircle2 className="h-3 w-3" />
+                                  {bill.journal_entry?.entry_number || "POSTED"}
+                                </Badge>
+                              ) : bill.accounting_status === "reversed" ? (
+                                <Badge variant="outline" className="text-[10px] font-mono text-rose-600 border-rose-300 bg-rose-50 dark:bg-rose-950/20 gap-1">
+                                  <Undo2 className="h-3 w-3" />
+                                  REVERSED
+                                </Badge>
+                              ) : bill.accounting_status === "cancelled" ? (
+                                <Badge variant="secondary" className="text-[10px]">
+                                  CANCELLED
+                                </Badge>
+                              ) : (
+                                <Badge variant="outline" className="text-[10px] font-mono text-amber-600 border-amber-300 bg-amber-50 dark:bg-amber-950/20 gap-1">
+                                  <Clock className="h-3 w-3" />
+                                  NOT POSTED
+                                </Badge>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right whitespace-nowrap">
+                              <div className="flex items-center justify-end gap-1.5">
+                                {bill.accounting_status === "not_posted" && bill.status !== "cancelled" ? (
+                                  <Button
+                                    size="sm"
+                                    onClick={() => handleOpenPurchasePreview(bill)}
+                                    className="h-7 text-xs gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
+                                  >
+                                    <Sparkles className="h-3 w-3" />
+                                    Preview & Post
+                                  </Button>
+                                ) : bill.accounting_status === "posted" ? (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => handleOpenPurchaseReverse(bill)}
+                                    className="h-7 text-xs gap-1.5 text-rose-600 hover:text-rose-700 hover:bg-rose-50 border-rose-200"
+                                  >
+                                    <Undo2 className="h-3 w-3" />
+                                    Reverse
+                                  </Button>
+                                ) : null}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </Card>
+          </div>
+        )}
+
         {/* TAB 12: SETTINGS */}
         {activeTab === "settings" && (
           <div className="max-w-2xl space-y-6">
@@ -5935,6 +6364,238 @@ export default function Accounting() {
               >
                 <Undo2 className="h-4 w-4" />
                 {salesPostingLoading ? "Reversing..." : "Confirm Reversal"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* DIALOG: PURCHASE BILL ACCOUNTING PREVIEW & POST */}
+        <Dialog open={isPurchasePreviewModalOpen} onOpenChange={setIsPurchasePreviewModalOpen}>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-primary" />
+                Purchase Accounting Impact Preview
+              </DialogTitle>
+              <DialogDescription>
+                Review prospective double-entry journal lines before posting vendor bill to General Ledger and Accounts Payable.
+              </DialogDescription>
+            </DialogHeader>
+
+            {purchasePreviewLoading ? (
+              <div className="py-12 flex flex-col items-center justify-center text-muted-foreground">
+                <RefreshCw className="h-8 w-8 animate-spin text-primary mb-3" />
+                <p className="text-sm">Generating prospective double-entry impact...</p>
+              </div>
+            ) : purchasePreviewData ? (
+              <div className="space-y-4">
+                {/* Bill summary cards */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-muted/30 p-3 rounded-lg border border-border/60 text-xs">
+                  <div>
+                    <span className="text-muted-foreground block">Bill #:</span>
+                    <span className="font-mono font-semibold text-primary">{purchasePreviewData.bill_number}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Vendor:</span>
+                    <span className="font-semibold truncate block">{purchasePreviewData.vendor_name}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Bill Date:</span>
+                    <span className="font-semibold">{purchasePreviewData.bill_date}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Total Bill:</span>
+                    <span className="font-semibold text-foreground">${purchasePreviewData.total_amount.toFixed(2)}</span>
+                  </div>
+                </div>
+
+                {/* Optional Configuration: Tax & Expense/Inventory Account */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-card border border-border/60 rounded-lg">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Input Tax / Recoverable Tax ($)</Label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      max={purchasePreviewData.total_amount}
+                      value={purchasePostForm.tax_amount}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setPurchasePostForm({ ...purchasePostForm, tax_amount: val });
+                        handleUpdatePurchasePreview(val, purchasePostForm.expense_account_id);
+                      }}
+                      placeholder="0.00"
+                      className="h-8 text-xs font-mono"
+                    />
+                    <p className="text-[10px] text-muted-foreground">
+                      Debits 1310 Input Tax Recoverable if &gt; $0.00
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Expense / Inventory Account</Label>
+                    <Select
+                      value={purchasePostForm.expense_account_id || "default"}
+                      onValueChange={(val) => {
+                        const accId = val === "default" ? "" : val;
+                        setPurchasePostForm({ ...purchasePostForm, expense_account_id: accId });
+                        handleUpdatePurchasePreview(purchasePostForm.tax_amount, accId);
+                      }}
+                    >
+                      <SelectTrigger className="h-8 text-xs">
+                        <SelectValue placeholder="Default (1210 / 5010 Material Cost)" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="default">Default: Materials / Inventory Account</SelectItem>
+                        {accounts
+                          .filter((a) => !a.is_header && (a.account_type_category === "expense" || a.account_type_category === "asset"))
+                          .map((a) => (
+                            <SelectItem key={a.id} value={String(a.id)}>
+                              {a.code} - {a.name}
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-[10px] text-muted-foreground">
+                      Target leaf expense or raw materials inventory account
+                    </p>
+                  </div>
+                </div>
+
+                {/* Prospective Lines Table */}
+                <div className="rounded-md border border-border/60 overflow-hidden">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/40">
+                        <TableHead className="text-xs">Line</TableHead>
+                        <TableHead className="text-xs">Account</TableHead>
+                        <TableHead className="text-xs">Category</TableHead>
+                        <TableHead className="text-xs text-right">Debit ($)</TableHead>
+                        <TableHead className="text-xs text-right">Credit ($)</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {purchasePreviewData.lines.map((line: any) => (
+                        <TableRow key={line.line_number}>
+                          <TableCell className="font-mono text-xs">{line.line_number}</TableCell>
+                          <TableCell className="text-xs">
+                            <span className="font-mono font-semibold text-primary mr-1.5">{line.account_code}</span>
+                            <span>{line.account_name}</span>
+                          </TableCell>
+                          <TableCell className="text-xs capitalize">
+                            <Badge variant="outline" className="text-[10px]">
+                              {line.category}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="font-mono text-xs text-right font-medium text-emerald-600 dark:text-emerald-400">
+                            {line.debit > 0 ? `$${line.debit.toFixed(2)}` : "—"}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs text-right font-medium text-foreground">
+                            {line.credit > 0 ? `$${line.credit.toFixed(2)}` : "—"}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                {/* Equilibrium Banner */}
+                <div className="flex items-center justify-between p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-xs">
+                  <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-semibold">
+                    <CheckCircle2 className="h-4 w-4" />
+                    Double-Entry Equilibrium Verified
+                  </div>
+                  <div className="flex items-center gap-4 font-mono">
+                    <span>
+                      Total Dr: <strong className="text-foreground">${purchasePreviewData.total_debit.toFixed(2)}</strong>
+                    </span>
+                    <span>
+                      Total Cr: <strong className="text-foreground">${purchasePreviewData.total_credit.toFixed(2)}</strong>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setIsPurchasePreviewModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={handleConfirmPurchasePost}
+                disabled={purchasePostingLoading || !purchasePreviewData?.is_balanced}
+                className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                {purchasePostingLoading ? "Posting..." : "Confirm & Post to General Ledger"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* DIALOG: PURCHASE BILL REVERSAL */}
+        <Dialog open={isPurchaseReverseModalOpen} onOpenChange={setIsPurchaseReverseModalOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-rose-600">
+                <Undo2 className="h-5 w-5" />
+                Reverse Purchase Bill Accounting
+              </DialogTitle>
+              <DialogDescription>
+                This action creates an atomic reversing journal entry in the General Ledger and marks the bill as cancelled/reversed.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4 py-2">
+              <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-xs space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Bill #:</span>
+                  <span className="font-mono font-semibold">{selectedBillForReverse?.bill_number}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Vendor:</span>
+                  <span className="font-semibold">{selectedBillForReverse?.vendor_name}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Bill Amount:</span>
+                  <span className="font-semibold text-foreground">
+                    ${(selectedBillForReverse?.total_amount || 0).toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Posted Journal Entry:</span>
+                  <span className="font-mono font-semibold text-primary">
+                    {selectedBillForReverse?.journal_entry?.entry_number || "-"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="purchase_reverse_reason" className="text-xs">Reason for Reversal / Cancellation</Label>
+                <Input
+                  id="purchase_reverse_reason"
+                  placeholder="e.g., Goods returned to vendor / billing adjustment"
+                  value={purchaseReverseReason}
+                  onChange={(e) => setPurchaseReverseReason(e.target.value)}
+                  className="text-xs"
+                />
+              </div>
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setIsPurchaseReverseModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={handleConfirmPurchaseReverse}
+                disabled={purchasePostingLoading}
+                className="gap-1.5"
+              >
+                <Undo2 className="h-4 w-4" />
+                {purchasePostingLoading ? "Reversing..." : "Confirm Reversal"}
               </Button>
             </DialogFooter>
           </DialogContent>
