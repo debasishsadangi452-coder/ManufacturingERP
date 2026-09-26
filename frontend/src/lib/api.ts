@@ -479,22 +479,108 @@ export const getAccountingSettings = () => api.get('/api/accounting/settings/cur
 export const updateAccountingSettings = (data: any) => api.post('/api/accounting/settings/current/', data);
 
 // ==========================================
-// Blueprint #8 — Double-Entry Journal Entries
+// Blueprint #8 & #20 — Journal Entries Enhancements
 // ==========================================
+export interface JournalEntryLineItem {
+    id?: number;
+    account: number;
+    account_code?: string;
+    account_name?: string;
+    account_category?: string;
+    line_number: number;
+    debit: string;
+    credit: string;
+    description?: string;
+    created_at?: string;
+}
+
+export interface JournalEntryAttachmentItem {
+    id: number;
+    journal_entry: number;
+    file: string;
+    file_url?: string;
+    filename: string;
+    file_size: number;
+    file_type?: string;
+    description?: string;
+    uploaded_by?: number;
+    uploaded_by_name?: string;
+    uploaded_at: string;
+}
+
+export interface JournalEntryAuditLogItem {
+    id: number;
+    journal_entry: number;
+    action: string;
+    performed_by?: number;
+    performed_by_name?: string;
+    timestamp: string;
+    details: Record<string, any>;
+    ip_address?: string;
+}
+
+export interface JournalEntryItem {
+    id: number;
+    entry_number: string;
+    entry_type: "manual" | "adjusting" | "reclassifying" | "closing" | "opening" | "reversal" | "system";
+    transaction_date: string;
+    accounting_period?: number | null;
+    accounting_period_name?: string | null;
+    reference: string;
+    description: string;
+    explanation?: string;
+    source_module: string;
+    source_id?: number | null;
+    status: "draft" | "submitted" | "approved" | "rejected" | "posted" | "reversed";
+    posted_at?: string | null;
+    posted_by?: number | null;
+    posted_by_name?: string | null;
+    submitted_at?: string | null;
+    submitted_by?: number | null;
+    submitted_by_name?: string | null;
+    approved_at?: string | null;
+    approved_by?: number | null;
+    approved_by_name?: string | null;
+    rejected_at?: string | null;
+    rejected_by?: number | null;
+    rejected_by_name?: string | null;
+    rejection_reason?: string;
+    reversed_at?: string | null;
+    reversed_by?: number | null;
+    reversed_by_name?: string | null;
+    reversal_reason?: string;
+    reversal_of?: number | null;
+    reversal_of_entry_number?: string | null;
+    created_by?: number | null;
+    created_by_name?: string | null;
+    total_debit: string;
+    total_credit: string;
+    is_balanced: boolean;
+    lines: JournalEntryLineItem[];
+    attachments?: JournalEntryAttachmentItem[];
+    audit_logs?: JournalEntryAuditLogItem[];
+    created_at: string;
+    updated_at: string;
+}
+
 export const getJournalEntries = (params?: {
     status?: string;
+    entry_type?: string;
+    source_module?: string;
     accounting_period?: number;
     search?: string;
     start_date?: string;
     end_date?: string;
-}) => api.get('/api/accounting/journal-entries/', { params });
+}) => api.get<JournalEntryItem[]>('/api/accounting/journal-entries/', { params });
 
-export const getJournalEntry = (id: number) => api.get(`/api/accounting/journal-entries/${id}/`);
+export const getJournalEntry = (id: number) => api.get<JournalEntryItem>(`/api/accounting/journal-entries/${id}/`);
 
 export const createJournalEntry = (data: {
+    entry_type?: string;
     transaction_date: string;
     reference?: string;
     description?: string;
+    explanation?: string;
     accounting_period?: number;
     lines: Array<{
         account: number;
@@ -502,22 +588,45 @@ export const createJournalEntry = (data: {
         credit: string | number;
         description?: string;
     }>;
-}) => api.post('/api/accounting/journal-entries/', data);
+}) => api.post<JournalEntryItem>('/api/accounting/journal-entries/', data);
 
 export const updateJournalEntry = (id: number, data: any) =>
-    api.patch(`/api/accounting/journal-entries/${id}/`, data);
+    api.patch<JournalEntryItem>(`/api/accounting/journal-entries/${id}/`, data);
 
 export const deleteJournalEntry = (id: number) =>
     api.delete(`/api/accounting/journal-entries/${id}/`);
 
+export const submitJournalEntry = (id: number) =>
+    api.post<JournalEntryItem>(`/api/accounting/journal-entries/${id}/submit/`);
+
+export const approveJournalEntry = (id: number) =>
+    api.post<JournalEntryItem>(`/api/accounting/journal-entries/${id}/approve/`);
+
+export const rejectJournalEntry = (id: number, data: { reason: string }) =>
+    api.post<JournalEntryItem>(`/api/accounting/journal-entries/${id}/reject/`, data);
+
+export const revertJournalEntryToDraft = (id: number) =>
+    api.post<JournalEntryItem>(`/api/accounting/journal-entries/${id}/revert-draft/`);
+
 export const postJournalEntry = (id: number) =>
-    api.post(`/api/accounting/journal-entries/${id}/post/`);
+    api.post<JournalEntryItem>(`/api/accounting/journal-entries/${id}/post/`);
 
 export const reverseJournalEntry = (id: number, data?: { reason?: string; transaction_date?: string }) =>
-    api.post(`/api/accounting/journal-entries/${id}/reverse/`, data);
+    api.post<JournalEntryItem>(`/api/accounting/journal-entries/${id}/reverse/`, data);
 
 export const validateJournalEntryBalance = (id: number) =>
     api.get(`/api/accounting/journal-entries/${id}/validate-balance/`);
+
+export const uploadJournalAttachment = (id: number, formData: FormData) =>
+    api.post<JournalEntryAttachmentItem>(`/api/accounting/journal-entries/${id}/upload-attachment/`, formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+    });
+
+export const deleteJournalAttachment = (id: number, attachmentId: number) =>
+    api.delete(`/api/accounting/journal-entries/${id}/attachments/${attachmentId}/`);
+
+export const getJournalAuditTrail = (id: number) =>
+    api.get<JournalEntryAuditLogItem[]>(`/api/accounting/journal-entries/${id}/audit-trail/`);
 
 // ==========================================
 // Blueprint #9 — General Ledger
