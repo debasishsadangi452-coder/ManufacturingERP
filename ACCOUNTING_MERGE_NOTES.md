@@ -100,3 +100,19 @@ This needs the backend follow-up (`/api/accounting/auto-posting/`). `npm run bui
   - **Procurement → Scheduled** (new tab), because Store users, who do the purchasing, can't open the AI page.
 - Users without procurement rights see a short "available to Store and Admin users" message instead of an error.
 - `lib/api.ts`: scheduled-order client functions.
+
+---
+
+# Second merge: Accounting Blueprints #13–#21 (2026-09-26/27)
+
+**Rollback point:** local tag `pre-accounting-merge-2`.
+
+- Merged `feature/accounting-13-purchase-to-accounting`, then `feature/accounting` (#14–#21).
+- New Accounting tabs: Purchase-to-Accounting, Inventory-to-Accounting, Manufacturing-to-Accounting, Expenses, Cash & Bank, Payments & Allocations and Tax Layer, plus Journal enhancements and Period Closing. There are new components in `components/accounting/`.
+- Conflicts resolved: `Accounting.tsx` (imports and tab loaders) and `api.ts` (fiscal-year functions). All of `main`'s earlier additions are kept: the auto-posting card, fiscal-year lifecycle, the `AlertTriangle` fix and the page title.
+- Fixes made while merging:
+  - **Fiscal year:** "Reopen" now asks for the reason the backend requires. The "End Year" confirmation explains that every month must be closed first and that a year-end closing entry is generated.
+  - **Manufacturing-to-Accounting (branch bug):** the preview and post sent `completed_quantity_override`, `labor_cost_override`, `overhead_cost_override` and `transaction_date`, which the backend ignores. All user overrides were therefore silently dropped. It now sends `completed_quantity`, `labor_cost`, `overhead_cost` and `accounting_date`.
+  - **Two branch type errors:** a `BankAccount` type that isn't exported, and a `reversal_entry` field missing from the type. Both are fixed. The frontend is back to the 12 old type errors in other pages, and `npm run build` passes.
+- The auto-posting rules table notes that production is posted through Manufacturing-to-Accounting.
+- `seo/crawlable-landing-pages` is still left out, because it isn't an accounting branch.

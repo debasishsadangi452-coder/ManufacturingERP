@@ -181,7 +181,7 @@ const nextFiscalYearName = (endDate: string) => {
 const AUTO_POST_RULES = [
   { event: "goods_receipt", label: "Goods received (PO)", debit: "1210 Raw Materials Inventory", credit: "2050 Goods Received Not Invoiced" },
   { event: "vendor_bill", label: "Vendor bill", debit: "2050 GRNI (1210 if not yet received)", credit: "2010 Accounts Payable" },
-  { event: "production_completed", label: "Production completed", debit: "1220 WIP, then 1230 Finished Goods", credit: "1210 Raw Materials, then 1220 WIP" },
+  { event: "production_completed", label: "Production completed", debit: "Via Manufacturing-to-Accounting: 1220 WIP, then 1230 Finished Goods", credit: "1210 Raw Materials (plus labour/overhead if enabled), then 1220 WIP" },
   { event: "sales_shipment", label: "Order shipped (SO)", debit: "5050 Cost of Goods Sold", credit: "1230 Finished Goods" },
   { event: "sales_invoice", label: "Sales invoice", debit: "1100 Accounts Receivable", credit: "4010 Finished Goods Sales" },
   { event: "customer_payment", label: "Customer payment", debit: "1010 Operating Bank Account", credit: "1100 Accounts Receivable" },
