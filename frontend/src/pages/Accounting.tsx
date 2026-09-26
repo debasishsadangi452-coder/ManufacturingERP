@@ -57,6 +57,7 @@ import PaymentsTab from "@/components/accounting/PaymentsTab";
 import TaxesTab from "@/components/accounting/TaxesTab";
 import JournalsTab from "@/components/accounting/JournalsTab";
 import { PeriodClosingTab } from "@/components/accounting/PeriodClosingTab";
+import { FinancialReportsTab } from "@/components/accounting/FinancialReportsTab";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -151,7 +152,7 @@ import {
   getVendors,
 } from "@/lib/api";
 
-type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "payables" | "sales" | "purchases" | "inventory" | "manufacturing" | "expenses" | "banking" | "payments" | "taxes" | "settings";
+type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "payables" | "sales" | "purchases" | "inventory" | "manufacturing" | "expenses" | "banking" | "payments" | "taxes" | "reports" | "settings";
 
 const CATEGORY_COLORS: Record<string, string> = {
   asset: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
@@ -2138,6 +2139,7 @@ export default function Accounting() {
             { id: "banking", label: "Cash & Bank", icon: Landmark },
             { id: "payments", label: "Payments & Allocations", icon: CheckCheck },
             { id: "taxes", label: "Tax Layer", icon: Percent },
+            { id: "reports", label: "Financial Reports", icon: FileSpreadsheet },
             { id: "settings", label: "Accounting Settings", icon: Sliders },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -6348,7 +6350,15 @@ export default function Accounting() {
           />
         )}
 
-        {/* TAB 18: SETTINGS */}
+        {/* TAB 18: FINANCIAL REPORTS (BLUEPRINT #22) */}
+        {activeTab === "reports" && (
+          <FinancialReportsTab
+            currency={settingsForm.default_currency || summary?.preferences?.default_currency || "USD"}
+            onRefreshSummary={fetchData}
+          />
+        )}
+
+        {/* TAB 19: SETTINGS */}
         {activeTab === "settings" && (
           <div className="max-w-2xl space-y-6">
             <Card className="border border-border/60">
