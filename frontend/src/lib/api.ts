@@ -435,20 +435,107 @@ export const updateFiscalYear = (id: number, data: any) =>
     api.patch(`/api/accounting/fiscal-years/${id}/`, data);
 export const generateFiscalYearPeriods = (id: number) =>
     api.post(`/api/accounting/fiscal-years/${id}/generate_periods/`);
-export const closeFiscalYear = (id: number) =>
-    api.post(`/api/accounting/fiscal-years/${id}/close_year/`);
-export const reopenFiscalYear = (id: number) =>
-    api.post(`/api/accounting/fiscal-years/${id}/reopen_year/`);
+export const closeFiscalYear = (id: number, data?: { generate_closing_entry?: boolean }) =>
+    api.post(`/api/accounting/fiscal-years/${id}/close_year/`, data);
+export const reopenFiscalYear = (id: number, data: { reason: string }) =>
+    api.post(`/api/accounting/fiscal-years/${id}/reopen_year/`, data);
 
 // Accounting Periods
-export const getAccountingPeriods = (params?: { fiscal_year?: number; status?: string }) =>
+export const getAccountingPeriods = (params?: { fiscal_year?: number; status?: string; search?: string }) =>
     api.get('/api/accounting/periods/', { params });
-export const lockAccountingPeriod = (id: number) =>
-    api.post(`/api/accounting/periods/${id}/lock/`);
-export const unlockAccountingPeriod = (id: number) =>
-    api.post(`/api/accounting/periods/${id}/unlock/`);
-export const closeAccountingPeriod = (id: number) =>
-    api.post(`/api/accounting/periods/${id}/close/`);
+export const lockAccountingPeriod = (id: number, data?: { reason?: string }) =>
+    api.post(`/api/accounting/periods/${id}/lock/`, data);
+export const unlockAccountingPeriod = (id: number, data?: { reason?: string }) =>
+    api.post(`/api/accounting/periods/${id}/unlock/`, data);
+export const closeAccountingPeriod = (id: number, data?: { force?: boolean; reason?: string }) =>
+    api.post(`/api/accounting/periods/${id}/close/`, data);
+export const reopenAccountingPeriod = (id: number, data: { reason: string }) =>
+    api.post(`/api/accounting/periods/${id}/reopen/`, data);
+export const getPeriodClosingChecks = (id: number) =>
+    api.get(`/api/accounting/periods/${id}/closing-checks/`);
+export const getPeriodTrialBalance = (id: number, params?: { search?: string; category?: string }) =>
+    api.get(`/api/accounting/periods/${id}/trial-balance/`, { params });
+export const getPeriodAdjustments = (id: number) =>
+    api.get(`/api/accounting/periods/${id}/adjustments/`);
+export const getPeriodAuditTrail = (id: number) =>
+    api.get(`/api/accounting/periods/${id}/audit-trail/`);
+export const getGeneralTrialBalance = (params?: { accounting_period?: number; fiscal_year?: number; as_of_date?: string; search?: string; category?: string }) =>
+    api.get('/api/accounting/general-ledger/trial-balance/', { params });
+
+export interface PeriodClosingCheckItem {
+  id: string;
+  name: string;
+  category: string;
+  status: 'pass' | 'warning' | 'blocker';
+  message: string;
+  details: string;
+  count: number;
+}
+
+export interface PeriodClosingChecksResponse {
+  period_id: number;
+  period_name: string;
+  can_close: boolean;
+  has_blockers: boolean;
+  has_warnings: boolean;
+  blocker_count: number;
+  warning_count: number;
+  pass_count: number;
+  checks: PeriodClosingCheckItem[];
+}
+
+export interface TrialBalanceAccountItem {
+  account_id: number;
+  code: string;
+  name: string;
+  category: string;
+  normal_balance: string;
+  opening_balance: string;
+  opening_side: string;
+  period_debit: string;
+  period_credit: string;
+  closing_debit: string;
+  closing_credit: string;
+  closing_balance: string;
+  closing_side: string;
+  transaction_count: number;
+}
+
+export interface TrialBalanceResponse {
+  period: {
+    id: number;
+    name: string;
+    start_date: string;
+    end_date: string;
+    status: string;
+  } | null;
+  totals: {
+    total_accounts: number;
+    total_opening_debit: string;
+    total_opening_credit: string;
+    total_period_debit: string;
+    total_period_credit: string;
+    total_closing_debit: string;
+    total_closing_credit: string;
+    is_balanced: boolean;
+    difference: string;
+  };
+  accounts: TrialBalanceAccountItem[];
+}
+
+export interface PeriodAuditLogItem {
+  id: number;
+  accounting_period: number;
+  period_name: string;
+  period_number: number;
+  action: string;
+  performed_by: number | null;
+  performed_by_email: string | null;
+  timestamp: string;
+  reason: string;
+  details: Record<string, any>;
+  ip_address: string | null;
+}
 
 // Account Types
 export const getAccountTypes = () => api.get('/api/accounting/account-types/');

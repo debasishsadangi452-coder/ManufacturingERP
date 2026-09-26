@@ -56,6 +56,7 @@ import BankingTab from "@/components/accounting/BankingTab";
 import PaymentsTab from "@/components/accounting/PaymentsTab";
 import TaxesTab from "@/components/accounting/TaxesTab";
 import JournalsTab from "@/components/accounting/JournalsTab";
+import { PeriodClosingTab } from "@/components/accounting/PeriodClosingTab";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -2801,128 +2802,12 @@ export default function Accounting() {
           </div>
         )}
 
-        {/* TAB 5: ACCOUNTING PERIODS */}
+        {/* TAB 5: ACCOUNTING PERIODS / BLUEPRINT #21 PERIOD CLOSING WORKBENCH */}
         {activeTab === "periods" && (
-          <div className="space-y-4">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div>
-                <h3 className="text-lg font-semibold text-foreground">Accounting Periods</h3>
-                <p className="text-xs text-muted-foreground">
-                  Lock or close monthly periods to enforce posting cutoffs.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <Select value={selectedFyId} onValueChange={setSelectedFyId}>
-                  <SelectTrigger className="w-[180px] h-9">
-                    <SelectValue placeholder="Select Fiscal Year" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {fiscalYears.map((fy) => (
-                      <SelectItem key={fy.id} value={String(fy.id)}>
-                        {fy.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-
-                {selectedFyId && periods.length === 0 && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => handleGeneratePeriods(Number(selectedFyId))}
-                    className="gap-1.5 text-xs h-9"
-                  >
-                    <Calendar className="h-3.5 w-3.5" />
-                    Generate 12 Monthly Periods
-                  </Button>
-                )}
-              </div>
-            </div>
-
-            <Card className="border border-border/60">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-[80px]">#</TableHead>
-                    <TableHead>Period Name</TableHead>
-                    <TableHead>Start Date</TableHead>
-                    <TableHead>End Date</TableHead>
-                    <TableHead className="text-center">Status</TableHead>
-                    <TableHead className="text-right">Lifecycle Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {periods.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                        No periods found for selected fiscal year. Click "Generate 12 Monthly Periods" to initialize.
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    periods.map((p) => (
-                      <TableRow key={p.id}>
-                        <TableCell className="font-mono text-muted-foreground">{p.period_number}</TableCell>
-                        <TableCell className="font-medium text-foreground">{p.name}</TableCell>
-                        <TableCell className="text-sm font-mono text-muted-foreground">{p.start_date}</TableCell>
-                        <TableCell className="text-sm font-mono text-muted-foreground">{p.end_date}</TableCell>
-                        <TableCell className="text-center">
-                          <Badge
-                            variant="outline"
-                            className={
-                              p.status === "open"
-                                ? "border-emerald-500/30 text-emerald-500 bg-emerald-500/5 text-[10px]"
-                                : p.status === "locked"
-                                ? "border-amber-500/30 text-amber-500 bg-amber-500/5 text-[10px]"
-                                : "border-muted text-muted-foreground text-[10px]"
-                            }
-                          >
-                            {p.status.toUpperCase()}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            {p.status === "open" && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-7 text-xs gap-1"
-                                onClick={() => handlePeriodAction(p.id, "lock")}
-                              >
-                                <Lock className="h-3 w-3" />
-                                Lock
-                              </Button>
-                            )}
-                            {p.status === "locked" && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-7 text-xs gap-1 text-emerald-500"
-                                onClick={() => handlePeriodAction(p.id, "unlock")}
-                              >
-                                <Unlock className="h-3 w-3" />
-                                Unlock
-                              </Button>
-                            )}
-                            {p.status !== "closed" && (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="h-7 text-xs text-rose-500"
-                                onClick={() => handlePeriodAction(p.id, "close")}
-                              >
-                                Close
-                              </Button>
-                            )}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </Card>
-          </div>
+          <PeriodClosingTab
+            currency={summary?.preferences?.default_currency || "USD"}
+            onRefreshSummary={fetchData}
+          />
         )}
 
         {/* TAB 6: ERP CONTEXT INTEGRATION LAYER */}
