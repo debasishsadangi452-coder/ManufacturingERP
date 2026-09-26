@@ -2317,4 +2317,86 @@ export const deactivateAccount = (id: number) =>
 export const validateJournalEntry = (id: number) =>
   api.get<JournalValidationResponse>(`/api/accounting/journal-entries/${id}/validate/`);
 
+// Blueprint Section #26 — Frontend / UI Architecture
+export interface UISubScreen {
+  screen_id: string;
+  name: string;
+  key_elements: string[];
+  main_actions: string[];
+}
+
+export interface UINavigationItem {
+  nav_id: string;
+  order: number;
+  title: string;
+  tab_id: string;
+  icon: string;
+  description: string;
+  sub_screens: UISubScreen[];
+}
+
+export interface UIPrinciple {
+  principle_id: string;
+  title: string;
+  description: string;
+  enforcement_layer: string;
+  implementation_evidence: string;
+}
+
+export interface UIArchitectureMetadata {
+  status: string;
+  blueprint_section: string;
+  company: {
+    id: number;
+    name: string;
+  };
+  metrics: {
+    total_navigation_nodes: number;
+    total_sub_screens: number;
+    total_ui_principles: number;
+    total_screen_actions: number;
+    total_accounts: number;
+    active_accounts: number;
+    total_journals: number;
+    posted_journals: number;
+    draft_journals: number;
+    bank_accounts: number;
+    expenses: number;
+    tax_codes: number;
+    fiscal_years: number;
+    accounting_periods: number;
+  };
+  navigation_hierarchy: UINavigationItem[];
+  ui_principles: UIPrinciple[];
+}
+
+export interface UIHealthCheck {
+  check_id: string;
+  name: string;
+  category: string;
+  order?: number;
+  status: "PASS" | "FAIL" | "WARN";
+  details: string;
+}
+
+export interface UIHealthResponse {
+  status: "HEALTHY" | "WARNING" | "FAIL";
+  overall_errors: number;
+  overall_warnings: number;
+  total_checks: number;
+  passing_checks: number;
+  timestamp: string;
+  checks: UIHealthCheck[];
+}
+
+export const getUIArchitectureMetadata = () =>
+  api.get<UIArchitectureMetadata>('/api/accounting/ui-architecture/');
+
+export const getUIArchitectureHealth = () =>
+  api.get<UIHealthResponse>('/api/accounting/ui-architecture/health/');
+
+export const runUIArchitectureVerification = () =>
+  api.post<UIHealthResponse>('/api/accounting/ui-architecture/verify/');
+
+
 
