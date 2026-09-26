@@ -49,10 +49,12 @@ import {
   Receipt,
   Upload,
   FileText,
+  Percent,
 } from "lucide-react";
 import { MainLayout } from "@/components/layout/MainLayout";
 import BankingTab from "@/components/accounting/BankingTab";
 import PaymentsTab from "@/components/accounting/PaymentsTab";
+import TaxesTab from "@/components/accounting/TaxesTab";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -147,7 +149,7 @@ import {
   getVendors,
 } from "@/lib/api";
 
-type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "payables" | "sales" | "purchases" | "inventory" | "manufacturing" | "expenses" | "banking" | "payments" | "settings";
+type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "payables" | "sales" | "purchases" | "inventory" | "manufacturing" | "expenses" | "banking" | "payments" | "taxes" | "settings";
 
 const CATEGORY_COLORS: Record<string, string> = {
   asset: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
@@ -2133,6 +2135,7 @@ export default function Accounting() {
             { id: "expenses", label: "Expenses Subledger", icon: Receipt },
             { id: "banking", label: "Cash & Bank", icon: Landmark },
             { id: "payments", label: "Payments & Allocations", icon: CheckCheck },
+            { id: "taxes", label: "Tax Layer", icon: Percent },
             { id: "settings", label: "Accounting Settings", icon: Sliders },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -6844,7 +6847,15 @@ export default function Accounting() {
           />
         )}
 
-        {/* TAB 17: SETTINGS */}
+        {/* TAB 17: TAX LAYER (BLUEPRINT #19) */}
+        {activeTab === "taxes" && (
+          <TaxesTab
+            accounts={accounts}
+            currency={settingsForm.default_currency || summary?.default_currency || "USD"}
+          />
+        )}
+
+        {/* TAB 18: SETTINGS */}
         {activeTab === "settings" && (
           <div className="max-w-2xl space-y-6">
             <Card className="border border-border/60">

@@ -1141,3 +1141,281 @@ export const unallocatePaymentAllocation = (allocationId: number | string) =>
   api.post(`/api/accounting/payment-allocations/${allocationId}/unallocate/`);
 
 
+// =============================================================================
+// BLUEPRINT SECTION #19 — TAX LAYER INTERFACES & APIS
+// =============================================================================
+
+export interface TaxCodeItem {
+  id: number;
+  code: string;
+  name: string;
+  description: string;
+  rate: string | number;
+  tax_type: "sales" | "purchase" | "both" | "other";
+  calculation_mode: "exclusive" | "inclusive";
+  tax_account: number;
+  tax_account_code: string;
+  tax_account_name: string;
+  is_recoverable: boolean;
+  is_active: boolean;
+  effective_from: string | null;
+  effective_to: string | null;
+  metadata: Record<string, any>;
+  created_by: number | null;
+  created_by_name: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TaxTransactionLineItem {
+  id: number;
+  tax_code: number | null;
+  tax_code_str: string;
+  tax_code_name: string;
+  tax_account: number;
+  tax_account_code: string;
+  tax_account_name: string;
+  source_module: string;
+  source_id: string;
+  source_reference: string;
+  source_line_id: string;
+  taxable_amount: string | number;
+  tax_rate: string | number;
+  tax_amount: string | number;
+  total_amount: string | number;
+  calculation_mode: string;
+  transaction_date: string;
+  journal_entry: number | null;
+  journal_entry_number: string | null;
+  is_posted: boolean;
+  is_reversed: boolean;
+  reversed_at: string | null;
+  reversal_reference: string;
+  reversal_journal_entry: number | null;
+  reversal_journal_entry_number: string | null;
+  created_by_name: string | null;
+  metadata: Record<string, any>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TaxAdjustmentItem {
+  id: number;
+  adjustment_number: string;
+  tax_code: number | null;
+  tax_code_str: string;
+  original_tax_line: number | null;
+  tax_account: number;
+  tax_account_code: string;
+  tax_account_name: string;
+  offset_account: number;
+  offset_account_code: string;
+  offset_account_name: string;
+  adjustment_direction: "increase_liability" | "decrease_liability" | "increase_credit" | "decrease_credit";
+  taxable_amount: string | number;
+  tax_amount: string | number;
+  adjustment_date: string;
+  reason: string;
+  status: "draft" | "posted" | "cancelled" | "reversed";
+  journal_entry: number | null;
+  journal_entry_number: string | null;
+  reversal_journal_entry: number | null;
+  reversal_journal_entry_number: string | null;
+  created_by_name: string | null;
+  posted_by_name: string | null;
+  posted_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TaxSummaryResponse {
+  total_taxable_amount: number;
+  total_tax_amount: number;
+  total_gross_amount: number;
+  total_transactions_count: number;
+  active_tax_codes_count: number;
+  by_code: {
+    tax_code_id: number;
+    code: string;
+    name: string;
+    rate: number;
+    calculation_mode: string;
+    tax_account_id: number;
+    tax_account_name: string;
+    is_active: boolean;
+    taxable_amount: number;
+    tax_amount: number;
+    transaction_count: number;
+  }[];
+  by_account: {
+    account_id: number;
+    account_code: string;
+    account_name: string;
+    category: string;
+    taxable_amount: number;
+    tax_amount: number;
+    transaction_count: number;
+  }[];
+  by_module: {
+    module: string;
+    taxable_amount: number;
+    tax_amount: number;
+    transaction_count: number;
+  }[];
+}
+
+export interface TaxReportResponse {
+  records: {
+    id: number;
+    transaction_date: string;
+    source_module: string;
+    source_id: string;
+    source_reference: string;
+    tax_code_id: number | null;
+    tax_code: string;
+    tax_code_name: string;
+    tax_rate: number;
+    taxable_amount: number;
+    tax_amount: number;
+    total_amount: number;
+    calculation_mode: string;
+    tax_account_id: number;
+    tax_account_code: string;
+    tax_account_name: string;
+    journal_entry_id: number | null;
+    journal_number: string | null;
+    is_posted: boolean;
+    is_reversed: boolean;
+    reversed_at: string | null;
+    reversal_reference: string;
+  }[];
+  summary: {
+    total_taxable_amount: number;
+    total_tax_amount: number;
+    total_reversed_tax_amount: number;
+    records_count: number;
+  };
+  account_reconciliations: {
+    account_id: number;
+    account_code: string;
+    account_name: string;
+    category: string;
+    tax_lines_total: number;
+    gl_net_posted: number;
+    variance: number;
+    is_reconciled: boolean;
+  }[];
+}
+
+export interface TaxAuditLogItem {
+  id: number;
+  action: string;
+  tax_code: number | null;
+  tax_code_str: string;
+  tax_line: number | null;
+  tax_adjustment: number | null;
+  actor: number | null;
+  actor_name: string | null;
+  details: Record<string, any>;
+  notes: string;
+  created_at: string;
+}
+
+export const getTaxCodes = (params?: {
+  tax_type?: string;
+  calculation_mode?: string;
+  is_active?: boolean | string;
+  search?: string;
+}) => api.get('/api/accounting/tax-codes/', { params });
+
+export const getTaxCode = (id: number | string) =>
+  api.get(`/api/accounting/tax-codes/${id}/`);
+
+export const createTaxCode = (data: {
+  code: string;
+  name: string;
+  description?: string;
+  rate: number | string;
+  tax_type?: string;
+  calculation_mode?: string;
+  tax_account: number | string;
+  is_recoverable?: boolean;
+  is_active?: boolean;
+  effective_from?: string | null;
+  effective_to?: string | null;
+}) => api.post('/api/accounting/tax-codes/', data);
+
+export const updateTaxCode = (id: number | string, data: Partial<any>) =>
+  api.patch(`/api/accounting/tax-codes/${id}/`, data);
+
+export const toggleTaxCodeActive = (id: number | string) =>
+  api.post(`/api/accounting/tax-codes/${id}/toggle-active/`);
+
+export const seedDefaultTaxCodes = () =>
+  api.post('/api/accounting/tax-codes/seed-defaults/');
+
+export const calculateTaxPreview = (data: {
+  amount: number | string;
+  tax_code_id?: number | string | null;
+  tax_rate?: number | string | null;
+  calculation_mode?: string;
+  precision?: number;
+}) => api.post('/api/accounting/taxes/calculate/', data);
+
+export const getTaxSummary = (params?: {
+  start_date?: string;
+  end_date?: string;
+  tax_code_id?: number | string;
+  account_id?: number | string;
+}) => api.get<TaxSummaryResponse>('/api/accounting/taxes/summary/', { params });
+
+export const getTaxReport = (params?: {
+  start_date?: string;
+  end_date?: string;
+  tax_code_id?: number | string;
+  account_id?: number | string;
+  source_module?: string;
+}) => api.get<TaxReportResponse>('/api/accounting/taxes/report/', { params });
+
+export const getTaxTransactionLines = (params?: {
+  source_module?: string;
+  is_posted?: boolean | string;
+  is_reversed?: boolean | string;
+  tax_code?: number | string;
+  tax_account?: number | string;
+  search?: string;
+}) => api.get('/api/accounting/tax-lines/', { params });
+
+export const reverseTaxTransactionLine = (id: number | string, data: { reason: string }) =>
+  api.post(`/api/accounting/tax-lines/${id}/reverse/`, data);
+
+export const getTaxAdjustments = (params?: {
+  status?: string;
+  adjustment_direction?: string;
+  search?: string;
+}) => api.get('/api/accounting/tax-adjustments/', { params });
+
+export const createTaxAdjustment = (data: {
+  tax_code_id?: number | string | null;
+  original_tax_line_id?: number | string | null;
+  tax_account_id?: number | string;
+  offset_account_id: number | string;
+  adjustment_direction: string;
+  taxable_amount?: number | string;
+  tax_amount: number | string;
+  adjustment_date?: string;
+  reason: string;
+  auto_post?: boolean;
+}) => api.post('/api/accounting/tax-adjustments/', data);
+
+export const postTaxAdjustment = (id: number | string) =>
+  api.post(`/api/accounting/tax-adjustments/${id}/post/`);
+
+export const reverseTaxAdjustment = (id: number | string, data: { reason: string }) =>
+  api.post(`/api/accounting/tax-adjustments/${id}/reverse/`, data);
+
+export const getTaxAuditTrail = () =>
+  api.get<TaxAuditLogItem[]>('/api/accounting/taxes/audit-trail/');
+
+
+
