@@ -864,3 +864,134 @@ export const createExpenseCategory = (data: {
 
 export const seedDefaultExpenseCategories = () =>
     api.post('/api/accounting/expense-categories/seed-defaults/');
+
+// ==========================================
+// Blueprint #17 — Cash & Bank
+// ==========================================
+export const getBankingSummary = () =>
+    api.get('/api/accounting/banking/summary/');
+
+export const getBankAccounts = (params?: {
+    account_type?: string;
+    currency?: string;
+    is_active?: boolean;
+    search?: string;
+    ordering?: string;
+}) => api.get('/api/accounting/bank-accounts/', { params });
+
+export const getBankAccountDetail = (id: number | string) =>
+    api.get(`/api/accounting/bank-accounts/${id}/`);
+
+export const createBankAccount = (data: {
+    account_name: string;
+    bank_name: string;
+    account_number: string;
+    routing_number?: string;
+    swift_bic?: string;
+    account_type: string;
+    currency?: string;
+    gl_account: number | string;
+    description?: string;
+}) => api.post('/api/accounting/bank-accounts/', data);
+
+export const updateBankAccount = (id: number | string, data: any) =>
+    api.patch(`/api/accounting/bank-accounts/${id}/`, data);
+
+export const toggleBankAccountActive = (id: number | string) =>
+    api.post(`/api/accounting/bank-accounts/${id}/toggle-active/`);
+
+export const setBankAccountOpeningBalance = (
+    id: number | string,
+    data: {
+        amount: number | string;
+        date: string;
+        equity_account?: number | string;
+        notes?: string;
+    }
+) => api.post(`/api/accounting/bank-accounts/${id}/opening-balance/`, data);
+
+export const importBankStatement = (id: number | string, formData: FormData) =>
+    api.post(`/api/accounting/bank-accounts/${id}/import-statement/`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+    });
+
+export const getBankAccountTransactions = (id: number | string, params?: {
+    reconciliation_status?: string;
+    transaction_type?: string;
+    direction?: string;
+    start_date?: string;
+    end_date?: string;
+    search?: string;
+}) => api.get(`/api/accounting/bank-accounts/${id}/transactions/`, { params });
+
+export const getBankAccountUnreconciledQueue = (id: number | string, params?: {
+    start_date?: string;
+    end_date?: string;
+    search?: string;
+}) => api.get(`/api/accounting/bank-accounts/${id}/unreconciled-queue/`, { params });
+
+export const getBankTransactions = (params?: {
+    bank_account?: number | string;
+    direction?: string;
+    transaction_type?: string;
+    source?: string;
+    matching_status?: string;
+    reconciliation_status?: string;
+    search?: string;
+    ordering?: string;
+}) => api.get('/api/accounting/bank-transactions/', { params });
+
+export const recordBankDeposit = (data: {
+    bank_account: number | string;
+    amount: number | string;
+    date: string;
+    offset_account: number | string;
+    description?: string;
+    reference?: string;
+    counterparty?: string;
+}) => api.post('/api/accounting/bank-transactions/deposit/', data);
+
+export const recordBankWithdrawal = (data: {
+    bank_account: number | string;
+    amount: number | string;
+    date: string;
+    offset_account: number | string;
+    description?: string;
+    reference?: string;
+    counterparty?: string;
+    transaction_type?: string;
+}) => api.post('/api/accounting/bank-transactions/withdrawal/', data);
+
+export const recordBankTransfer = (data: {
+    from_account: number | string;
+    to_account: number | string;
+    amount: number | string;
+    date: string;
+    description?: string;
+    reference?: string;
+}) => api.post('/api/accounting/bank-transactions/transfer/', data);
+
+export const getBankReconciliations = (params?: {
+    bank_account?: number | string;
+    status?: string;
+    search?: string;
+}) => api.get('/api/accounting/bank-reconciliations/', { params });
+
+export const getBankReconciliationDetail = (id: number | string) =>
+    api.get(`/api/accounting/bank-reconciliations/${id}/`);
+
+export const reconcileBankAccount = (data: {
+    bank_account: number | string;
+    statement_date: string;
+    statement_balance: number | string;
+    transaction_ids?: number[];
+    journal_line_ids?: number[];
+    notes?: string;
+}) => api.post('/api/accounting/bank-reconciliations/reconcile/', data);
+
+export const reopenBankReconciliation = (id: number | string, data?: { reason?: string }) =>
+    api.post(`/api/accounting/bank-reconciliations/${id}/reopen/`, data || {});
+
+export const getReconciliationClearedItems = (id: number | string) =>
+    api.get(`/api/accounting/bank-reconciliations/${id}/cleared-items/`);
+

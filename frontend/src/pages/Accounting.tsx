@@ -51,6 +51,7 @@ import {
   FileText,
 } from "lucide-react";
 import { MainLayout } from "@/components/layout/MainLayout";
+import BankingTab from "@/components/accounting/BankingTab";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -145,7 +146,7 @@ import {
   getVendors,
 } from "@/lib/api";
 
-type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "payables" | "sales" | "purchases" | "inventory" | "manufacturing" | "expenses" | "settings";
+type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "payables" | "sales" | "purchases" | "inventory" | "manufacturing" | "expenses" | "banking" | "settings";
 
 const CATEGORY_COLORS: Record<string, string> = {
   asset: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
@@ -202,6 +203,7 @@ export default function Accounting() {
     default_currency: "USD",
     current_fiscal_year: "",
     retained_earnings_account: "",
+    opening_balance_equity_account: "",
     lock_date: "",
   });
 
@@ -270,6 +272,7 @@ export default function Accounting() {
           default_currency: setRes.data.default_currency || "USD",
           current_fiscal_year: setRes.data.current_fiscal_year ? String(setRes.data.current_fiscal_year) : "",
           retained_earnings_account: setRes.data.retained_earnings_account ? String(setRes.data.retained_earnings_account) : "",
+          opening_balance_equity_account: setRes.data.opening_balance_equity_account ? String(setRes.data.opening_balance_equity_account) : "",
           lock_date: setRes.data.lock_date || "",
         });
       }
@@ -451,6 +454,7 @@ export default function Accounting() {
         default_currency: settingsForm.default_currency,
         current_fiscal_year: settingsForm.current_fiscal_year ? Number(settingsForm.current_fiscal_year) : null,
         retained_earnings_account: settingsForm.retained_earnings_account ? Number(settingsForm.retained_earnings_account) : null,
+        opening_balance_equity_account: settingsForm.opening_balance_equity_account ? Number(settingsForm.opening_balance_equity_account) : null,
         lock_date: settingsForm.lock_date || null,
       };
       await updateAccountingSettings(payload);
@@ -2126,6 +2130,7 @@ export default function Accounting() {
             { id: "inventory", label: "Inventory-to-Accounting", icon: Boxes },
             { id: "manufacturing", label: "Manufacturing-to-Accounting", icon: Factory },
             { id: "expenses", label: "Expenses Subledger", icon: Receipt },
+            { id: "banking", label: "Cash & Bank", icon: Landmark },
             { id: "settings", label: "Accounting Settings", icon: Sliders },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -6821,7 +6826,15 @@ export default function Accounting() {
           </div>
         )}
 
-        {/* TAB 14: SETTINGS */}
+        {/* TAB 15: CASH & BANK (BLUEPRINT #17) */}
+        {activeTab === "banking" && (
+          <BankingTab
+            accounts={accounts}
+            currency={settingsForm.default_currency || summary?.default_currency || "USD"}
+          />
+        )}
+
+        {/* TAB 16: SETTINGS */}
         {activeTab === "settings" && (
           <div className="max-w-2xl space-y-6">
             <Card className="border border-border/60">
@@ -6895,6 +6908,30 @@ export default function Accounting() {
                     </Select>
                     <p className="text-xs text-muted-foreground">
                       Used for closing net income balances at the conclusion of each fiscal year.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="opening_balance_equity_account">Opening Balance Equity Account</Label>
+                    <Select
+                      value={settingsForm.opening_balance_equity_account}
+                      onValueChange={(val) => setSettingsForm({ ...settingsForm, opening_balance_equity_account: val })}
+                    >
+                      <SelectTrigger id="opening_balance_equity_account">
+                        <SelectValue placeholder="Select Opening Balance Equity Account" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {accounts
+                          .filter((a) => a.account_type_category === "equity")
+                          .map((acc) => (
+                            <SelectItem key={acc.id} value={String(acc.id)}>
+                              {acc.code} - {acc.name}
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-muted-foreground">
+                      Used as the counterpart balancing equity account when establishing bank opening balances.
                     </p>
                   </div>
 
