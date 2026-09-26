@@ -1958,5 +1958,162 @@ export const exportFinancialReportUrl = (reportType: string, format: "csv" | "js
 };
 
 
+// ============================================================================
+// BLUEPRINT SECTION #23 — ACCOUNTING DASHBOARD API
+// ============================================================================
 
+export interface DashboardCashAccount {
+  id: number;
+  bank_name: string;
+  account_number_masked: string;
+  currency: string;
+  current_balance: number | string;
+  ledger_account_code: string;
+  ledger_account_name: string;
+}
 
+export interface DashboardAgingBracket {
+  bracket: string;
+  amount: number | string;
+}
+
+export interface DashboardDebtorCreditor {
+  customer_id?: number;
+  customer_name?: string;
+  vendor_id?: number;
+  vendor_name?: string;
+  total_balance: number | string;
+  overdue_balance: number | string;
+}
+
+export interface DashboardMonthlyTrend {
+  month: string;
+  year: number;
+  month_num: number;
+  revenue: number | string;
+  cogs: number | string;
+  opex: number | string;
+  total_expenses: number | string;
+  net_profit: number | string;
+}
+
+export interface DashboardInventoryItem {
+  category: string;
+  code: string;
+  value: number | string;
+}
+
+export interface DashboardRecentTransaction {
+  id: number;
+  entry_number: string;
+  transaction_date: string;
+  reference: string;
+  description: string;
+  entry_type: string;
+  status: string;
+  source_module: string;
+  amount: number | string;
+}
+
+export interface AccountingDashboardResponse {
+  company_name: string;
+  currency: string;
+  date_filter: string;
+  start_date: string;
+  end_date: string;
+  fiscal_year_id: number | null;
+  period_id: number | null;
+  cash_bank: {
+    total_cash_and_bank: number | string;
+    accounts_count: number;
+    accounts: DashboardCashAccount[];
+  };
+  receivables: {
+    total_receivables: number | string;
+    current_due: number | string;
+    overdue_receivables: number | string;
+    overdue_percentage: number | string;
+    aging_brackets: DashboardAgingBracket[];
+    top_debtors: DashboardDebtorCreditor[];
+  };
+  payables: {
+    total_payables: number | string;
+    current_due: number | string;
+    overdue_payables: number | string;
+    overdue_percentage: number | string;
+    aging_brackets: DashboardAgingBracket[];
+    top_creditors: DashboardDebtorCreditor[];
+  };
+  profitability: {
+    total_revenue: number | string;
+    total_cogs: number | string;
+    gross_profit: number | string;
+    gross_margin_pct: number | string;
+    total_opex: number | string;
+    operating_income: number | string;
+    operating_margin_pct: number | string;
+    other_expenses: number | string;
+    net_profit: number | string;
+    net_margin_pct: number | string;
+  };
+  revenue_expense_trends: DashboardMonthlyTrend[];
+  inventory: {
+    total_inventory_value: number | string;
+    raw_materials_value: number | string;
+    work_in_progress_value: number | string;
+    finished_goods_value: number | string;
+    breakdown: DashboardInventoryItem[];
+  };
+  production_cost: {
+    direct_materials: number | string;
+    direct_labor: number | string;
+    factory_overhead: number | string;
+    prime_cost: number | string;
+    conversion_cost: number | string;
+    total_manufacturing_costs: number | string;
+    wip_net_change: number | string;
+    cost_of_goods_manufactured: number | string;
+    scrap_loss: number | string;
+    manufacturing_variances: number | string;
+  };
+  unreconciled_bank: {
+    unreconciled_count: number;
+    unreconciled_amount: number | string;
+    last_reconciliation_date: string | null;
+    last_reconciliation_status: string;
+  };
+  pending_approvals: {
+    pending_journals_count: number;
+    pending_journals_amount: number | string;
+    draft_journals_count: number;
+    total_pending_count: number;
+  };
+  period_closing: {
+    fiscal_year: {
+      id: number;
+      name: string;
+      is_closed: boolean;
+      start_date: string;
+      end_date: string;
+    } | null;
+    current_period: {
+      id: number;
+      name: string;
+      period_number: number;
+      status: string;
+    } | null;
+    open_periods_count: number;
+    locked_periods_count: number;
+    closed_periods_count: number;
+    is_ready_to_close: boolean;
+  };
+  recent_transactions: DashboardRecentTransaction[];
+}
+
+export const getAccountingDashboard = (params?: {
+  date_filter?: string;
+  start_date?: string;
+  end_date?: string;
+  fiscal_year_id?: number | string;
+  period_id?: number | string;
+}) => api.get<AccountingDashboardResponse>('/api/accounting/dashboard/', { params });

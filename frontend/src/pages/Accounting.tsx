@@ -20,6 +20,7 @@ import {
   ChevronRight,
   Shield,
   Layers,
+  LayoutDashboard,
   Check,
   FileSpreadsheet,
   ArrowRight,
@@ -58,6 +59,7 @@ import TaxesTab from "@/components/accounting/TaxesTab";
 import JournalsTab from "@/components/accounting/JournalsTab";
 import { PeriodClosingTab } from "@/components/accounting/PeriodClosingTab";
 import { FinancialReportsTab } from "@/components/accounting/FinancialReportsTab";
+import { AccountingDashboardTab } from "@/components/accounting/AccountingDashboardTab";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -2121,7 +2123,7 @@ export default function Accounting() {
         {/* Tab Navigation */}
         <div className="flex items-center gap-1 border-b border-border overflow-x-auto pb-px">
           {[
-            { id: "overview", label: "Overview", icon: Layers },
+            { id: "overview", label: "Dashboard", icon: LayoutDashboard },
             { id: "coa", label: "Chart of Accounts", icon: FolderTree },
             { id: "types", label: "Account Types", icon: Scale },
             { id: "years", label: "Fiscal Years", icon: Calendar },
@@ -2161,107 +2163,13 @@ export default function Accounting() {
           })}
         </div>
 
-        {/* TAB 1: OVERVIEW */}
+        {/* TAB 1: EXECUTIVE DASHBOARD */}
         {activeTab === "overview" && (
-          <div className="space-y-6">
-            {/* KPI Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              <Card className="border border-border/60 shadow-sm">
-                <CardHeader className="pb-2">
-                  <CardDescription className="text-xs uppercase tracking-wider font-semibold">
-                    Chart of Accounts
-                  </CardDescription>
-                  <CardTitle className="text-3xl font-extrabold text-foreground flex items-baseline justify-between">
-                    <span>{summary?.total_accounts ?? 0}</span>
-                    <Badge variant="secondary" className="text-xs font-normal">
-                      {summary?.active_accounts ?? 0} Active
-                    </Badge>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="text-xs text-muted-foreground">
-                  Master accounts configured across all 5 financial statement categories.
-                </CardContent>
-              </Card>
-
-              <Card className="border border-border/60 shadow-sm">
-                <CardHeader className="pb-2">
-                  <CardDescription className="text-xs uppercase tracking-wider font-semibold">
-                    Active Fiscal Year
-                  </CardDescription>
-                  <CardTitle className="text-2xl font-bold text-foreground">
-                    {summary?.current_fiscal_year ? (
-                      <span className="flex items-center gap-2">
-                        {summary.current_fiscal_year.name}
-                        <Badge variant="outline" className="text-xs border-emerald-500/30 text-emerald-500 bg-emerald-500/5">
-                          {summary.current_fiscal_year.is_closed ? "Closed" : "Open"}
-                        </Badge>
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground text-base">Not Configured</span>
-                    )}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="text-xs text-muted-foreground">
-                  {summary?.current_fiscal_year
-                    ? `${summary.current_fiscal_year.start_date} → ${summary.current_fiscal_year.end_date}`
-                    : "Create a fiscal year to enable period accounting."}
-                </CardContent>
-              </Card>
-
-              <Card className="border border-border/60 shadow-sm">
-                <CardHeader className="pb-2">
-                  <CardDescription className="text-xs uppercase tracking-wider font-semibold">
-                    Current Period
-                  </CardDescription>
-                  <CardTitle className="text-2xl font-bold text-foreground">
-                    {summary?.current_period ? (
-                      <span className="flex items-center gap-2">
-                        {summary.current_period.name}
-                        <Badge
-                          variant="outline"
-                          className={
-                            summary.current_period.status === "open"
-                              ? "border-emerald-500/30 text-emerald-500 bg-emerald-500/5"
-                              : "border-amber-500/30 text-amber-500 bg-amber-500/5"
-                          }
-                        >
-                          {summary.current_period.status.toUpperCase()}
-                        </Badge>
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground text-base">No Active Period</span>
-                    )}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="text-xs text-muted-foreground">
-                  {summary?.total_periods ?? 0} total accounting periods created.
-                </CardContent>
-              </Card>
-
-              <Card className="border border-border/60 shadow-sm">
-                <CardHeader className="pb-2">
-                  <CardDescription className="text-xs uppercase tracking-wider font-semibold">
-                    Accounting Lock Date
-                  </CardDescription>
-                  <CardTitle className="text-2xl font-bold text-foreground">
-                    {summary?.lock_date ? (
-                      <span className="text-amber-500 flex items-center gap-1.5">
-                        <Lock className="h-5 w-5" />
-                        {summary.lock_date}
-                      </span>
-                    ) : (
-                      <span className="text-emerald-500 flex items-center gap-1.5 text-base">
-                        <Unlock className="h-4 w-4" />
-                        No Global Lock
-                      </span>
-                    )}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="text-xs text-muted-foreground">
-                  Prevents retroactive modifications prior to the locked date.
-                </CardContent>
-              </Card>
-            </div>
+          <div className="space-y-8">
+            <AccountingDashboardTab
+              currency={settings?.default_currency || "USD"}
+              onNavigateTab={(tab) => setActiveTab(tab as Tab)}
+            />
 
             {/* Account Category Distribution */}
             <Card className="border border-border/60">
