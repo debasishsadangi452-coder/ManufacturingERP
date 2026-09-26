@@ -60,6 +60,7 @@ import JournalsTab from "@/components/accounting/JournalsTab";
 import { PeriodClosingTab } from "@/components/accounting/PeriodClosingTab";
 import { FinancialReportsTab } from "@/components/accounting/FinancialReportsTab";
 import { AccountingDashboardTab } from "@/components/accounting/AccountingDashboardTab";
+import { DatabaseArchitectureTab } from "@/components/accounting/DatabaseArchitectureTab";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -154,7 +155,7 @@ import {
   getVendors,
 } from "@/lib/api";
 
-type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "payables" | "sales" | "purchases" | "inventory" | "manufacturing" | "expenses" | "banking" | "payments" | "taxes" | "reports" | "settings";
+type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "payables" | "sales" | "purchases" | "inventory" | "manufacturing" | "expenses" | "banking" | "payments" | "taxes" | "reports" | "database_architecture" | "settings";
 
 const CATEGORY_COLORS: Record<string, string> = {
   asset: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
@@ -2142,6 +2143,7 @@ export default function Accounting() {
             { id: "payments", label: "Payments & Allocations", icon: CheckCheck },
             { id: "taxes", label: "Tax Layer", icon: Percent },
             { id: "reports", label: "Financial Reports", icon: FileSpreadsheet },
+            { id: "database_architecture", label: "Database Architecture", icon: Database },
             { id: "settings", label: "Accounting Settings", icon: Sliders },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -6391,6 +6393,12 @@ export default function Accounting() {
             </Card>
           </div>
         )}
+
+        {/* TAB 20: DATABASE ARCHITECTURE (BLUEPRINT SECTION #24) */}
+        {activeTab === "database_architecture" && (
+          <DatabaseArchitectureTab onRefreshSummary={fetchData} />
+        )}
+
 
         {/* MODAL: ADD / EDIT ACCOUNT */}
         <Dialog open={isAccountModalOpen} onOpenChange={setIsAccountModalOpen}>

@@ -2117,3 +2117,98 @@ export const getAccountingDashboard = (params?: {
   fiscal_year_id?: number | string;
   period_id?: number | string;
 }) => api.get<AccountingDashboardResponse>('/api/accounting/dashboard/', { params });
+
+// ==============================================================================
+// BLUEPRINT SECTION #24 — DATABASE ARCHITECTURE API
+// ==============================================================================
+
+export interface DatabaseEntityCatalogItem {
+  entity: string;
+  purpose: string;
+  django_model: string;
+  app_label: string;
+  table_name: string;
+  key_fields: string[];
+  relationships: string;
+  is_tenant_root: boolean;
+  tenant_scoped: boolean;
+  status: string;
+  count: number;
+}
+
+export interface ERDFlowStep {
+  entity: string;
+  role: string;
+  arrow: string | null;
+}
+
+export interface ERDFlow {
+  id: string;
+  name: string;
+  flow_type: string;
+  steps: ERDFlowStep[];
+  description: string;
+}
+
+export interface CrossDomainRelationship {
+  source: string;
+  target: string;
+  cardinality: string;
+  purpose: string;
+  field_mapping: string;
+}
+
+export interface DataDesignRule {
+  rule_id: string;
+  name: string;
+  description: string;
+  status: string;
+}
+
+export interface DatabaseArchitectureMetadata {
+  tenant: {
+    company_id: number;
+    company_name: string;
+    currency: string;
+  };
+  summary: {
+    total_logical_entities: number;
+    total_active_tables: number;
+    total_accounting_records: number;
+    tenant_isolation_mode: string;
+    schema_conformance: string;
+  };
+  entities: DatabaseEntityCatalogItem[];
+  erd_flows: ERDFlow[];
+  cross_domain_relationships: CrossDomainRelationship[];
+  data_design_rules: DataDesignRule[];
+}
+
+export interface DatabaseIntegrityCheck {
+  check_id: string;
+  name: string;
+  status: "PASS" | "FAIL" | "WARN";
+  count_checked: number;
+  anomalies_found: number;
+  details: string;
+}
+
+export interface DatabaseIntegrityResponse {
+  status: "HEALTHY" | "WARNING" | "FAIL";
+  overall_errors: number;
+  overall_warnings: number;
+  total_checks: number;
+  passing_checks: number;
+  timestamp: string;
+  checks: DatabaseIntegrityCheck[];
+}
+
+export const getDatabaseArchitectureMetadata = () =>
+  api.get<DatabaseArchitectureMetadata>('/api/accounting/database-architecture/');
+
+export const getDatabaseIntegrity = () =>
+  api.get<DatabaseIntegrityResponse>('/api/accounting/database-architecture/integrity/');
+
+export const runDatabaseIntegrityVerification = () =>
+  api.post<DatabaseIntegrityResponse>('/api/accounting/database-architecture/verify/');
+
