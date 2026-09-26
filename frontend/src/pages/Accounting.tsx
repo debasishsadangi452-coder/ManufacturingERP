@@ -61,6 +61,7 @@ import { PeriodClosingTab } from "@/components/accounting/PeriodClosingTab";
 import { FinancialReportsTab } from "@/components/accounting/FinancialReportsTab";
 import { AccountingDashboardTab } from "@/components/accounting/AccountingDashboardTab";
 import { DatabaseArchitectureTab } from "@/components/accounting/DatabaseArchitectureTab";
+import { APIArchitectureTab } from "@/components/accounting/APIArchitectureTab";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -155,7 +156,7 @@ import {
   getVendors,
 } from "@/lib/api";
 
-type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "payables" | "sales" | "purchases" | "inventory" | "manufacturing" | "expenses" | "banking" | "payments" | "taxes" | "reports" | "database_architecture" | "settings";
+type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "payables" | "sales" | "purchases" | "inventory" | "manufacturing" | "expenses" | "banking" | "payments" | "taxes" | "reports" | "database_architecture" | "api_architecture" | "settings";
 
 const CATEGORY_COLORS: Record<string, string> = {
   asset: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
@@ -2144,6 +2145,7 @@ export default function Accounting() {
             { id: "taxes", label: "Tax Layer", icon: Percent },
             { id: "reports", label: "Financial Reports", icon: FileSpreadsheet },
             { id: "database_architecture", label: "Database Architecture", icon: Database },
+            { id: "api_architecture", label: "API Architecture", icon: Network },
             { id: "settings", label: "Accounting Settings", icon: Sliders },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -6397,6 +6399,11 @@ export default function Accounting() {
         {/* TAB 20: DATABASE ARCHITECTURE (BLUEPRINT SECTION #24) */}
         {activeTab === "database_architecture" && (
           <DatabaseArchitectureTab onRefreshSummary={fetchData} />
+        )}
+
+        {/* TAB 21: API ARCHITECTURE (BLUEPRINT SECTION #25) */}
+        {activeTab === "api_architecture" && (
+          <APIArchitectureTab onRefreshSummary={fetchData} />
         )}
 
 

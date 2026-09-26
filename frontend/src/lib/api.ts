@@ -2212,3 +2212,109 @@ export const getDatabaseIntegrity = () =>
 export const runDatabaseIntegrityVerification = () =>
   api.post<DatabaseIntegrityResponse>('/api/accounting/database-architecture/verify/');
 
+// ==============================================================================
+// BLUEPRINT SECTION #25 — API ARCHITECTURE
+// ==============================================================================
+
+export interface APIEndpointItem {
+  method: string;
+  url: string;
+  purpose: string;
+  permissions: string;
+  service_layer: string;
+  status: string;
+}
+
+export interface APICategory {
+  category_id: string;
+  name: string;
+  description: string;
+  endpoints: APIEndpointItem[];
+}
+
+export interface APIArchitecturalConcern {
+  concern_id: string;
+  name: string;
+  description: string;
+  implementation: string;
+  status: string;
+}
+
+export interface APILayer {
+  layer_number: number;
+  name: string;
+  responsibilities: string[];
+  components: string[];
+}
+
+export interface APILayeredArchitecture {
+  layers: APILayer[];
+  principle: string;
+}
+
+export interface APIArchitectureMetadata {
+  tenant: {
+    company_id: number;
+    company_name: string;
+  };
+  summary: {
+    title: string;
+    total_categories: number;
+    total_documented_endpoints: number;
+    architecture_pattern: string;
+    authentication_mode: string;
+    authorization_mode: string;
+    conformance: string;
+  };
+  categories: APICategory[];
+  concerns: APIArchitecturalConcern[];
+  layered_architecture: APILayeredArchitecture;
+}
+
+export interface APIHealthCheck {
+  check_id: string;
+  name: string;
+  status: "PASS" | "FAIL" | "WARN";
+  details: string;
+}
+
+export interface APIHealthResponse {
+  status: "HEALTHY" | "WARNING" | "FAIL";
+  overall_errors: number;
+  overall_warnings: number;
+  total_checks: number;
+  passing_checks: number;
+  timestamp: string;
+  checks: APIHealthCheck[];
+}
+
+export interface JournalValidationResponse {
+  entry_number: string;
+  status: string;
+  is_valid: boolean;
+  total_debit: string;
+  total_credit: string;
+  difference: string;
+  errors: string[];
+  warnings: string[];
+}
+
+export const getAPIArchitectureMetadata = () =>
+  api.get<APIArchitectureMetadata>('/api/accounting/api-architecture/');
+
+export const getAPIArchitectureHealth = () =>
+  api.get<APIHealthResponse>('/api/accounting/api-architecture/health/');
+
+export const runAPIArchitectureVerification = () =>
+  api.post<APIHealthResponse>('/api/accounting/api-architecture/verify/');
+
+export const activateAccount = (id: number) =>
+  api.post(`/api/accounting/accounts/${id}/activate/`);
+
+export const deactivateAccount = (id: number) =>
+  api.post(`/api/accounting/accounts/${id}/deactivate/`);
+
+export const validateJournalEntry = (id: number) =>
+  api.get<JournalValidationResponse>(`/api/accounting/journal-entries/${id}/validate/`);
+
+
