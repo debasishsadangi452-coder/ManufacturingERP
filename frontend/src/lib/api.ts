@@ -449,21 +449,108 @@ export const updateFiscalYear = (id: number, data: any) =>
     api.patch(`/api/accounting/fiscal-years/${id}/`, data);
 export const generateFiscalYearPeriods = (id: number) =>
     api.post(`/api/accounting/fiscal-years/${id}/generate_periods/`);
-export const closeFiscalYear = (id: number) =>
-    api.post(`/api/accounting/fiscal-years/${id}/close_year/`);
-export const reopenFiscalYear = (id: number) =>
-    api.post(`/api/accounting/fiscal-years/${id}/reopen_year/`);
+export const closeFiscalYear = (id: number, data?: { generate_closing_entry?: boolean }) =>
+    api.post(`/api/accounting/fiscal-years/${id}/close_year/`, data);
+export const reopenFiscalYear = (id: number, data: { reason: string }) =>
+    api.post(`/api/accounting/fiscal-years/${id}/reopen_year/`, data);
 export const startNextFiscalYear = () => api.post('/api/accounting/fiscal-years/start_next_year/');
 
 // Accounting Periods
-export const getAccountingPeriods = (params?: { fiscal_year?: number; status?: string }) =>
+export const getAccountingPeriods = (params?: { fiscal_year?: number; status?: string; search?: string }) =>
     api.get('/api/accounting/periods/', { params });
-export const lockAccountingPeriod = (id: number) =>
-    api.post(`/api/accounting/periods/${id}/lock/`);
-export const unlockAccountingPeriod = (id: number) =>
-    api.post(`/api/accounting/periods/${id}/unlock/`);
-export const closeAccountingPeriod = (id: number) =>
-    api.post(`/api/accounting/periods/${id}/close/`);
+export const lockAccountingPeriod = (id: number, data?: { reason?: string }) =>
+    api.post(`/api/accounting/periods/${id}/lock/`, data);
+export const unlockAccountingPeriod = (id: number, data?: { reason?: string }) =>
+    api.post(`/api/accounting/periods/${id}/unlock/`, data);
+export const closeAccountingPeriod = (id: number, data?: { force?: boolean; reason?: string }) =>
+    api.post(`/api/accounting/periods/${id}/close/`, data);
+export const reopenAccountingPeriod = (id: number, data: { reason: string }) =>
+    api.post(`/api/accounting/periods/${id}/reopen/`, data);
+export const getPeriodClosingChecks = (id: number) =>
+    api.get(`/api/accounting/periods/${id}/closing-checks/`);
+export const getPeriodTrialBalance = (id: number, params?: { search?: string; category?: string }) =>
+    api.get(`/api/accounting/periods/${id}/trial-balance/`, { params });
+export const getPeriodAdjustments = (id: number) =>
+    api.get(`/api/accounting/periods/${id}/adjustments/`);
+export const getPeriodAuditTrail = (id: number) =>
+    api.get(`/api/accounting/periods/${id}/audit-trail/`);
+export const getGeneralTrialBalance = (params?: { accounting_period?: number; fiscal_year?: number; as_of_date?: string; search?: string; category?: string }) =>
+    api.get('/api/accounting/general-ledger/trial-balance/', { params });
+
+export interface PeriodClosingCheckItem {
+  id: string;
+  name: string;
+  category: string;
+  status: 'pass' | 'warning' | 'blocker';
+  message: string;
+  details: string;
+  count: number;
+}
+
+export interface PeriodClosingChecksResponse {
+  period_id: number;
+  period_name: string;
+  can_close: boolean;
+  has_blockers: boolean;
+  has_warnings: boolean;
+  blocker_count: number;
+  warning_count: number;
+  pass_count: number;
+  checks: PeriodClosingCheckItem[];
+}
+
+export interface TrialBalanceAccountItem {
+  account_id: number;
+  code: string;
+  name: string;
+  category: string;
+  normal_balance: string;
+  opening_balance: string;
+  opening_side: string;
+  period_debit: string;
+  period_credit: string;
+  closing_debit: string;
+  closing_credit: string;
+  closing_balance: string;
+  closing_side: string;
+  transaction_count: number;
+}
+
+export interface TrialBalanceResponse {
+  period: {
+    id: number;
+    name: string;
+    start_date: string;
+    end_date: string;
+    status: string;
+  } | null;
+  totals: {
+    total_accounts: number;
+    total_opening_debit: string;
+    total_opening_credit: string;
+    total_period_debit: string;
+    total_period_credit: string;
+    total_closing_debit: string;
+    total_closing_credit: string;
+    is_balanced: boolean;
+    difference: string;
+  };
+  accounts: TrialBalanceAccountItem[];
+}
+
+export interface PeriodAuditLogItem {
+  id: number;
+  accounting_period: number;
+  period_name: string;
+  period_number: number;
+  action: string;
+  performed_by: number | null;
+  performed_by_email: string | null;
+  timestamp: string;
+  reason: string;
+  details: Record<string, any>;
+  ip_address: string | null;
+}
 
 // Account Types
 export const getAccountTypes = () => api.get('/api/accounting/account-types/');
@@ -500,22 +587,108 @@ export const retryAutoPosting = (id: number) => api.post(`/api/accounting/auto-p
 export const retryFailedAutoPostings = () => api.post('/api/accounting/auto-posting/retry_failed/');
 
 // ==========================================
-// Blueprint #8 — Double-Entry Journal Entries
+// Blueprint #8 & #20 — Journal Entries Enhancements
 // ==========================================
+export interface JournalEntryLineItem {
+    id?: number;
+    account: number;
+    account_code?: string;
+    account_name?: string;
+    account_category?: string;
+    line_number: number;
+    debit: string;
+    credit: string;
+    description?: string;
+    created_at?: string;
+}
+
+export interface JournalEntryAttachmentItem {
+    id: number;
+    journal_entry: number;
+    file: string;
+    file_url?: string;
+    filename: string;
+    file_size: number;
+    file_type?: string;
+    description?: string;
+    uploaded_by?: number;
+    uploaded_by_name?: string;
+    uploaded_at: string;
+}
+
+export interface JournalEntryAuditLogItem {
+    id: number;
+    journal_entry: number;
+    action: string;
+    performed_by?: number;
+    performed_by_name?: string;
+    timestamp: string;
+    details: Record<string, any>;
+    ip_address?: string;
+}
+
+export interface JournalEntryItem {
+    id: number;
+    entry_number: string;
+    entry_type: "manual" | "adjusting" | "reclassifying" | "closing" | "opening" | "reversal" | "system";
+    transaction_date: string;
+    accounting_period?: number | null;
+    accounting_period_name?: string | null;
+    reference: string;
+    description: string;
+    explanation?: string;
+    source_module: string;
+    source_id?: number | null;
+    status: "draft" | "submitted" | "approved" | "rejected" | "posted" | "reversed";
+    posted_at?: string | null;
+    posted_by?: number | null;
+    posted_by_name?: string | null;
+    submitted_at?: string | null;
+    submitted_by?: number | null;
+    submitted_by_name?: string | null;
+    approved_at?: string | null;
+    approved_by?: number | null;
+    approved_by_name?: string | null;
+    rejected_at?: string | null;
+    rejected_by?: number | null;
+    rejected_by_name?: string | null;
+    rejection_reason?: string;
+    reversed_at?: string | null;
+    reversed_by?: number | null;
+    reversed_by_name?: string | null;
+    reversal_reason?: string;
+    reversal_of?: number | null;
+    reversal_of_entry_number?: string | null;
+    created_by?: number | null;
+    created_by_name?: string | null;
+    total_debit: string;
+    total_credit: string;
+    is_balanced: boolean;
+    lines: JournalEntryLineItem[];
+    attachments?: JournalEntryAttachmentItem[];
+    audit_logs?: JournalEntryAuditLogItem[];
+    created_at: string;
+    updated_at: string;
+}
+
 export const getJournalEntries = (params?: {
     status?: string;
+    entry_type?: string;
+    source_module?: string;
     accounting_period?: number;
     search?: string;
     start_date?: string;
     end_date?: string;
-}) => api.get('/api/accounting/journal-entries/', { params });
+}) => api.get<JournalEntryItem[]>('/api/accounting/journal-entries/', { params });
 
-export const getJournalEntry = (id: number) => api.get(`/api/accounting/journal-entries/${id}/`);
+export const getJournalEntry = (id: number) => api.get<JournalEntryItem>(`/api/accounting/journal-entries/${id}/`);
 
 export const createJournalEntry = (data: {
+    entry_type?: string;
     transaction_date: string;
     reference?: string;
     description?: string;
+    explanation?: string;
     accounting_period?: number;
     lines: Array<{
         account: number;
@@ -523,22 +696,45 @@ export const createJournalEntry = (data: {
         credit: string | number;
         description?: string;
     }>;
-}) => api.post('/api/accounting/journal-entries/', data);
+}) => api.post<JournalEntryItem>('/api/accounting/journal-entries/', data);
 
 export const updateJournalEntry = (id: number, data: any) =>
-    api.patch(`/api/accounting/journal-entries/${id}/`, data);
+    api.patch<JournalEntryItem>(`/api/accounting/journal-entries/${id}/`, data);
 
 export const deleteJournalEntry = (id: number) =>
     api.delete(`/api/accounting/journal-entries/${id}/`);
 
+export const submitJournalEntry = (id: number) =>
+    api.post<JournalEntryItem>(`/api/accounting/journal-entries/${id}/submit/`);
+
+export const approveJournalEntry = (id: number) =>
+    api.post<JournalEntryItem>(`/api/accounting/journal-entries/${id}/approve/`);
+
+export const rejectJournalEntry = (id: number, data: { reason: string }) =>
+    api.post<JournalEntryItem>(`/api/accounting/journal-entries/${id}/reject/`, data);
+
+export const revertJournalEntryToDraft = (id: number) =>
+    api.post<JournalEntryItem>(`/api/accounting/journal-entries/${id}/revert-draft/`);
+
 export const postJournalEntry = (id: number) =>
-    api.post(`/api/accounting/journal-entries/${id}/post/`);
+    api.post<JournalEntryItem>(`/api/accounting/journal-entries/${id}/post/`);
 
 export const reverseJournalEntry = (id: number, data?: { reason?: string; transaction_date?: string }) =>
-    api.post(`/api/accounting/journal-entries/${id}/reverse/`, data);
+    api.post<JournalEntryItem>(`/api/accounting/journal-entries/${id}/reverse/`, data);
 
 export const validateJournalEntryBalance = (id: number) =>
     api.get(`/api/accounting/journal-entries/${id}/validate-balance/`);
+
+export const uploadJournalAttachment = (id: number, formData: FormData) =>
+    api.post<JournalEntryAttachmentItem>(`/api/accounting/journal-entries/${id}/upload-attachment/`, formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+    });
+
+export const deleteJournalAttachment = (id: number, attachmentId: number) =>
+    api.delete(`/api/accounting/journal-entries/${id}/attachments/${attachmentId}/`);
+
+export const getJournalAuditTrail = (id: number) =>
+    api.get<JournalEntryAuditLogItem[]>(`/api/accounting/journal-entries/${id}/audit-trail/`);
 
 // ==========================================
 // Blueprint #9 — General Ledger
@@ -701,7 +897,742 @@ export const reversePurchaseBillAccounting = (
     data?: { reason?: string }
 ) => api.post(`/api/accounting/purchases/${billId}/reverse/`, data || {});
 
+// ==========================================
+// Blueprint #14 — Inventory-to-Accounting
+// ==========================================
+export const getInventoryAccountingSummary = (params?: { as_of_date?: string }) =>
+    api.get('/api/accounting/inventory/summary/', { params });
 
+export const getInventoryAccountingMovements = (params?: {
+    search?: string;
+    movement_type?: string;
+    status?: string;
+}) => api.get('/api/accounting/inventory/movements/', { params });
+
+export const getInventoryAccountingPreview = (
+    movementId: number | string,
+    data?: {
+        inventory_account_id?: number | string;
+        offset_account_id?: number | string;
+        unit_cost_override?: number | string;
+    }
+) => api.post(`/api/accounting/inventory/${movementId}/preview/`, data || {});
+
+export const postInventoryMovementToAccounting = (
+    movementId: number | string,
+    data?: {
+        inventory_account_id?: number | string;
+        offset_account_id?: number | string;
+        unit_cost_override?: number | string;
+        transaction_date?: string;
+    }
+) => api.post(`/api/accounting/inventory/${movementId}/post/`, data || {});
+
+export const reverseInventoryMovementAccounting = (
+    movementId: number | string,
+    data?: { reason?: string }
+) => api.post(`/api/accounting/inventory/${movementId}/reverse/`, data || {});
+
+export const postInventoryRevaluation = (data: {
+    item_id: number | string;
+    warehouse_id?: number | string;
+    new_unit_cost: number | string;
+    reason?: string;
+    transaction_date?: string;
+}) => api.post('/api/accounting/inventory/revalue/', data);
+
+export const getInventoryAccountingSettings = () =>
+    api.get('/api/accounting/inventory/settings/');
+
+// ==========================================
+// Blueprint #15 — Manufacturing-to-Accounting
+// ==========================================
+export const getManufacturingAccountingSummary = () =>
+    api.get('/api/accounting/manufacturing/summary/');
+
+export const getManufacturingAccountingOrders = (params?: {
+    status?: string;
+    accounting_status?: string;
+    search?: string;
+    page?: number;
+    page_size?: number;
+}) => api.get('/api/accounting/manufacturing/orders/', { params });
+
+export const getManufacturingAccountingDetail = (orderId: number | string) =>
+    api.get(`/api/accounting/manufacturing/${orderId}/detail/`);
+
+export const getManufacturingAccountingPreview = (
+    orderId: number | string,
+    data?: {
+        completed_quantity?: number | string;
+        scrap_quantity?: number | string;
+        labor_cost?: number | string;
+        overhead_cost?: number | string;
+    }
+) => api.post(`/api/accounting/manufacturing/${orderId}/preview/`, data || {});
+
+export const postManufacturingAccounting = (
+    orderId: number | string,
+    data?: {
+        notes?: string;
+        completed_quantity?: number | string;
+        scrap_quantity?: number | string;
+        labor_cost?: number | string;
+        overhead_cost?: number | string;
+        accounting_date?: string;
+    }
+) => api.post(`/api/accounting/manufacturing/${orderId}/post/`, data || {});
+
+export const reverseManufacturingAccounting = (
+    orderId: number | string,
+    data?: { reason?: string }
+) => api.post(`/api/accounting/manufacturing/${orderId}/reverse/`, data || {});
+
+export const postManufacturingVariance = (
+    orderId: number | string,
+    data: {
+        variance_amount: number | string;
+        reason?: string;
+    }
+) => api.post(`/api/accounting/manufacturing/${orderId}/variance/`, data);
+
+export const getManufacturingAccountingSettings = () =>
+    api.get('/api/accounting/manufacturing/settings/');
+
+// ==========================================
+// Blueprint #16 — Expenses-to-Accounting
+// ==========================================
+export const getExpensesSummary = () =>
+    api.get('/api/accounting/expenses/summary/');
+
+export const getExpenses = (params?: {
+    expense_type?: string;
+    approval_status?: string;
+    accounting_status?: string;
+    payment_source?: string;
+    category?: number | string;
+    search?: string;
+    ordering?: string;
+}) => api.get('/api/accounting/expenses/', { params });
+
+export const getExpenseDetail = (id: number | string) =>
+    api.get(`/api/accounting/expenses/${id}/`);
+
+export const createExpense = (data: FormData | any) =>
+    api.post('/api/accounting/expenses/', data);
+
+export const updateExpense = (id: number | string, data: any) =>
+    api.put(`/api/accounting/expenses/${id}/`, data);
+
+export const submitExpense = (id: number | string) =>
+    api.post(`/api/accounting/expenses/${id}/submit/`);
+
+export const approveExpense = (id: number | string, data?: { notes?: string }) =>
+    api.post(`/api/accounting/expenses/${id}/approve/`, data || {});
+
+export const rejectExpense = (id: number | string, data?: { reason?: string }) =>
+    api.post(`/api/accounting/expenses/${id}/reject/`, data || {});
+
+export const cancelExpense = (id: number | string) =>
+    api.post(`/api/accounting/expenses/${id}/cancel/`);
+
+export const uploadExpenseReceipt = (id: number | string, formData: FormData) =>
+    api.post(`/api/accounting/expenses/${id}/receipt/`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+    });
+
+export const getExpenseAccountingPreview = (
+    id: number | string,
+    data?: {
+        expense_account_id?: number | string;
+        tax_account_id?: number | string;
+        payment_account_id?: number | string;
+        payment_source?: string;
+        amount_before_tax?: number | string;
+        tax_amount?: number | string;
+    }
+) => api.post(`/api/accounting/expenses/${id}/preview/`, data || {});
+
+export const postExpenseAccounting = (
+    id: number | string,
+    data?: {
+        transaction_date?: string;
+        expense_account_id?: number | string;
+        tax_account_id?: number | string;
+        payment_account_id?: number | string;
+        notes?: string;
+    }
+) => api.post(`/api/accounting/expenses/${id}/post/`, data || {});
+
+export const reverseExpenseAccounting = (
+    id: number | string,
+    data?: { reason?: string; reversal_date?: string }
+) => api.post(`/api/accounting/expenses/${id}/reverse/`, data || {});
+
+export const getExpenseCategories = () =>
+    api.get('/api/accounting/expense-categories/');
+
+export const createExpenseCategory = (data: {
+    code: string;
+    name: string;
+    description?: string;
+    expense_account_id?: number | string;
+}) => api.post('/api/accounting/expense-categories/', data);
+
+export const seedDefaultExpenseCategories = () =>
+    api.post('/api/accounting/expense-categories/seed-defaults/');
+
+// ==========================================
+// Blueprint #17 — Cash & Bank
+// ==========================================
+export const getBankingSummary = () =>
+    api.get('/api/accounting/banking/summary/');
+
+export const getBankAccounts = (params?: {
+    account_type?: string;
+    currency?: string;
+    is_active?: boolean;
+    search?: string;
+    ordering?: string;
+}) => api.get('/api/accounting/bank-accounts/', { params });
+
+export const getBankAccountDetail = (id: number | string) =>
+    api.get(`/api/accounting/bank-accounts/${id}/`);
+
+export const createBankAccount = (data: {
+    account_name: string;
+    bank_name: string;
+    account_number: string;
+    routing_number?: string;
+    swift_bic?: string;
+    account_type: string;
+    currency?: string;
+    gl_account: number | string;
+    description?: string;
+}) => api.post('/api/accounting/bank-accounts/', data);
+
+export const updateBankAccount = (id: number | string, data: any) =>
+    api.patch(`/api/accounting/bank-accounts/${id}/`, data);
+
+export const toggleBankAccountActive = (id: number | string) =>
+    api.post(`/api/accounting/bank-accounts/${id}/toggle-active/`);
+
+export const setBankAccountOpeningBalance = (
+    id: number | string,
+    data: {
+        amount: number | string;
+        date: string;
+        equity_account?: number | string;
+        notes?: string;
+    }
+) => api.post(`/api/accounting/bank-accounts/${id}/opening-balance/`, data);
+
+export const importBankStatement = (id: number | string, formData: FormData) =>
+    api.post(`/api/accounting/bank-accounts/${id}/import-statement/`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+    });
+
+export const getBankAccountTransactions = (id: number | string, params?: {
+    reconciliation_status?: string;
+    transaction_type?: string;
+    direction?: string;
+    start_date?: string;
+    end_date?: string;
+    search?: string;
+}) => api.get(`/api/accounting/bank-accounts/${id}/transactions/`, { params });
+
+export const getBankAccountUnreconciledQueue = (id: number | string, params?: {
+    start_date?: string;
+    end_date?: string;
+    search?: string;
+}) => api.get(`/api/accounting/bank-accounts/${id}/unreconciled-queue/`, { params });
+
+export const getBankTransactions = (params?: {
+    bank_account?: number | string;
+    direction?: string;
+    transaction_type?: string;
+    source?: string;
+    matching_status?: string;
+    reconciliation_status?: string;
+    search?: string;
+    ordering?: string;
+}) => api.get('/api/accounting/bank-transactions/', { params });
+
+export const recordBankDeposit = (data: {
+    bank_account: number | string;
+    amount: number | string;
+    date: string;
+    offset_account: number | string;
+    description?: string;
+    reference?: string;
+    counterparty?: string;
+}) => api.post('/api/accounting/bank-transactions/deposit/', data);
+
+export const recordBankWithdrawal = (data: {
+    bank_account: number | string;
+    amount: number | string;
+    date: string;
+    offset_account: number | string;
+    description?: string;
+    reference?: string;
+    counterparty?: string;
+    transaction_type?: string;
+}) => api.post('/api/accounting/bank-transactions/withdrawal/', data);
+
+export const recordBankTransfer = (data: {
+    from_account: number | string;
+    to_account: number | string;
+    amount: number | string;
+    date: string;
+    description?: string;
+    reference?: string;
+}) => api.post('/api/accounting/bank-transactions/transfer/', data);
+
+export const getBankReconciliations = (params?: {
+    bank_account?: number | string;
+    status?: string;
+    search?: string;
+}) => api.get('/api/accounting/bank-reconciliations/', { params });
+
+export const getBankReconciliationDetail = (id: number | string) =>
+    api.get(`/api/accounting/bank-reconciliations/${id}/`);
+
+export const reconcileBankAccount = (data: {
+    bank_account: number | string;
+    statement_date: string;
+    statement_balance: number | string;
+    transaction_ids?: number[];
+    journal_line_ids?: number[];
+    notes?: string;
+}) => api.post('/api/accounting/bank-reconciliations/reconcile/', data);
+
+export const reopenBankReconciliation = (id: number | string, data?: { reason?: string }) =>
+    api.post(`/api/accounting/bank-reconciliations/${id}/reopen/`, data || {});
+
+export const getReconciliationClearedItems = (id: number | string) =>
+    api.get(`/api/accounting/bank-reconciliations/${id}/cleared-items/`);
+
+// ==========================================
+// Blueprint #18 — Payments & Allocations
+// ==========================================
+
+export interface PaymentAllocationItem {
+  id: number;
+  company: number;
+  payment: number;
+  allocation_number: string;
+  allocation_date: string;
+  allocated_amount: string;
+  invoice: number | null;
+  invoice_number?: string | null;
+  bill: number | null;
+  bill_number?: string | null;
+  status: "active" | "reversed";
+  notes: string;
+  created_by_name?: string | null;
+  created_at: string;
+  reversed_at?: string | null;
+}
+
+export interface PaymentItem {
+  id: number;
+  company: number;
+  payment_number: string;
+  payment_type: "customer_receipt" | "vendor_payment";
+  payment_date: string;
+  amount: string;
+  currency: string;
+  customer: number | null;
+  customer_name?: string | null;
+  vendor: number | null;
+  vendor_name?: string | null;
+  payment_source_type: "bank" | "cash";
+  bank_account: number | null;
+  bank_account_name?: string | null;
+  cash_account: number | null;
+  cash_account_name?: string | null;
+  payment_method: string;
+  reference: string;
+  external_reference: string;
+  notes: string;
+  status: "draft" | "posted" | "cancelled" | "reversed";
+  allocation_status: "unallocated" | "partially_allocated" | "fully_allocated";
+  allocated_amount: string;
+  unallocated_amount: string;
+  journal_entry: number | null;
+  journal_entry_number?: string | null;
+  bank_transaction: number | null;
+  reversal_journal_entry: number | null;
+  reversal_journal_entry_number?: string | null;
+  created_by_name?: string | null;
+  approved_by_name?: string | null;
+  posted_at?: string | null;
+  created_at: string;
+  updated_at: string;
+  allocations: PaymentAllocationItem[];
+}
+
+export interface PaymentsSummary {
+  total_payments_count: number;
+  draft_count: number;
+  posted_count: number;
+  reversed_count: number;
+  unallocated_count: number;
+  partially_allocated_count: number;
+  fully_allocated_count: number;
+  total_receipts_amount: string;
+  total_disbursements_amount: string;
+  total_allocated_amount: string;
+  total_unallocated_amount: string;
+  unallocated_receipts: string;
+  unallocated_disbursements: string;
+}
+
+export interface AvailableAllocatableDocument {
+  id: number;
+  document_type: "invoice" | "bill";
+  document_number: string;
+  date: string;
+  due_date: string | null;
+  total_amount: string;
+  amount_paid: string;
+  balance_due: string;
+  status: string;
+}
+
+export const getPayments = (params?: {
+  payment_type?: string;
+  status?: string;
+  allocation_status?: string;
+  payment_source_type?: string;
+  customer?: number | string;
+  vendor?: number | string;
+  search?: string;
+  ordering?: string;
+}) => api.get('/api/accounting/payments/', { params });
+
+export const getPayment = (id: number | string) =>
+  api.get(`/api/accounting/payments/${id}/`);
+
+export const createPayment = (data: {
+  payment_type: "customer_receipt" | "vendor_payment";
+  amount: number | string;
+  payment_date?: string;
+  customer_id?: number | string;
+  vendor_id?: number | string;
+  payment_source_type?: "bank" | "cash";
+  bank_account_id?: number | string;
+  cash_account_id?: number | string;
+  payment_method?: string;
+  reference?: string;
+  external_reference?: string;
+  notes?: string;
+  auto_post?: boolean;
+  allocations?: { invoice_id?: number; bill_id?: number; amount: number | string }[];
+}) => api.post('/api/accounting/payments/', data);
+
+export const postPayment = (id: number | string, data?: { allocations?: any[] }) =>
+  api.post(`/api/accounting/payments/${id}/post/`, data || {});
+
+export const allocatePayment = (
+  id: number | string,
+  allocations: { invoice_id?: number; bill_id?: number; amount: number | string; notes?: string }[]
+) => api.post(`/api/accounting/payments/${id}/allocate/`, { allocations });
+
+export const reversePayment = (id: number | string, data: { reason: string }) =>
+  api.post(`/api/accounting/payments/${id}/reverse/`, data);
+
+export const cancelPayment = (id: number | string) =>
+  api.post(`/api/accounting/payments/${id}/cancel/`);
+
+export const getAvailableDocumentsForPayment = (id: number | string) =>
+  api.get(`/api/accounting/payments/${id}/available-documents/`);
+
+export const getPaymentAuditTrail = (id: number | string) =>
+  api.get(`/api/accounting/payments/${id}/audit-trail/`);
+
+export const getPaymentsSummary = () =>
+  api.get('/api/accounting/payments/summary/');
+
+export const unallocatePaymentAllocation = (allocationId: number | string) =>
+  api.post(`/api/accounting/payment-allocations/${allocationId}/unallocate/`);
+
+
+// =============================================================================
+// BLUEPRINT SECTION #19 — TAX LAYER INTERFACES & APIS
+// =============================================================================
+
+export interface TaxCodeItem {
+  id: number;
+  code: string;
+  name: string;
+  description: string;
+  rate: string | number;
+  tax_type: "sales" | "purchase" | "both" | "other";
+  calculation_mode: "exclusive" | "inclusive";
+  tax_account: number;
+  tax_account_code: string;
+  tax_account_name: string;
+  is_recoverable: boolean;
+  is_active: boolean;
+  effective_from: string | null;
+  effective_to: string | null;
+  metadata: Record<string, any>;
+  created_by: number | null;
+  created_by_name: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TaxTransactionLineItem {
+  id: number;
+  tax_code: number | null;
+  tax_code_str: string;
+  tax_code_name: string;
+  tax_account: number;
+  tax_account_code: string;
+  tax_account_name: string;
+  source_module: string;
+  source_id: string;
+  source_reference: string;
+  source_line_id: string;
+  taxable_amount: string | number;
+  tax_rate: string | number;
+  tax_amount: string | number;
+  total_amount: string | number;
+  calculation_mode: string;
+  transaction_date: string;
+  journal_entry: number | null;
+  journal_entry_number: string | null;
+  is_posted: boolean;
+  is_reversed: boolean;
+  reversed_at: string | null;
+  reversal_reference: string;
+  reversal_journal_entry: number | null;
+  reversal_journal_entry_number: string | null;
+  created_by_name: string | null;
+  metadata: Record<string, any>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TaxAdjustmentItem {
+  id: number;
+  adjustment_number: string;
+  tax_code: number | null;
+  tax_code_str: string;
+  original_tax_line: number | null;
+  tax_account: number;
+  tax_account_code: string;
+  tax_account_name: string;
+  offset_account: number;
+  offset_account_code: string;
+  offset_account_name: string;
+  adjustment_direction: "increase_liability" | "decrease_liability" | "increase_credit" | "decrease_credit";
+  taxable_amount: string | number;
+  tax_amount: string | number;
+  adjustment_date: string;
+  reason: string;
+  status: "draft" | "posted" | "cancelled" | "reversed";
+  journal_entry: number | null;
+  journal_entry_number: string | null;
+  reversal_journal_entry: number | null;
+  reversal_journal_entry_number: string | null;
+  created_by_name: string | null;
+  posted_by_name: string | null;
+  posted_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TaxSummaryResponse {
+  total_taxable_amount: number;
+  total_tax_amount: number;
+  total_gross_amount: number;
+  total_transactions_count: number;
+  active_tax_codes_count: number;
+  by_code: {
+    tax_code_id: number;
+    code: string;
+    name: string;
+    rate: number;
+    calculation_mode: string;
+    tax_account_id: number;
+    tax_account_name: string;
+    is_active: boolean;
+    taxable_amount: number;
+    tax_amount: number;
+    transaction_count: number;
+  }[];
+  by_account: {
+    account_id: number;
+    account_code: string;
+    account_name: string;
+    category: string;
+    taxable_amount: number;
+    tax_amount: number;
+    transaction_count: number;
+  }[];
+  by_module: {
+    module: string;
+    taxable_amount: number;
+    tax_amount: number;
+    transaction_count: number;
+  }[];
+}
+
+export interface TaxReportResponse {
+  records: {
+    id: number;
+    transaction_date: string;
+    source_module: string;
+    source_id: string;
+    source_reference: string;
+    tax_code_id: number | null;
+    tax_code: string;
+    tax_code_name: string;
+    tax_rate: number;
+    taxable_amount: number;
+    tax_amount: number;
+    total_amount: number;
+    calculation_mode: string;
+    tax_account_id: number;
+    tax_account_code: string;
+    tax_account_name: string;
+    journal_entry_id: number | null;
+    journal_number: string | null;
+    is_posted: boolean;
+    is_reversed: boolean;
+    reversed_at: string | null;
+    reversal_reference: string;
+  }[];
+  summary: {
+    total_taxable_amount: number;
+    total_tax_amount: number;
+    total_reversed_tax_amount: number;
+    records_count: number;
+  };
+  account_reconciliations: {
+    account_id: number;
+    account_code: string;
+    account_name: string;
+    category: string;
+    tax_lines_total: number;
+    gl_net_posted: number;
+    variance: number;
+    is_reconciled: boolean;
+  }[];
+}
+
+export interface TaxAuditLogItem {
+  id: number;
+  action: string;
+  tax_code: number | null;
+  tax_code_str: string;
+  tax_line: number | null;
+  tax_adjustment: number | null;
+  actor: number | null;
+  actor_name: string | null;
+  details: Record<string, any>;
+  notes: string;
+  created_at: string;
+}
+
+export const getTaxCodes = (params?: {
+  tax_type?: string;
+  calculation_mode?: string;
+  is_active?: boolean | string;
+  search?: string;
+}) => api.get('/api/accounting/tax-codes/', { params });
+
+export const getTaxCode = (id: number | string) =>
+  api.get(`/api/accounting/tax-codes/${id}/`);
+
+export const createTaxCode = (data: {
+  code: string;
+  name: string;
+  description?: string;
+  rate: number | string;
+  tax_type?: string;
+  calculation_mode?: string;
+  tax_account: number | string;
+  is_recoverable?: boolean;
+  is_active?: boolean;
+  effective_from?: string | null;
+  effective_to?: string | null;
+}) => api.post('/api/accounting/tax-codes/', data);
+
+export const updateTaxCode = (id: number | string, data: Partial<any>) =>
+  api.patch(`/api/accounting/tax-codes/${id}/`, data);
+
+export const toggleTaxCodeActive = (id: number | string) =>
+  api.post(`/api/accounting/tax-codes/${id}/toggle-active/`);
+
+export const seedDefaultTaxCodes = () =>
+  api.post('/api/accounting/tax-codes/seed-defaults/');
+
+export const calculateTaxPreview = (data: {
+  amount: number | string;
+  tax_code_id?: number | string | null;
+  tax_rate?: number | string | null;
+  calculation_mode?: string;
+  precision?: number;
+}) => api.post('/api/accounting/taxes/calculate/', data);
+
+export const getTaxSummary = (params?: {
+  start_date?: string;
+  end_date?: string;
+  tax_code_id?: number | string;
+  account_id?: number | string;
+}) => api.get<TaxSummaryResponse>('/api/accounting/taxes/summary/', { params });
+
+export const getTaxReport = (params?: {
+  start_date?: string;
+  end_date?: string;
+  tax_code_id?: number | string;
+  account_id?: number | string;
+  source_module?: string;
+}) => api.get<TaxReportResponse>('/api/accounting/taxes/report/', { params });
+
+export const getTaxTransactionLines = (params?: {
+  source_module?: string;
+  is_posted?: boolean | string;
+  is_reversed?: boolean | string;
+  tax_code?: number | string;
+  tax_account?: number | string;
+  search?: string;
+}) => api.get('/api/accounting/tax-lines/', { params });
+
+export const reverseTaxTransactionLine = (id: number | string, data: { reason: string }) =>
+  api.post(`/api/accounting/tax-lines/${id}/reverse/`, data);
+
+export const getTaxAdjustments = (params?: {
+  status?: string;
+  adjustment_direction?: string;
+  search?: string;
+}) => api.get('/api/accounting/tax-adjustments/', { params });
+
+export const createTaxAdjustment = (data: {
+  tax_code_id?: number | string | null;
+  original_tax_line_id?: number | string | null;
+  tax_account_id?: number | string;
+  offset_account_id: number | string;
+  adjustment_direction: string;
+  taxable_amount?: number | string;
+  tax_amount: number | string;
+  adjustment_date?: string;
+  reason: string;
+  auto_post?: boolean;
+}) => api.post('/api/accounting/tax-adjustments/', data);
+
+export const postTaxAdjustment = (id: number | string) =>
+  api.post(`/api/accounting/tax-adjustments/${id}/post/`);
+
+export const reverseTaxAdjustment = (id: number | string, data: { reason: string }) =>
+  api.post(`/api/accounting/tax-adjustments/${id}/reverse/`, data);
+
+export const getTaxAuditTrail = () =>
+  api.get<TaxAuditLogItem[]>('/api/accounting/taxes/audit-trail/');
 
 
 

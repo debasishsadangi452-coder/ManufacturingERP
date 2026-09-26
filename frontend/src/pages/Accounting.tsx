@@ -46,8 +46,18 @@ import {
   UserCheck,
   CreditCard,
   AlertTriangle,
+  History,
+  Receipt,
+  Upload,
+  FileText,
+  Percent,
 } from "lucide-react";
 import { MainLayout } from "@/components/layout/MainLayout";
+import BankingTab from "@/components/accounting/BankingTab";
+import PaymentsTab from "@/components/accounting/PaymentsTab";
+import TaxesTab from "@/components/accounting/TaxesTab";
+import JournalsTab from "@/components/accounting/JournalsTab";
+import { PeriodClosingTab } from "@/components/accounting/PeriodClosingTab";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -113,9 +123,41 @@ import {
   getPurchaseAccountingPreview,
   postPurchaseBillToAccounting,
   reversePurchaseBillAccounting,
+  getInventoryAccountingSummary,
+  getInventoryAccountingMovements,
+  getInventoryAccountingPreview,
+  postInventoryMovementToAccounting,
+  reverseInventoryMovementAccounting,
+  postInventoryRevaluation,
+  getManufacturingAccountingSummary,
+  getManufacturingAccountingOrders,
+  getManufacturingAccountingDetail,
+  getManufacturingAccountingPreview,
+  postManufacturingAccounting,
+  reverseManufacturingAccounting,
+  postManufacturingVariance,
+  getManufacturingAccountingSettings,
+  getItems,
+  getWarehouses,
+  getExpensesSummary,
+  getExpenses,
+  getExpenseDetail,
+  createExpense,
+  submitExpense,
+  approveExpense,
+  rejectExpense,
+  cancelExpense,
+  uploadExpenseReceipt,
+  getExpenseAccountingPreview,
+  postExpenseAccounting,
+  reverseExpenseAccounting,
+  getExpenseCategories,
+  seedDefaultExpenseCategories,
+  getEmployees,
+  getVendors,
 } from "@/lib/api";
 
-type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "payables" | "sales" | "purchases" | "settings";
+type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "payables" | "sales" | "purchases" | "inventory" | "manufacturing" | "expenses" | "banking" | "payments" | "taxes" | "settings";
 
 const CATEGORY_COLORS: Record<string, string> = {
   asset: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
@@ -192,6 +234,7 @@ export default function Accounting() {
     default_currency: "USD",
     current_fiscal_year: "",
     retained_earnings_account: "",
+    opening_balance_equity_account: "",
     lock_date: "",
   });
 
@@ -264,6 +307,7 @@ export default function Accounting() {
           default_currency: setRes.data.default_currency || "USD",
           current_fiscal_year: setRes.data.current_fiscal_year ? String(setRes.data.current_fiscal_year) : "",
           retained_earnings_account: setRes.data.retained_earnings_account ? String(setRes.data.retained_earnings_account) : "",
+          opening_balance_equity_account: setRes.data.opening_balance_equity_account ? String(setRes.data.opening_balance_equity_account) : "",
           lock_date: setRes.data.lock_date || "",
         });
       }
@@ -410,15 +454,21 @@ export default function Accounting() {
     if (
       !isClosed &&
       !window.confirm(
-        `End ${fy?.name || "this fiscal year"}? All of its periods will be closed and no more entries can be posted to it. ` +
-          "You can then start the next fiscal year."
+        `End ${fy?.name || "this fiscal year"}? All of its months must already be closed (Period Closing). ` +
+          "A year-end closing entry moves the year's profit to Retained Earnings, and you can then start the next fiscal year."
       )
     ) {
       return;
     }
     try {
       if (isClosed) {
-        await reopenFiscalYear(id);
+        const reason = window.prompt(`Why are you reopening ${fy?.name || "this fiscal year"}? (at least 5 characters)`);
+        if (reason === null) return;
+        if (reason.trim().length < 5) {
+          toast.error("A reason of at least 5 characters is required to reopen a fiscal year.");
+          return;
+        }
+        await reopenFiscalYear(id, { reason: reason.trim() });
         toast.success("Fiscal year reopened.");
       } else {
         await closeFiscalYear(id);
@@ -470,6 +520,7 @@ export default function Accounting() {
         default_currency: settingsForm.default_currency,
         current_fiscal_year: settingsForm.current_fiscal_year ? Number(settingsForm.current_fiscal_year) : null,
         retained_earnings_account: settingsForm.retained_earnings_account ? Number(settingsForm.retained_earnings_account) : null,
+        opening_balance_equity_account: settingsForm.opening_balance_equity_account ? Number(settingsForm.opening_balance_equity_account) : null,
         lock_date: settingsForm.lock_date || null,
       };
       await updateAccountingSettings(payload);
@@ -711,7 +762,7 @@ export default function Accounting() {
         reason: reversalReason,
         transaction_date: reversingEntry.transaction_date,
       });
-      toast.success(`Reversal entry ${res.data?.reversal_entry?.entry_number || ""} generated and posted.`);
+      toast.success(`Reversal entry ${(res.data as any)?.reversal_entry?.entry_number || ""} generated and posted.`);
       setIsReversalModalOpen(false);
       setReversingEntry(null);
       const jeRes = await getJournalEntries();
@@ -1357,6 +1408,703 @@ export default function Accounting() {
     }
   };
 
+  // ==========================================
+  // SECTION #14 — INVENTORY-TO-ACCOUNTING STATE & HANDLERS
+  // ==========================================
+  const [inventorySummary, setInventorySummary] = useState<any>(null);
+  const [inventoryMovements, setInventoryMovements] = useState<any[]>([]);
+  const [inventoryLoading, setInventoryLoading] = useState(false);
+  const [inventorySearchQuery, setInventorySearchQuery] = useState("");
+  const [inventoryTypeFilter, setInventoryTypeFilter] = useState("all");
+  const [inventoryStatusFilter, setInventoryStatusFilter] = useState("all");
+  const [isInventoryPreviewModalOpen, setIsInventoryPreviewModalOpen] = useState(false);
+  const [inventoryPreviewData, setInventoryPreviewData] = useState<any>(null);
+  const [inventoryPreviewLoading, setInventoryPreviewLoading] = useState(false);
+  const [selectedMovementForPost, setSelectedMovementForPost] = useState<any>(null);
+  const [inventoryPostForm, setInventoryPostForm] = useState({
+    inventory_account_id: "",
+    offset_account_id: "",
+    unit_cost_override: "",
+    transaction_date: "",
+  });
+  const [isInventoryReverseModalOpen, setIsInventoryReverseModalOpen] = useState(false);
+  const [selectedMovementForReverse, setSelectedMovementForReverse] = useState<any>(null);
+  const [inventoryReverseReason, setInventoryReverseReason] = useState("");
+  const [inventoryPostingLoading, setInventoryPostingLoading] = useState(false);
+  const [isRevaluationModalOpen, setIsRevaluationModalOpen] = useState(false);
+  const [revaluationForm, setRevaluationForm] = useState({
+    item_id: "",
+    warehouse_id: "",
+    new_unit_cost: "",
+    reason: "",
+  });
+  const [revaluationLoading, setRevaluationLoading] = useState(false);
+  const [itemList, setItemList] = useState<any[]>([]);
+  const [warehouseList, setWarehouseList] = useState<any[]>([]);
+
+  const fetchInventoryData = async () => {
+    setInventoryLoading(true);
+    try {
+      const [sumRes, movRes, itemsRes, whRes] = await Promise.all([
+        getInventoryAccountingSummary(),
+        getInventoryAccountingMovements({
+          search: inventorySearchQuery || undefined,
+          movement_type: inventoryTypeFilter !== "all" ? inventoryTypeFilter : undefined,
+          status: inventoryStatusFilter !== "all" ? inventoryStatusFilter : undefined,
+        }),
+        getItems().catch(() => ({ data: [] })),
+        getWarehouses().catch(() => ({ data: [] })),
+      ]);
+      setInventorySummary(sumRes.data);
+      setInventoryMovements(movRes.data);
+      if (itemsRes?.data) setItemList(itemsRes.data);
+      if (whRes?.data) setWarehouseList(whRes.data);
+    } catch (err: any) {
+      console.error("Failed to load inventory accounting data:", err);
+      toast.error("Failed to load inventory accounting data", { description: err.response?.data?.error || err.message });
+    } finally {
+      setInventoryLoading(false);
+    }
+  };
+
+  const handleOpenInventoryPreview = async (mov: any) => {
+    setSelectedMovementForPost(mov);
+    setInventoryPostForm({
+      inventory_account_id: "",
+      offset_account_id: "",
+      unit_cost_override: mov.unit_cost ? String(mov.unit_cost) : "",
+      transaction_date: "",
+    });
+    setInventoryPreviewLoading(true);
+    setIsInventoryPreviewModalOpen(true);
+    try {
+      const res = await getInventoryAccountingPreview(mov.id);
+      setInventoryPreviewData(res.data);
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || "Failed to generate inventory accounting preview");
+      setIsInventoryPreviewModalOpen(false);
+    } finally {
+      setInventoryPreviewLoading(false);
+    }
+  };
+
+  const handleUpdateInventoryPreview = async (invAccId: string, offAccId: string, unitCost: string) => {
+    if (!selectedMovementForPost) return;
+    try {
+      const res = await getInventoryAccountingPreview(selectedMovementForPost.id, {
+        inventory_account_id: invAccId || undefined,
+        offset_account_id: offAccId || undefined,
+        unit_cost_override: unitCost || undefined,
+      });
+      setInventoryPreviewData(res.data);
+    } catch (err: any) {
+      console.error("Inventory preview update error:", err);
+    }
+  };
+
+  const handleConfirmInventoryPost = async () => {
+    if (!selectedMovementForPost) return;
+    setInventoryPostingLoading(true);
+    try {
+      const res = await postInventoryMovementToAccounting(selectedMovementForPost.id, {
+        inventory_account_id: inventoryPostForm.inventory_account_id || undefined,
+        offset_account_id: inventoryPostForm.offset_account_id || undefined,
+        unit_cost_override: inventoryPostForm.unit_cost_override || undefined,
+        transaction_date: inventoryPostForm.transaction_date || undefined,
+      });
+      toast.success(res.data?.message || "Inventory movement posted to General Ledger!");
+      setIsInventoryPreviewModalOpen(false);
+      setSelectedMovementForPost(null);
+      fetchInventoryData();
+      fetchData();
+    } catch (err: any) {
+      toast.error("Failed to post inventory movement to accounting", {
+        description: err.response?.data?.error || err.message,
+      });
+    } finally {
+      setInventoryPostingLoading(false);
+    }
+  };
+
+  const handleOpenInventoryReverse = (mov: any) => {
+    setSelectedMovementForReverse(mov);
+    setInventoryReverseReason("");
+    setIsInventoryReverseModalOpen(true);
+  };
+
+  const handleConfirmInventoryReverse = async () => {
+    if (!selectedMovementForReverse) return;
+    setInventoryPostingLoading(true);
+    try {
+      const res = await reverseInventoryMovementAccounting(selectedMovementForReverse.id, {
+        reason: inventoryReverseReason,
+      });
+      toast.success(res.data?.message || "Inventory movement accounting reversed successfully");
+      setIsInventoryReverseModalOpen(false);
+      setSelectedMovementForReverse(null);
+      setInventoryReverseReason("");
+      fetchInventoryData();
+      fetchData();
+    } catch (err: any) {
+      toast.error("Failed to reverse inventory movement accounting", {
+        description: err.response?.data?.error || err.message,
+      });
+    } finally {
+      setInventoryPostingLoading(false);
+    }
+  };
+
+  const handleConfirmRevaluation = async () => {
+    if (!revaluationForm.item_id || !revaluationForm.new_unit_cost) {
+      toast.error("Item and New Unit Cost are required.");
+      return;
+    }
+    setRevaluationLoading(true);
+    try {
+      const res = await postInventoryRevaluation({
+        item_id: revaluationForm.item_id,
+        warehouse_id: revaluationForm.warehouse_id || undefined,
+        new_unit_cost: revaluationForm.new_unit_cost,
+        reason: revaluationForm.reason,
+      });
+      toast.success(`Inventory revaluation posted! Delta: $${Number(res.data?.delta_amount || 0).toFixed(2)} (JE: ${res.data?.journal_entry_number})`);
+      setIsRevaluationModalOpen(false);
+      setRevaluationForm({ item_id: "", warehouse_id: "", new_unit_cost: "", reason: "" });
+      fetchInventoryData();
+      fetchData();
+    } catch (err: any) {
+      toast.error("Inventory revaluation failed", {
+        description: err.response?.data?.error || err.message,
+      });
+    } finally {
+      setRevaluationLoading(false);
+    }
+  };
+
+  // Blueprint #15: Manufacturing-to-Accounting Subledger State
+  const [mfgSummary, setMfgSummary] = useState<any>(null);
+  const [mfgOrders, setMfgOrders] = useState<any[]>([]);
+  const [mfgLoading, setMfgLoading] = useState(false);
+  const [mfgSearchQuery, setMfgSearchQuery] = useState("");
+  const [mfgStatusFilter, setMfgStatusFilter] = useState("all");
+  const [mfgAccountingStatusFilter, setMfgAccountingStatusFilter] = useState("all");
+
+  const [selectedOrderForPreview, setSelectedOrderForPreview] = useState<any>(null);
+  const [mfgPreviewData, setMfgPreviewData] = useState<any>(null);
+  const [isMfgPreviewModalOpen, setIsMfgPreviewModalOpen] = useState(false);
+  const [mfgPreviewLoading, setMfgPreviewLoading] = useState(false);
+  const [mfgPostingLoading, setMfgPostingLoading] = useState(false);
+  const [mfgPostForm, setMfgPostForm] = useState({
+    completed_quantity_override: "",
+    scrap_quantity: "",
+    scrap_reason: "",
+    labor_cost_override: "",
+    overhead_cost_override: "",
+    transaction_date: "",
+    notes: "",
+  });
+
+  const [selectedOrderForReverse, setSelectedOrderForReverse] = useState<any>(null);
+  const [isMfgReverseModalOpen, setIsMfgReverseModalOpen] = useState(false);
+  const [mfgReverseReason, setMfgReverseReason] = useState("");
+
+  const [selectedOrderForVariance, setSelectedOrderForVariance] = useState<any>(null);
+  const [isMfgVarianceModalOpen, setIsMfgVarianceModalOpen] = useState(false);
+  const [mfgVarianceAmount, setMfgVarianceAmount] = useState("");
+  const [mfgVarianceReason, setMfgVarianceReason] = useState("");
+  const [mfgVarianceLoading, setMfgVarianceLoading] = useState(false);
+
+  const fetchManufacturingData = async () => {
+    setMfgLoading(true);
+    try {
+      const [sumRes, ordersRes] = await Promise.all([
+        getManufacturingAccountingSummary(),
+        getManufacturingAccountingOrders({
+          search: mfgSearchQuery || undefined,
+          status: mfgStatusFilter !== "all" ? mfgStatusFilter : undefined,
+          accounting_status: mfgAccountingStatusFilter !== "all" ? mfgAccountingStatusFilter : undefined,
+        }),
+      ]);
+      setMfgSummary(sumRes.data);
+      setMfgOrders(ordersRes.data);
+    } catch (err: any) {
+      console.error("Failed to load manufacturing accounting data:", err);
+      toast.error("Failed to load manufacturing accounting data", {
+        description: err.response?.data?.error || err.message,
+      });
+    } finally {
+      setMfgLoading(false);
+    }
+  };
+
+  const handleOpenMfgPreview = async (order: any) => {
+    setSelectedOrderForPreview(order);
+    const formVals = {
+      completed_quantity_override: order.completed_quantity ? String(order.completed_quantity) : "",
+      scrap_quantity: "",
+      scrap_reason: "",
+      labor_cost_override: "",
+      overhead_cost_override: "",
+      transaction_date: "",
+      notes: "",
+    };
+    setMfgPostForm(formVals);
+    setMfgPreviewLoading(true);
+    setIsMfgPreviewModalOpen(true);
+    try {
+      const res = await getManufacturingAccountingPreview(order.id);
+      setMfgPreviewData(res.data);
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || "Failed to generate manufacturing accounting preview");
+      setIsMfgPreviewModalOpen(false);
+    } finally {
+      setMfgPreviewLoading(false);
+    }
+  };
+
+  const handleUpdateMfgPreview = async (newForm: typeof mfgPostForm) => {
+    if (!selectedOrderForPreview) return;
+    try {
+      const res = await getManufacturingAccountingPreview(selectedOrderForPreview.id, {
+        completed_quantity: newForm.completed_quantity_override || undefined,
+        scrap_quantity: newForm.scrap_quantity || undefined,
+        labor_cost: newForm.labor_cost_override || undefined,
+        overhead_cost: newForm.overhead_cost_override || undefined,
+      });
+      setMfgPreviewData(res.data);
+    } catch (err: any) {
+      console.error("Manufacturing preview update error:", err);
+    }
+  };
+
+  const handleConfirmMfgPost = async () => {
+    if (!selectedOrderForPreview) return;
+    setMfgPostingLoading(true);
+    try {
+      const res = await postManufacturingAccounting(selectedOrderForPreview.id, {
+        completed_quantity: mfgPostForm.completed_quantity_override || undefined,
+        scrap_quantity: mfgPostForm.scrap_quantity || undefined,
+        labor_cost: mfgPostForm.labor_cost_override || undefined,
+        overhead_cost: mfgPostForm.overhead_cost_override || undefined,
+        accounting_date: mfgPostForm.transaction_date || undefined,
+        notes: mfgPostForm.notes || undefined,
+      });
+      toast.success(res.data?.message || "Production accounting successfully posted to General Ledger!");
+      setIsMfgPreviewModalOpen(false);
+      setSelectedOrderForPreview(null);
+      fetchManufacturingData();
+      fetchData();
+    } catch (err: any) {
+      toast.error("Failed to post manufacturing accounting", {
+        description: err.response?.data?.error || err.message,
+      });
+    } finally {
+      setMfgPostingLoading(false);
+    }
+  };
+
+  const handleOpenMfgReverse = (order: any) => {
+    setSelectedOrderForReverse(order);
+    setMfgReverseReason("");
+    setIsMfgReverseModalOpen(true);
+  };
+
+  const handleConfirmMfgReverse = async () => {
+    if (!selectedOrderForReverse) return;
+    setMfgPostingLoading(true);
+    try {
+      const res = await reverseManufacturingAccounting(selectedOrderForReverse.id, {
+        reason: mfgReverseReason,
+      });
+      toast.success(res.data?.message || "Production order accounting reversed successfully");
+      setIsMfgReverseModalOpen(false);
+      setSelectedOrderForReverse(null);
+      setMfgReverseReason("");
+      fetchManufacturingData();
+      fetchData();
+    } catch (err: any) {
+      toast.error("Failed to reverse manufacturing accounting", {
+        description: err.response?.data?.error || err.message,
+      });
+    } finally {
+      setMfgPostingLoading(false);
+    }
+  };
+
+  const handleOpenMfgVariance = (order: any) => {
+    setSelectedOrderForVariance(order);
+    setMfgVarianceAmount("");
+    setMfgVarianceReason("");
+    setIsMfgVarianceModalOpen(true);
+  };
+
+  const handleConfirmMfgVariance = async () => {
+    if (!selectedOrderForVariance || !mfgVarianceAmount) {
+      toast.error("Variance amount is required");
+      return;
+    }
+    setMfgVarianceLoading(true);
+    try {
+      const res = await postManufacturingVariance(selectedOrderForVariance.id, {
+        variance_amount: mfgVarianceAmount,
+        reason: mfgVarianceReason || undefined,
+      });
+      toast.success(res.data?.message || "Manufacturing variance adjustment posted!");
+      setIsMfgVarianceModalOpen(false);
+      setSelectedOrderForVariance(null);
+      setMfgVarianceAmount("");
+      setMfgVarianceReason("");
+      fetchManufacturingData();
+      fetchData();
+    } catch (err: any) {
+      toast.error("Failed to post manufacturing variance", {
+        description: err.response?.data?.error || err.message,
+      });
+    } finally {
+      setMfgVarianceLoading(false);
+    }
+  };
+
+  // Blueprint #16: Expenses-to-Accounting Subledger State
+  const [expensesSummary, setExpensesSummary] = useState<any>(null);
+  const [expensesList, setExpensesList] = useState<any[]>([]);
+  const [expenseCategories, setExpenseCategories] = useState<any[]>([]);
+  const [expenseEmployees, setExpenseEmployees] = useState<any[]>([]);
+  const [expenseVendors, setExpenseVendors] = useState<any[]>([]);
+  const [expensesLoading, setExpensesLoading] = useState(false);
+  const [expensesSearchQuery, setExpensesSearchQuery] = useState("");
+  const [expensesTypeFilter, setExpensesTypeFilter] = useState("all");
+  const [expensesApprovalFilter, setExpensesApprovalFilter] = useState("all");
+  const [expensesAccountingFilter, setExpensesAccountingFilter] = useState("all");
+  const [expensesPaymentSourceFilter, setExpensesPaymentSourceFilter] = useState("all");
+
+  // Create Modal State
+  const [isCreateExpenseModalOpen, setIsCreateExpenseModalOpen] = useState(false);
+  const [createExpenseLoading, setCreateExpenseLoading] = useState(false);
+  const [newExpenseForm, setNewExpenseForm] = useState({
+    expense_type: "employee",
+    employee: "",
+    vendor: "",
+    vendor_name_raw: "",
+    category: "",
+    title: "",
+    description: "",
+    expense_date: new Date().toISOString().split("T")[0],
+    amount_before_tax: "",
+    tax_amount: "0",
+    payment_source: "payable",
+    notes: "",
+  });
+
+  // Detail Modal State
+  const [isExpenseDetailModalOpen, setIsExpenseDetailModalOpen] = useState(false);
+  const [selectedExpenseDetail, setSelectedExpenseDetail] = useState<any>(null);
+  const [expenseDetailLoading, setExpenseDetailLoading] = useState(false);
+
+  // Preview & Post Modal State
+  const [selectedExpenseForPreview, setSelectedExpenseForPreview] = useState<any>(null);
+  const [expensePreviewData, setExpensePreviewData] = useState<any>(null);
+  const [isExpensePreviewModalOpen, setIsExpensePreviewModalOpen] = useState(false);
+  const [expensePreviewLoading, setExpensePreviewLoading] = useState(false);
+  const [expensePostingLoading, setExpensePostingLoading] = useState(false);
+  const [expensePostDate, setExpensePostDate] = useState("");
+  const [expensePostNotes, setExpensePostNotes] = useState("");
+
+  // Reversal Modal State
+  const [selectedExpenseForReverse, setSelectedExpenseForReverse] = useState<any>(null);
+  const [isExpenseReverseModalOpen, setIsExpenseReverseModalOpen] = useState(false);
+  const [expenseReverseReason, setExpenseReverseReason] = useState("");
+  const [expenseReverseDate, setExpenseReverseDate] = useState("");
+  const [expenseReverseLoading, setExpenseReverseLoading] = useState(false);
+
+  // Receipt Upload Modal State
+  const [isReceiptUploadModalOpen, setIsReceiptUploadModalOpen] = useState(false);
+  const [selectedExpenseForReceipt, setSelectedExpenseForReceipt] = useState<any>(null);
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [receiptUploadLoading, setReceiptUploadLoading] = useState(false);
+
+  const fetchExpensesData = async () => {
+    setExpensesLoading(true);
+    try {
+      const [sumRes, expRes, catRes] = await Promise.all([
+        getExpensesSummary(),
+        getExpenses({
+          search: expensesSearchQuery || undefined,
+          expense_type: expensesTypeFilter !== "all" ? expensesTypeFilter : undefined,
+          approval_status: expensesApprovalFilter !== "all" ? expensesApprovalFilter : undefined,
+          accounting_status: expensesAccountingFilter !== "all" ? expensesAccountingFilter : undefined,
+          payment_source: expensesPaymentSourceFilter !== "all" ? expensesPaymentSourceFilter : undefined,
+        }),
+        getExpenseCategories(),
+      ]);
+      setExpensesSummary(sumRes.data);
+      setExpensesList(expRes.data);
+      setExpenseCategories(catRes.data);
+    } catch (err: any) {
+      console.error("Failed to load expenses data:", err);
+      toast.error("Failed to load expenses data", {
+        description: err.response?.data?.error || err.message,
+      });
+    } finally {
+      setExpensesLoading(false);
+    }
+  };
+
+  const loadExpenseDropdownData = async () => {
+    try {
+      const [empRes, venRes] = await Promise.all([
+        getEmployees().catch(() => ({ data: [] })),
+        getVendors().catch(() => ({ data: [] })),
+      ]);
+      setExpenseEmployees(empRes.data || []);
+      setExpenseVendors(venRes.data || []);
+    } catch (err) {
+      console.error("Failed to load employees or vendors for expense form", err);
+    }
+  };
+
+  const handleSeedDefaultCategories = async () => {
+    try {
+      const res = await seedDefaultExpenseCategories();
+      toast.success(res.data?.message || "Default expense categories provisioned!");
+      fetchExpensesData();
+    } catch (err: any) {
+      toast.error("Failed to seed default expense categories", {
+        description: err.response?.data?.error || err.message,
+      });
+    }
+  };
+
+  const handleOpenCreateExpense = () => {
+    loadExpenseDropdownData();
+    setNewExpenseForm({
+      expense_type: "employee",
+      employee: "",
+      vendor: "",
+      vendor_name_raw: "",
+      category: expenseCategories.length > 0 ? String(expenseCategories[0].id) : "",
+      title: "",
+      description: "",
+      expense_date: new Date().toISOString().split("T")[0],
+      amount_before_tax: "",
+      tax_amount: "0",
+      payment_source: "payable",
+      notes: "",
+    });
+    setIsCreateExpenseModalOpen(true);
+  };
+
+  const handleCreateExpenseSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newExpenseForm.title.trim()) {
+      toast.error("Expense title is required");
+      return;
+    }
+    if (!newExpenseForm.amount_before_tax || Number(newExpenseForm.amount_before_tax) <= 0) {
+      toast.error("Amount before tax must be greater than zero");
+      return;
+    }
+    setCreateExpenseLoading(true);
+    try {
+      const payload: any = {
+        expense_type: newExpenseForm.expense_type,
+        title: newExpenseForm.title,
+        description: newExpenseForm.description,
+        expense_date: newExpenseForm.expense_date,
+        amount_before_tax: newExpenseForm.amount_before_tax,
+        tax_amount: newExpenseForm.tax_amount || "0.00",
+        payment_source: newExpenseForm.payment_source,
+        notes: newExpenseForm.notes,
+      };
+      if (newExpenseForm.category) payload.category = Number(newExpenseForm.category);
+      if (newExpenseForm.expense_type === "employee" && newExpenseForm.employee) {
+        payload.employee = Number(newExpenseForm.employee);
+      }
+      if (newExpenseForm.expense_type === "vendor") {
+        if (newExpenseForm.vendor) payload.vendor = Number(newExpenseForm.vendor);
+        if (newExpenseForm.vendor_name_raw) payload.vendor_name_raw = newExpenseForm.vendor_name_raw;
+      }
+
+      await createExpense(payload);
+      toast.success("Expense created successfully in draft status!");
+      setIsCreateExpenseModalOpen(false);
+      fetchExpensesData();
+    } catch (err: any) {
+      toast.error("Failed to create expense", {
+        description: err.response?.data?.error ? JSON.stringify(err.response.data.error) : err.message,
+      });
+    } finally {
+      setCreateExpenseLoading(false);
+    }
+  };
+
+  const handleSubmitExpenseAction = async (id: number) => {
+    try {
+      await submitExpense(id);
+      toast.success("Expense submitted for review!");
+      fetchExpensesData();
+    } catch (err: any) {
+      toast.error("Failed to submit expense", {
+        description: err.response?.data?.error || err.message,
+      });
+    }
+  };
+
+  const handleApproveExpenseAction = async (id: number) => {
+    try {
+      await approveExpense(id);
+      toast.success("Expense approved for payment/GL posting!");
+      fetchExpensesData();
+    } catch (err: any) {
+      toast.error("Failed to approve expense", {
+        description: err.response?.data?.error || err.message,
+      });
+    }
+  };
+
+  const handleRejectExpenseAction = async (id: number) => {
+    const reason = window.prompt("Enter rejection reason:");
+    if (reason === null) return;
+    try {
+      await rejectExpense(id, { reason });
+      toast.warning("Expense rejected");
+      fetchExpensesData();
+    } catch (err: any) {
+      toast.error("Failed to reject expense", {
+        description: err.response?.data?.error || err.message,
+      });
+    }
+  };
+
+  const handleCancelExpenseAction = async (id: number) => {
+    if (!window.confirm("Are you sure you want to cancel this expense?")) return;
+    try {
+      await cancelExpense(id);
+      toast.info("Expense cancelled");
+      fetchExpensesData();
+    } catch (err: any) {
+      toast.error("Failed to cancel expense", {
+        description: err.response?.data?.error || err.message,
+      });
+    }
+  };
+
+  const handleOpenExpensePreview = async (exp: any) => {
+    setSelectedExpenseForPreview(exp);
+    setExpensePostDate(exp.accounting_date || exp.expense_date || "");
+    setExpensePostNotes("");
+    setIsExpensePreviewModalOpen(true);
+    setExpensePreviewLoading(true);
+    try {
+      const res = await getExpenseAccountingPreview(exp.id);
+      setExpensePreviewData(res.data);
+    } catch (err: any) {
+      toast.error("Failed to generate expense preview", {
+        description: err.response?.data?.error || err.message,
+      });
+      setIsExpensePreviewModalOpen(false);
+    } finally {
+      setExpensePreviewLoading(false);
+    }
+  };
+
+  const handleConfirmPostExpense = async () => {
+    if (!selectedExpenseForPreview) return;
+    setExpensePostingLoading(true);
+    try {
+      const res = await postExpenseAccounting(selectedExpenseForPreview.id, {
+        transaction_date: expensePostDate || undefined,
+        notes: expensePostNotes || undefined,
+      });
+      toast.success(res.data?.message || "Expense successfully posted to General Ledger!");
+      setIsExpensePreviewModalOpen(false);
+      setSelectedExpenseForPreview(null);
+      fetchExpensesData();
+      fetchData();
+    } catch (err: any) {
+      toast.error("Failed to post expense accounting", {
+        description: err.response?.data?.error || err.message,
+      });
+    } finally {
+      setExpensePostingLoading(false);
+    }
+  };
+
+  const handleOpenExpenseReverse = (exp: any) => {
+    setSelectedExpenseForReverse(exp);
+    setExpenseReverseReason("");
+    setExpenseReverseDate(new Date().toISOString().split("T")[0]);
+    setIsExpenseReverseModalOpen(true);
+  };
+
+  const handleConfirmReverseExpense = async () => {
+    if (!selectedExpenseForReverse) return;
+    setExpenseReverseLoading(true);
+    try {
+      const res = await reverseExpenseAccounting(selectedExpenseForReverse.id, {
+        reason: expenseReverseReason || undefined,
+        reversal_date: expenseReverseDate || undefined,
+      });
+      toast.success(res.data?.message || "Expense accounting reversed successfully");
+      setIsExpenseReverseModalOpen(false);
+      setSelectedExpenseForReverse(null);
+      fetchExpensesData();
+      fetchData();
+    } catch (err: any) {
+      toast.error("Failed to reverse expense accounting", {
+        description: err.response?.data?.error || err.message,
+      });
+    } finally {
+      setExpenseReverseLoading(false);
+    }
+  };
+
+  const handleOpenExpenseDetail = async (id: number) => {
+    setIsExpenseDetailModalOpen(true);
+    setExpenseDetailLoading(true);
+    try {
+      const res = await getExpenseDetail(id);
+      setSelectedExpenseDetail(res.data);
+    } catch (err: any) {
+      toast.error("Failed to load expense details", {
+        description: err.response?.data?.error || err.message,
+      });
+      setIsExpenseDetailModalOpen(false);
+    } finally {
+      setExpenseDetailLoading(false);
+    }
+  };
+
+  const handleOpenReceiptUpload = (exp: any) => {
+    setSelectedExpenseForReceipt(exp);
+    setReceiptFile(null);
+    setIsReceiptUploadModalOpen(true);
+  };
+
+  const handleConfirmReceiptUpload = async () => {
+    if (!selectedExpenseForReceipt || !receiptFile) {
+      toast.error("Please select a receipt file to upload");
+      return;
+    }
+    setReceiptUploadLoading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", receiptFile);
+      await uploadExpenseReceipt(selectedExpenseForReceipt.id, formData);
+      toast.success("Receipt attached successfully!");
+      setIsReceiptUploadModalOpen(false);
+      setSelectedExpenseForReceipt(null);
+      setReceiptFile(null);
+      fetchExpensesData();
+    } catch (err: any) {
+      toast.error("Failed to upload receipt", {
+        description: err.response?.data?.error || err.message,
+      });
+    } finally {
+      setReceiptUploadLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (activeTab === "receivables") {
       fetchARData();
@@ -1373,7 +2121,39 @@ export default function Accounting() {
     if (activeTab === "purchases") {
       fetchPurchasesData();
     }
-  }, [activeTab, arStatusFilter, arSearchQuery, apStatusFilter, apSearchQuery, salesStatusFilter, salesPostedFilter, salesSearchQuery, purchasesStatusFilter, purchasesPostedFilter, purchasesSearchQuery]);
+    if (activeTab === "inventory") {
+      fetchInventoryData();
+    }
+    if (activeTab === "manufacturing") {
+      fetchManufacturingData();
+    }
+    if (activeTab === "expenses") {
+      fetchExpensesData();
+    }
+  }, [
+    activeTab,
+    arStatusFilter,
+    arSearchQuery,
+    apStatusFilter,
+    apSearchQuery,
+    salesStatusFilter,
+    salesPostedFilter,
+    salesSearchQuery,
+    purchasesStatusFilter,
+    purchasesPostedFilter,
+    purchasesSearchQuery,
+    inventoryTypeFilter,
+    inventoryStatusFilter,
+    inventorySearchQuery,
+    mfgStatusFilter,
+    mfgAccountingStatusFilter,
+    mfgSearchQuery,
+    expensesTypeFilter,
+    expensesApprovalFilter,
+    expensesAccountingFilter,
+    expensesPaymentSourceFilter,
+    expensesSearchQuery,
+  ]);
 
 
   // Filtered accounts for table view
@@ -1457,6 +2237,12 @@ export default function Accounting() {
             { id: "payables", label: "Accounts Payable", icon: CreditCard },
             { id: "sales", label: "Sales-to-Accounting", icon: TrendingUp },
             { id: "purchases", label: "Purchase-to-Accounting", icon: ShoppingCart },
+            { id: "inventory", label: "Inventory-to-Accounting", icon: Boxes },
+            { id: "manufacturing", label: "Manufacturing-to-Accounting", icon: Factory },
+            { id: "expenses", label: "Expenses Subledger", icon: Receipt },
+            { id: "banking", label: "Cash & Bank", icon: Landmark },
+            { id: "payments", label: "Payments & Allocations", icon: CheckCheck },
+            { id: "taxes", label: "Tax Layer", icon: Percent },
             { id: "settings", label: "Accounting Settings", icon: Sliders },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -2148,128 +2934,12 @@ export default function Accounting() {
           </div>
         )}
 
-        {/* TAB 5: ACCOUNTING PERIODS */}
+        {/* TAB 5: ACCOUNTING PERIODS / BLUEPRINT #21 PERIOD CLOSING WORKBENCH */}
         {activeTab === "periods" && (
-          <div className="space-y-4">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div>
-                <h3 className="text-lg font-semibold text-foreground">Accounting Periods</h3>
-                <p className="text-xs text-muted-foreground">
-                  Lock or close monthly periods to enforce posting cutoffs.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <Select value={selectedFyId} onValueChange={setSelectedFyId}>
-                  <SelectTrigger className="w-[180px] h-9">
-                    <SelectValue placeholder="Select Fiscal Year" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {fiscalYears.map((fy) => (
-                      <SelectItem key={fy.id} value={String(fy.id)}>
-                        {fy.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-
-                {selectedFyId && periods.length === 0 && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => handleGeneratePeriods(Number(selectedFyId))}
-                    className="gap-1.5 text-xs h-9"
-                  >
-                    <Calendar className="h-3.5 w-3.5" />
-                    Generate 12 Monthly Periods
-                  </Button>
-                )}
-              </div>
-            </div>
-
-            <Card className="border border-border/60">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-[80px]">#</TableHead>
-                    <TableHead>Period Name</TableHead>
-                    <TableHead>Start Date</TableHead>
-                    <TableHead>End Date</TableHead>
-                    <TableHead className="text-center">Status</TableHead>
-                    <TableHead className="text-right">Lifecycle Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {periods.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                        No periods found for selected fiscal year. Click "Generate 12 Monthly Periods" to initialize.
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    periods.map((p) => (
-                      <TableRow key={p.id}>
-                        <TableCell className="font-mono text-muted-foreground">{p.period_number}</TableCell>
-                        <TableCell className="font-medium text-foreground">{p.name}</TableCell>
-                        <TableCell className="text-sm font-mono text-muted-foreground">{p.start_date}</TableCell>
-                        <TableCell className="text-sm font-mono text-muted-foreground">{p.end_date}</TableCell>
-                        <TableCell className="text-center">
-                          <Badge
-                            variant="outline"
-                            className={
-                              p.status === "open"
-                                ? "border-emerald-500/30 text-emerald-500 bg-emerald-500/5 text-[10px]"
-                                : p.status === "locked"
-                                ? "border-amber-500/30 text-amber-500 bg-amber-500/5 text-[10px]"
-                                : "border-muted text-muted-foreground text-[10px]"
-                            }
-                          >
-                            {p.status.toUpperCase()}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-1.5">
-                            {p.status === "open" && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-7 text-xs gap-1"
-                                onClick={() => handlePeriodAction(p.id, "lock")}
-                              >
-                                <Lock className="h-3 w-3" />
-                                Lock
-                              </Button>
-                            )}
-                            {p.status === "locked" && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-7 text-xs gap-1 text-emerald-500"
-                                onClick={() => handlePeriodAction(p.id, "unlock")}
-                              >
-                                <Unlock className="h-3 w-3" />
-                                Unlock
-                              </Button>
-                            )}
-                            {p.status !== "closed" && (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="h-7 text-xs text-rose-500"
-                                onClick={() => handlePeriodAction(p.id, "close")}
-                              >
-                                Close
-                              </Button>
-                            )}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </Card>
-          </div>
+          <PeriodClosingTab
+            currency={summary?.preferences?.default_currency || "USD"}
+            onRefreshSummary={fetchData}
+          />
         )}
 
         {/* TAB 6: ERP CONTEXT INTEGRATION LAYER */}
@@ -2532,406 +3202,13 @@ export default function Accounting() {
           </div>
         )}
 
-        {/* TAB 7: DOUBLE-ENTRY JOURNAL ENTRIES */}
+        {/* TAB 7: DOUBLE-ENTRY JOURNAL ENTRIES (BLUEPRINT #8 & #20) */}
         {activeTab === "journals" && (
-          <div className="space-y-6">
-            {/* KPI Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              <Card className="border border-border/60">
-                <CardContent className="p-4 flex items-center justify-between">
-                  <div className="space-y-1">
-                    <p className="text-xs font-medium text-muted-foreground">Total Journal Entries</p>
-                    <p className="text-2xl font-bold tracking-tight text-foreground">{journalEntries.length}</p>
-                    <p className="text-[11px] text-muted-foreground">Double-entry audit log</p>
-                  </div>
-                  <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
-                    <ReceiptText className="h-5 w-5" />
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="border border-border/60">
-                <CardContent className="p-4 flex items-center justify-between">
-                  <div className="space-y-1">
-                    <p className="text-xs font-medium text-muted-foreground">Posted Entries</p>
-                    <p className="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
-                      {journalEntries.filter((j) => j.status === "posted").length}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground">
-                      $
-                      {journalEntries
-                        .filter((j) => j.status === "posted")
-                        .reduce((sum, j) => sum + (parseFloat(j.total_debit) || 0), 0)
-                        .toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{" "}
-                      posted volume
-                    </p>
-                  </div>
-                  <div className="h-10 w-10 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
-                    <CheckCircle2 className="h-5 w-5" />
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="border border-border/60">
-                <CardContent className="p-4 flex items-center justify-between">
-                  <div className="space-y-1">
-                    <p className="text-xs font-medium text-muted-foreground">Draft Entries</p>
-                    <p className="text-2xl font-bold tracking-tight text-amber-600 dark:text-amber-400">
-                      {journalEntries.filter((j) => j.status === "draft").length}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground">Pending balance verification</p>
-                  </div>
-                  <div className="h-10 w-10 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-600 dark:text-amber-400">
-                    <AlertCircle className="h-5 w-5" />
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="border border-border/60">
-                <CardContent className="p-4 flex items-center justify-between">
-                  <div className="space-y-1">
-                    <p className="text-xs font-medium text-muted-foreground">Reversals</p>
-                    <p className="text-2xl font-bold tracking-tight text-slate-600 dark:text-slate-400">
-                      {journalEntries.filter((j) => j.status === "reversed" || j.reversal_of).length}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground">Audit corrections & cancellations</p>
-                  </div>
-                  <div className="h-10 w-10 rounded-lg bg-slate-500/10 flex items-center justify-center text-slate-600 dark:text-slate-400">
-                    <Undo2 className="h-5 w-5" />
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Actions & Filters */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="flex flex-1 items-center gap-3">
-                <div className="relative flex-1 max-w-sm">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    placeholder="Search by entry #, reference, description..."
-                    value={journalSearch}
-                    onChange={(e) => setJournalSearch(e.target.value)}
-                    className="pl-9 h-9 text-xs"
-                  />
-                </div>
-                <div className="flex items-center gap-1 bg-muted/50 p-1 rounded-lg border border-border/40">
-                  {(["all", "draft", "posted", "reversed"] as const).map((st) => (
-                    <Button
-                      key={st}
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setJournalFilter(st)}
-                      className={`h-7 px-3 text-xs capitalize ${
-                        journalFilter === st
-                          ? "bg-background text-foreground shadow-xs font-medium"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      {st === "all" ? "All Entries" : st}
-                      <span className="ml-1.5 text-[10px] text-muted-foreground">
-                        (
-                        {st === "all"
-                          ? journalEntries.length
-                          : journalEntries.filter((j) => j.status === st).length}
-                        )
-                      </span>
-                    </Button>
-                  ))}
-                </div>
-              </div>
-
-              <Button
-                size="sm"
-                onClick={handleOpenJournalModal}
-                className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                New Journal Entry
-              </Button>
-            </div>
-
-            {/* Entries Table */}
-            <Card className="border border-border/60 overflow-hidden">
-              <Table>
-                <TableHeader className="bg-muted/30">
-                  <TableRow>
-                    <TableHead className="w-[36px]"></TableHead>
-                    <TableHead className="w-[150px]">Entry #</TableHead>
-                    <TableHead className="w-[110px]">Date</TableHead>
-                    <TableHead className="w-[130px]">Reference</TableHead>
-                    <TableHead>Description</TableHead>
-                    <TableHead className="w-[120px]">Period</TableHead>
-                    <TableHead className="w-[120px] text-right">Debit ($)</TableHead>
-                    <TableHead className="w-[120px] text-right">Credit ($)</TableHead>
-                    <TableHead className="w-[110px] text-center">Status</TableHead>
-                    <TableHead className="w-[140px] text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredJournalEntries.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={10} className="h-32 text-center text-muted-foreground">
-                        <div className="flex flex-col items-center justify-center gap-2">
-                          <ReceiptText className="h-8 w-8 text-muted-foreground/40" />
-                          <p className="text-sm font-medium">No journal entries found</p>
-                          <p className="text-xs text-muted-foreground">
-                            Create a balanced double-entry transaction to record ledger entries.
-                          </p>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={handleOpenJournalModal}
-                            className="mt-2 text-xs gap-1.5"
-                          >
-                            <Plus className="h-3.5 w-3.5" />
-                            Create First Journal Entry
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    filteredJournalEntries.map((entry) => {
-                      const isExpanded = expandedEntryId === entry.id;
-                      const isReversal = Boolean(entry.reversal_of);
-                      return (
-                        <>
-                          <TableRow
-                            key={entry.id}
-                            className={`hover:bg-muted/30 transition-colors cursor-pointer ${
-                              isExpanded ? "bg-muted/20" : ""
-                            }`}
-                            onClick={() => setExpandedEntryId(isExpanded ? null : entry.id)}
-                          >
-                            <TableCell className="p-2 text-center" onClick={(e) => e.stopPropagation()}>
-                              <button
-                                onClick={() => setExpandedEntryId(isExpanded ? null : entry.id)}
-                                className="h-5 w-5 flex items-center justify-center text-muted-foreground hover:text-foreground"
-                              >
-                                {isExpanded ? (
-                                  <ChevronDown className="h-3.5 w-3.5" />
-                                ) : (
-                                  <ChevronRight className="h-3.5 w-3.5" />
-                                )}
-                              </button>
-                            </TableCell>
-
-                            <TableCell className="font-mono text-xs font-semibold text-primary">
-                              <div className="flex items-center gap-1.5">
-                                {isReversal && <Undo2 className="h-3 w-3 text-slate-400" />}
-                                {entry.entry_number}
-                              </div>
-                            </TableCell>
-
-                            <TableCell className="text-xs text-muted-foreground">
-                              {entry.transaction_date}
-                            </TableCell>
-
-                            <TableCell className="text-xs">
-                              {entry.reference ? (
-                                <Badge variant="secondary" className="text-[10px] font-mono">
-                                  {entry.reference}
-                                </Badge>
-                              ) : (
-                                <span className="text-muted-foreground text-[11px]">—</span>
-                              )}
-                            </TableCell>
-
-                            <TableCell className="text-xs max-w-xs truncate text-foreground font-medium">
-                              {entry.description || <span className="text-muted-foreground italic">No narration</span>}
-                              {entry.reversal_of_entry_number && (
-                                <span className="ml-2 text-[10px] text-muted-foreground font-mono">
-                                  (Reversal of {entry.reversal_of_entry_number})
-                                </span>
-                              )}
-                            </TableCell>
-
-                            <TableCell className="text-xs text-muted-foreground">
-                              {entry.accounting_period_name || <span className="text-[11px]">—</span>}
-                            </TableCell>
-
-                            <TableCell className="text-xs font-mono text-right font-medium">
-                              ${parseFloat(entry.total_debit || "0").toFixed(2)}
-                            </TableCell>
-
-                            <TableCell className="text-xs font-mono text-right font-medium">
-                              ${parseFloat(entry.total_credit || "0").toFixed(2)}
-                            </TableCell>
-
-                            <TableCell className="text-center">
-                              <Badge
-                                variant="outline"
-                                className={`text-[10px] uppercase font-semibold ${
-                                  entry.status === "posted"
-                                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
-                                    : entry.status === "draft"
-                                    ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30"
-                                    : "bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/30"
-                                }`}
-                              >
-                                {entry.status}
-                              </Badge>
-                            </TableCell>
-
-                            <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                              <div className="flex items-center justify-end gap-1.5">
-                                {entry.status === "draft" && (
-                                  <>
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      disabled={isPostingAction}
-                                      onClick={() => handlePostEntry(entry.id)}
-                                      className="h-7 px-2 text-xs gap-1 border-emerald-500/30 text-emerald-600 hover:bg-emerald-500/10"
-                                    >
-                                      <Check className="h-3 w-3" />
-                                      Post
-                                    </Button>
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      onClick={() => handleDeleteEntry(entry.id)}
-                                      className="h-7 w-7 p-0 text-rose-500 hover:text-rose-600 hover:bg-rose-500/10"
-                                    >
-                                      <Trash2 className="h-3.5 w-3.5" />
-                                    </Button>
-                                  </>
-                                )}
-
-                                {entry.status === "posted" && !isReversal && (
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => handleOpenReverseModal(entry)}
-                                    className="h-7 px-2 text-xs gap-1 text-muted-foreground hover:text-foreground"
-                                  >
-                                    <Undo2 className="h-3 w-3" />
-                                    Reverse
-                                  </Button>
-                                )}
-
-                                {entry.status === "reversed" && (
-                                  <span className="text-[11px] text-muted-foreground italic">Reversed</span>
-                                )}
-                              </div>
-                            </TableCell>
-                          </TableRow>
-
-                          {/* Expanded Line Details */}
-                          {isExpanded && (
-                            <TableRow key={`${entry.id}-lines`} className="bg-muted/15 border-b border-border/60">
-                              <TableCell colSpan={10} className="p-4 pl-12">
-                                <div className="space-y-3">
-                                  <div className="flex items-center justify-between">
-                                    <h4 className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                                      <ReceiptText className="h-3.5 w-3.5 text-primary" />
-                                      Transaction Lines ({entry.lines?.length || 0} lines)
-                                    </h4>
-                                    <Badge
-                                      variant="outline"
-                                      className={`text-[10px] ${
-                                        entry.is_balanced
-                                          ? "border-emerald-500/30 text-emerald-600 bg-emerald-500/10"
-                                          : "border-rose-500/30 text-rose-600 bg-rose-500/10"
-                                      }`}
-                                    >
-                                      {entry.is_balanced ? "✓ Equilibrium Balanced" : "⚠ Unbalanced"}
-                                    </Badge>
-                                  </div>
-
-                                  <div className="rounded-lg border border-border/60 bg-background overflow-hidden">
-                                    <Table>
-                                      <TableHeader className="bg-muted/20">
-                                        <TableRow className="text-[11px]">
-                                          <TableHead className="w-[50px]">#</TableHead>
-                                          <TableHead className="w-[200px]">Account Code & Name</TableHead>
-                                          <TableHead className="w-[110px]">Category</TableHead>
-                                          <TableHead>Line Narration / Memo</TableHead>
-                                          <TableHead className="w-[120px] text-right">Debit ($)</TableHead>
-                                          <TableHead className="w-[120px] text-right">Credit ($)</TableHead>
-                                        </TableRow>
-                                      </TableHeader>
-                                      <TableBody>
-                                        {(entry.lines || []).map((line: any) => (
-                                          <TableRow key={line.id} className="text-xs">
-                                            <TableCell className="font-mono text-muted-foreground">
-                                              {line.line_number}
-                                            </TableCell>
-                                            <TableCell className="font-medium text-foreground">
-                                              <span className="font-mono text-primary font-semibold mr-1.5">
-                                                {line.account_code}
-                                              </span>
-                                              {line.account_name}
-                                            </TableCell>
-                                            <TableCell>
-                                              <Badge
-                                                variant="outline"
-                                                className={`text-[9px] capitalize ${
-                                                  CATEGORY_COLORS[line.account_category] || ""
-                                                }`}
-                                              >
-                                                {line.account_category}
-                                              </Badge>
-                                            </TableCell>
-                                            <TableCell className="text-muted-foreground">
-                                              {line.description || "—"}
-                                            </TableCell>
-                                            <TableCell className="text-right font-mono font-medium">
-                                              {parseFloat(line.debit) > 0 ? (
-                                                `$${parseFloat(line.debit).toFixed(2)}`
-                                              ) : (
-                                                <span className="text-muted-foreground/40">—</span>
-                                              )}
-                                            </TableCell>
-                                            <TableCell className="text-right font-mono font-medium">
-                                              {parseFloat(line.credit) > 0 ? (
-                                                `$${parseFloat(line.credit).toFixed(2)}`
-                                              ) : (
-                                                <span className="text-muted-foreground/40">—</span>
-                                              )}
-                                            </TableCell>
-                                          </TableRow>
-                                        ))}
-                                        {/* Subtotal Balance Row */}
-                                        <TableRow className="bg-muted/30 font-semibold text-xs border-t border-border/80">
-                                          <TableCell colSpan={4} className="text-right">
-                                            Total Double-Entry Amount:
-                                          </TableCell>
-                                          <TableCell className="text-right font-mono text-primary">
-                                            ${parseFloat(entry.total_debit || "0").toFixed(2)}
-                                          </TableCell>
-                                          <TableCell className="text-right font-mono text-primary">
-                                            ${parseFloat(entry.total_credit || "0").toFixed(2)}
-                                          </TableCell>
-                                        </TableRow>
-                                      </TableBody>
-                                    </Table>
-                                  </div>
-
-                                  <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1">
-                                    <span>
-                                      Created by: <strong className="text-foreground">{entry.created_by_name || "System"}</strong> on{" "}
-                                      {entry.created_at ? new Date(entry.created_at).toLocaleString() : "—"}
-                                    </span>
-                                    {entry.posted_by_name && (
-                                      <span>
-                                        Posted by: <strong className="text-foreground">{entry.posted_by_name}</strong> on{" "}
-                                        {entry.posted_at ? new Date(entry.posted_at).toLocaleString() : "—"}
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                              </TableCell>
-                            </TableRow>
-                          )}
-                        </>
-                      );
-                    })
-                  )}
-                </TableBody>
-              </Table>
-            </Card>
-          </div>
+          <JournalsTab
+            accounts={accounts}
+            currency={settingsForm.default_currency || summary?.default_currency || "USD"}
+            onRefreshSummary={fetchData}
+          />
         )}
 
         {/* TAB 8: GENERAL LEDGER */}
@@ -5054,7 +5331,1156 @@ export default function Accounting() {
           </div>
         )}
 
-        {/* TAB 12: SETTINGS */}
+        {/* TAB 13: INVENTORY-TO-ACCOUNTING */}
+        {activeTab === "inventory" && (
+          <div className="space-y-6">
+            {/* Header & Revalue Action */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-card p-4 rounded-xl border border-border/60 shadow-xs">
+              <div>
+                <h2 className="text-lg font-bold tracking-tight text-foreground flex items-center gap-2">
+                  <Boxes className="h-5 w-5 text-primary" />
+                  Inventory-to-Accounting Subledger
+                </h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Synchronizes warehouse receipts, production consumption, adjustments, scrap write-offs, and revaluations directly to the General Ledger.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setIsRevaluationModalOpen(true)}
+                  className="gap-1.5 text-xs h-8"
+                >
+                  <Scale className="h-3.5 w-3.5 text-primary" />
+                  Revalue Inventory
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => fetchInventoryData()}
+                  disabled={inventoryLoading}
+                  className="gap-1.5 text-xs h-8"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${inventoryLoading ? "animate-spin" : ""}`} />
+                  Refresh
+                </Button>
+              </div>
+            </div>
+
+            {/* KPI Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <Card className="border border-border/60 shadow-xs bg-card/60">
+                <CardHeader className="p-4 pb-2">
+                  <CardTitle className="text-xs font-medium text-muted-foreground flex items-center justify-between">
+                    <span>GL Total Inventory Value</span>
+                    <Boxes className="h-4 w-4 text-emerald-500" />
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold font-mono tracking-tight text-foreground">
+                    ${(inventorySummary?.total_inventory_gl_value || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground mt-1 flex gap-2">
+                    <span>Raw: ${(inventorySummary?.raw_materials_gl_value || 0).toFixed(2)}</span>
+                    <span>•</span>
+                    <span>FG: ${(inventorySummary?.finished_goods_gl_value || 0).toFixed(2)}</span>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60 shadow-xs bg-card/60">
+                <CardHeader className="p-4 pb-2">
+                  <CardTitle className="text-xs font-medium text-muted-foreground flex items-center justify-between">
+                    <span>Stock Movements</span>
+                    <History className="h-4 w-4 text-blue-500" />
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold font-mono tracking-tight text-foreground">
+                    {inventorySummary?.total_movements_count || 0}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    {inventorySummary?.posted_movements_count || 0} movements posted to GL
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60 shadow-xs bg-card/60">
+                <CardHeader className="p-4 pb-2">
+                  <CardTitle className="text-xs font-medium text-muted-foreground flex items-center justify-between">
+                    <span>Pending Accounting</span>
+                    <Clock className="h-4 w-4 text-amber-500" />
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold font-mono tracking-tight text-amber-600 dark:text-amber-400">
+                    {inventorySummary?.pending_movements_count || 0}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    Awaiting accounting journal generation
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60 shadow-xs bg-card/60">
+                <CardHeader className="p-4 pb-2">
+                  <CardTitle className="text-xs font-medium text-muted-foreground flex items-center justify-between">
+                    <span>Variance / Adjustments</span>
+                    <Scale className="h-4 w-4 text-purple-500" />
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold font-mono tracking-tight text-foreground">
+                    ${(inventorySummary?.net_adjustment_expense || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    GL Account 5090 (Net shrinkage/gain)
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60 shadow-xs bg-card/60">
+                <CardHeader className="p-4 pb-2">
+                  <CardTitle className="text-xs font-medium text-muted-foreground flex items-center justify-between">
+                    <span>Valuation Policy</span>
+                    <Shield className="h-4 w-4 text-primary" />
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-lg font-bold font-mono tracking-tight text-foreground uppercase mt-1">
+                    {inventorySummary?.policy?.costing_method || "FIFO"}
+                  </div>
+                  <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium mt-1 flex items-center gap-1">
+                    <CheckCircle2 className="h-3 w-3" />
+                    Perpetual Accounting Active
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Filter Bar */}
+            <Card className="border border-border/60">
+              <div className="p-3 flex flex-col md:flex-row items-center justify-between gap-3 bg-muted/20">
+                <div className="flex items-center gap-2 w-full md:w-auto flex-1">
+                  <div className="relative flex-1 max-w-sm">
+                    <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                    <Input
+                      placeholder="Search by item, warehouse, reference..."
+                      value={inventorySearchQuery}
+                      onChange={(e) => setInventorySearchQuery(e.target.value)}
+                      className="pl-8 h-8 text-xs bg-background"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 w-full md:w-auto">
+                  <Select value={inventoryTypeFilter} onValueChange={setInventoryTypeFilter}>
+                    <SelectTrigger className="h-8 text-xs w-[140px] bg-background">
+                      <SelectValue placeholder="All Movement Types" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Movement Types</SelectItem>
+                      <SelectItem value="IN">Stock In (Receipt)</SelectItem>
+                      <SelectItem value="OUT">Stock Out (Issue)</SelectItem>
+                      <SelectItem value="ADJUST">Adjustment</SelectItem>
+                    </SelectContent>
+                  </Select>
+
+                  <Select value={inventoryStatusFilter} onValueChange={setInventoryStatusFilter}>
+                    <SelectTrigger className="h-8 text-xs w-[150px] bg-background">
+                      <SelectValue placeholder="All Statuses" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Statuses</SelectItem>
+                      <SelectItem value="pending">Pending Posting</SelectItem>
+                      <SelectItem value="posted">Posted to GL</SelectItem>
+                      <SelectItem value="not_required">Not Required</SelectItem>
+                      <SelectItem value="reversed">Reversed</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              {/* Table of Stock Movements */}
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/40">
+                      <TableHead className="text-xs">ID & Date</TableHead>
+                      <TableHead className="text-xs">Type</TableHead>
+                      <TableHead className="text-xs">Item & Category</TableHead>
+                      <TableHead className="text-xs">Warehouse</TableHead>
+                      <TableHead className="text-xs text-right">Quantity</TableHead>
+                      <TableHead className="text-xs text-right">Unit Cost</TableHead>
+                      <TableHead className="text-xs text-right">Total Valuation</TableHead>
+                      <TableHead className="text-xs">Accounting Status</TableHead>
+                      <TableHead className="text-xs">GL Journal Entry</TableHead>
+                      <TableHead className="text-xs text-right">Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {inventoryLoading ? (
+                      <TableRow>
+                        <TableCell colSpan={10} className="text-center py-8 text-muted-foreground text-xs">
+                          <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2 text-primary" />
+                          Loading inventory movements...
+                        </TableCell>
+                      </TableRow>
+                    ) : inventoryMovements.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={10} className="text-center py-8 text-muted-foreground text-xs">
+                          No inventory stock movements found matching filter criteria.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      inventoryMovements.map((mov) => {
+                        const isPosted = mov.accounting_status === "posted";
+                        const isPending = mov.accounting_status === "pending";
+                        const isNotRequired = mov.accounting_status === "not_required";
+                        const isReversed = mov.accounting_status === "reversed";
+
+                        return (
+                          <TableRow key={mov.id} className="hover:bg-muted/30">
+                            <TableCell className="text-xs font-mono">
+                              <span className="font-semibold text-primary">#{mov.id}</span>
+                              <span className="block text-[10px] text-muted-foreground">
+                                {mov.created_at ? new Date(mov.created_at).toLocaleDateString() : ""}
+                              </span>
+                            </TableCell>
+
+                            <TableCell className="text-xs">
+                              {mov.movement_type === "IN" ? (
+                                <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[10px] gap-1 font-mono">
+                                  <ArrowDownRight className="h-3 w-3" /> IN
+                                </Badge>
+                              ) : mov.movement_type === "OUT" ? (
+                                <Badge variant="outline" className="bg-blue-500/10 text-blue-600 border-blue-500/20 text-[10px] gap-1 font-mono">
+                                  <ArrowUpRight className="h-3 w-3" /> OUT
+                                </Badge>
+                              ) : (
+                                <Badge variant="outline" className="bg-purple-500/10 text-purple-600 border-purple-500/20 text-[10px] gap-1 font-mono">
+                                  <Scale className="h-3 w-3" /> ADJUST
+                                </Badge>
+                              )}
+                              <span className="block text-[10px] text-muted-foreground capitalize mt-0.5">
+                                {mov.event_subtype ? mov.event_subtype.replace("_", " ") : mov.reference}
+                              </span>
+                            </TableCell>
+
+                            <TableCell className="text-xs">
+                              <span className="font-semibold text-foreground">{mov.item_name}</span>
+                              <span className="block text-[10px] text-muted-foreground capitalize">
+                                {mov.item_category ? mov.item_category.replace("_", " ") : "Item"}
+                              </span>
+                            </TableCell>
+
+                            <TableCell className="text-xs text-muted-foreground">
+                              {mov.warehouse_name}
+                            </TableCell>
+
+                            <TableCell className="text-xs font-mono text-right font-medium">
+                              {mov.quantity > 0 ? `+${mov.quantity}` : mov.quantity} {mov.unit}
+                            </TableCell>
+
+                            <TableCell className="text-xs font-mono text-right text-muted-foreground">
+                              ${(mov.unit_cost || 0).toFixed(2)}
+                            </TableCell>
+
+                            <TableCell className="text-xs font-mono text-right font-semibold text-foreground">
+                              ${(mov.valuation_amount || 0).toFixed(2)}
+                            </TableCell>
+
+                            <TableCell className="text-xs">
+                              {isPosted ? (
+                                <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[10px] gap-1">
+                                  <CheckCircle2 className="h-3 w-3" /> Posted
+                                </Badge>
+                              ) : isPending ? (
+                                <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-amber-500/20 text-[10px] gap-1">
+                                  <Clock className="h-3 w-3" /> Pending
+                                </Badge>
+                              ) : isReversed ? (
+                                <Badge variant="outline" className="bg-rose-500/10 text-rose-600 border-rose-500/20 text-[10px] gap-1">
+                                  <Undo2 className="h-3 w-3" /> Reversed
+                                </Badge>
+                              ) : (
+                                <Badge variant="outline" className="bg-muted text-muted-foreground border-border text-[10px]">
+                                  Not Required
+                                </Badge>
+                              )}
+                            </TableCell>
+
+                            <TableCell className="text-xs font-mono">
+                              {mov.journal_entry_number ? (
+                                <span className="font-semibold text-primary bg-primary/10 px-1.5 py-0.5 rounded text-[11px]">
+                                  {mov.journal_entry_number}
+                                </span>
+                              ) : (
+                                <span className="text-muted-foreground text-[11px]">—</span>
+                              )}
+                            </TableCell>
+
+                            <TableCell className="text-xs text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                {isPending ? (
+                                  <Button
+                                    size="sm"
+                                    onClick={() => handleOpenInventoryPreview(mov)}
+                                    className="h-7 text-xs gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs"
+                                  >
+                                    <Sparkles className="h-3 w-3" />
+                                    Preview & Post
+                                  </Button>
+                                ) : isPosted ? (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => handleOpenInventoryReverse(mov)}
+                                    className="h-7 text-xs gap-1.5 text-rose-600 hover:text-rose-700 hover:bg-rose-50 border-rose-200"
+                                  >
+                                    <Undo2 className="h-3 w-3" />
+                                    Reverse
+                                  </Button>
+                                ) : (
+                                  <span className="text-[11px] text-muted-foreground">—</span>
+                                )}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </Card>
+          </div>
+        )}
+
+        {/* TAB 12: MANUFACTURING-TO-ACCOUNTING SUBLEDGER */}
+        {activeTab === "manufacturing" && (
+          <div className="space-y-6">
+            {/* Header */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-card p-4 rounded-xl border border-border/60 shadow-xs">
+              <div>
+                <h2 className="text-lg font-bold tracking-tight text-foreground flex items-center gap-2">
+                  <Factory className="h-5 w-5 text-primary" />
+                  Manufacturing-to-Accounting Subledger
+                </h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Converts production orders, raw material consumption, direct labor, and overhead into WIP & Finished Goods GL postings via Section #14 valuation and #8 Double-Entry engine.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => fetchManufacturingData()}
+                  disabled={mfgLoading}
+                  className="gap-1.5 text-xs h-8"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${mfgLoading ? "animate-spin" : ""}`} />
+                  Refresh
+                </Button>
+              </div>
+            </div>
+
+            {/* KPI Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <Card className="border border-border/60 shadow-xs bg-card/60">
+                <CardHeader className="p-4 pb-2">
+                  <CardTitle className="text-xs font-medium text-muted-foreground flex items-center justify-between">
+                    <span>GL WIP Balance</span>
+                    <Factory className="h-4 w-4 text-amber-500" />
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold font-mono tracking-tight text-foreground">
+                    ${(mfgSummary?.total_wip_gl_value || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1">
+                    <span className="text-amber-600 dark:text-amber-400 font-medium">Account 1220</span>
+                    <span>• Active WIP</span>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60 shadow-xs bg-card/60">
+                <CardHeader className="p-4 pb-2">
+                  <CardTitle className="text-xs font-medium text-muted-foreground flex items-center justify-between">
+                    <span>Finished Goods Output</span>
+                    <Boxes className="h-4 w-4 text-emerald-500" />
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold font-mono tracking-tight text-foreground">
+                    ${(mfgSummary?.finished_goods_gl_value || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1">
+                    <span className="text-emerald-600 dark:text-emerald-400 font-medium">Account 1230</span>
+                    <span>• Completed stock</span>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60 shadow-xs bg-card/60">
+                <CardHeader className="p-4 pb-2">
+                  <CardTitle className="text-xs font-medium text-muted-foreground flex items-center justify-between">
+                    <span>Production Orders</span>
+                    <Layers className="h-4 w-4 text-blue-500" />
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold font-mono tracking-tight text-foreground">
+                    {mfgSummary?.total_orders || 0}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground mt-1 flex gap-2">
+                    <span>In-Prog: {mfgSummary?.in_progress_orders || 0}</span>
+                    <span>•</span>
+                    <span>Done: {mfgSummary?.completed_orders || 0}</span>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60 shadow-xs bg-card/60">
+                <CardHeader className="p-4 pb-2">
+                  <CardTitle className="text-xs font-medium text-muted-foreground flex items-center justify-between">
+                    <span>Pending Postings</span>
+                    <AlertCircle className="h-4 w-4 text-rose-500" />
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold font-mono tracking-tight text-foreground">
+                    {mfgSummary?.pending_accounting_orders || 0}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground mt-1">
+                    <span>Requiring GL integration</span>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60 shadow-xs bg-card/60">
+                <CardHeader className="p-4 pb-2">
+                  <CardTitle className="text-xs font-medium text-muted-foreground flex items-center justify-between">
+                    <span>Total Cost Posted</span>
+                    <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 pt-0">
+                  <div className="text-2xl font-bold font-mono tracking-tight text-foreground">
+                    ${(mfgSummary?.total_production_cost_posted || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground mt-1">
+                    <span>Recognized manufacturing cost</span>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Filter & Search Bar */}
+            <Card className="border border-border/60 shadow-xs">
+              <CardContent className="p-3">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                  <div className="flex flex-1 items-center gap-2">
+                    <div className="relative flex-1 max-w-sm">
+                      <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                      <Input
+                        placeholder="Search production orders or products..."
+                        value={mfgSearchQuery}
+                        onChange={(e) => setMfgSearchQuery(e.target.value)}
+                        className="pl-8 h-8 text-xs bg-background"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <Label className="text-xs text-muted-foreground whitespace-nowrap">Production:</Label>
+                      <Select value={mfgStatusFilter} onValueChange={setMfgStatusFilter}>
+                        <SelectTrigger className="h-8 text-xs w-[130px]">
+                          <SelectValue placeholder="All Statuses" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Statuses</SelectItem>
+                          <SelectItem value="in_progress">In Progress</SelectItem>
+                          <SelectItem value="completed">Completed</SelectItem>
+                          <SelectItem value="closed">Closed</SelectItem>
+                          <SelectItem value="draft">Draft</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <Label className="text-xs text-muted-foreground whitespace-nowrap">Accounting:</Label>
+                      <Select value={mfgAccountingStatusFilter} onValueChange={setMfgAccountingStatusFilter}>
+                        <SelectTrigger className="h-8 text-xs w-[140px]">
+                          <SelectValue placeholder="All Statuses" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Accounting</SelectItem>
+                          <SelectItem value="pending">Pending GL</SelectItem>
+                          <SelectItem value="posted">Posted to GL</SelectItem>
+                          <SelectItem value="not_applicable">Not Applicable</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Orders Table */}
+            <Card className="border border-border/60 shadow-xs">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/40 hover:bg-muted/40">
+                      <TableHead className="text-xs font-semibold">Order / Reference</TableHead>
+                      <TableHead className="text-xs font-semibold">Product</TableHead>
+                      <TableHead className="text-xs font-semibold text-center">Status</TableHead>
+                      <TableHead className="text-xs font-semibold text-right">Target / Done</TableHead>
+                      <TableHead className="text-xs font-semibold text-right">Material Cost</TableHead>
+                      <TableHead className="text-xs font-semibold text-right">Labor / Overhead</TableHead>
+                      <TableHead className="text-xs font-semibold text-right">Total Cost</TableHead>
+                      <TableHead className="text-xs font-semibold text-right">FG Value</TableHead>
+                      <TableHead className="text-xs font-semibold text-center">Accounting Status</TableHead>
+                      <TableHead className="text-xs font-semibold text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {mfgLoading ? (
+                      <TableRow>
+                        <TableCell colSpan={10} className="text-center py-10 text-muted-foreground">
+                          <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2 text-primary" />
+                          <p className="text-xs">Loading manufacturing accounting data...</p>
+                        </TableCell>
+                      </TableRow>
+                    ) : mfgOrders.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={10} className="text-center py-10 text-muted-foreground text-xs">
+                          No production orders matching filters.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      mfgOrders.map((order: any) => {
+                        const isPosted = order.has_posted_accounting;
+                        const isPending = order.requires_accounting;
+
+                        return (
+                          <TableRow key={order.id} className="hover:bg-muted/20">
+                            <TableCell className="text-xs">
+                              <span className="font-mono font-semibold text-primary block">
+                                {order.order_number}
+                              </span>
+                              <span className="text-[10px] text-muted-foreground block">
+                                {order.created_at ? new Date(order.created_at).toLocaleDateString() : ""}
+                              </span>
+                            </TableCell>
+
+                            <TableCell className="text-xs">
+                              <span className="font-medium text-foreground block truncate max-w-[160px]">
+                                {order.product_name}
+                              </span>
+                              <span className="text-[10px] font-mono text-muted-foreground">
+                                {order.product_sku || `ID: ${order.product_id}`}
+                              </span>
+                            </TableCell>
+
+                            <TableCell className="text-xs text-center">
+                              <Badge
+                                variant="outline"
+                                className={`text-[10px] capitalize ${
+                                  order.status === "completed"
+                                    ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
+                                    : order.status === "in_progress"
+                                    ? "bg-blue-500/10 text-blue-600 border-blue-500/20"
+                                    : order.status === "closed"
+                                    ? "bg-gray-500/10 text-gray-600 border-gray-500/20"
+                                    : "bg-amber-500/10 text-amber-600 border-amber-500/20"
+                                }`}
+                              >
+                                {order.status?.replace("_", " ")}
+                              </Badge>
+                            </TableCell>
+
+                            <TableCell className="text-xs font-mono text-right">
+                              <span className="font-semibold text-foreground">{order.completed_quantity}</span>
+                              <span className="text-muted-foreground"> / {order.target_quantity}</span>
+                            </TableCell>
+
+                            <TableCell className="text-xs font-mono text-right">
+                              ${(order.material_cost || 0).toFixed(2)}
+                            </TableCell>
+
+                            <TableCell className="text-xs font-mono text-right text-muted-foreground">
+                              <span>${((order.labor_cost || 0) + (order.overhead_cost || 0)).toFixed(2)}</span>
+                            </TableCell>
+
+                            <TableCell className="text-xs font-mono text-right font-medium text-foreground">
+                              ${(order.total_production_cost || 0).toFixed(2)}
+                            </TableCell>
+
+                            <TableCell className="text-xs font-mono text-right font-semibold text-emerald-600 dark:text-emerald-400">
+                              ${(order.finished_goods_cost || 0).toFixed(2)}
+                            </TableCell>
+
+                            <TableCell className="text-xs text-center">
+                              {isPosted ? (
+                                <div className="inline-flex flex-col items-center">
+                                  <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] gap-1">
+                                    <CheckCircle2 className="h-2.5 w-2.5" />
+                                    Posted to GL
+                                  </Badge>
+                                  {order.accounting_journal_number && (
+                                    <span className="text-[10px] font-mono text-primary font-medium mt-0.5">
+                                      {order.accounting_journal_number}
+                                    </span>
+                                  )}
+                                </div>
+                              ) : isPending ? (
+                                <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 text-[10px] gap-1">
+                                  <Clock className="h-2.5 w-2.5" />
+                                  Pending GL
+                                </Badge>
+                              ) : (
+                                <Badge variant="secondary" className="text-[10px] text-muted-foreground">
+                                  Not Applicable
+                                </Badge>
+                              )}
+                            </TableCell>
+
+                            <TableCell className="text-xs text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                {isPending ? (
+                                  <Button
+                                    size="sm"
+                                    onClick={() => handleOpenMfgPreview(order)}
+                                    className="h-7 text-xs gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs"
+                                  >
+                                    <Sparkles className="h-3 w-3" />
+                                    Preview & Post
+                                  </Button>
+                                ) : isPosted ? (
+                                  <>
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => handleOpenMfgVariance(order)}
+                                      className="h-7 text-xs gap-1 text-muted-foreground hover:text-foreground"
+                                      title="Post manufacturing variance adjustment"
+                                    >
+                                      <Scale className="h-3 w-3" />
+                                      Variance
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => handleOpenMfgReverse(order)}
+                                      className="h-7 text-xs gap-1.5 text-rose-600 hover:text-rose-700 hover:bg-rose-50 border-rose-200"
+                                    >
+                                      <Undo2 className="h-3 w-3" />
+                                      Reverse
+                                    </Button>
+                                  </>
+                                ) : (
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => handleOpenMfgPreview(order)}
+                                    className="h-7 text-xs gap-1 text-muted-foreground"
+                                  >
+                                    <BookOpen className="h-3 w-3" />
+                                    Inspect
+                                  </Button>
+                                )}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </Card>
+          </div>
+        )}
+
+        {/* TAB 13: EXPENSES SUBLEDGER */}
+        {activeTab === "expenses" && (
+          <div className="space-y-6">
+            {/* Header & Quick Actions */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-card p-4 rounded-xl border border-border/60 shadow-xs">
+              <div>
+                <h2 className="text-lg font-bold tracking-tight text-foreground flex items-center gap-2">
+                  <Receipt className="h-5 w-5 text-primary" />
+                  Expenses Subledger & Operational Spend
+                </h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Track employee reimbursements and direct vendor expenses with approval workflows, receipt verification, and automated double-entry GL posting.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleSeedDefaultCategories}
+                  className="gap-1.5 text-xs h-8"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-primary" />
+                  Seed Categories
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={handleOpenCreateExpense}
+                  className="gap-1.5 text-xs h-8 bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Record Expense
+                </Button>
+              </div>
+            </div>
+
+            {/* KPI Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <Card className="border border-border/60 bg-card/60 backdrop-blur-xs">
+                <CardContent className="p-3.5 flex items-center justify-between">
+                  <div>
+                    <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Total Expenses</p>
+                    <p className="text-xl font-bold mt-0.5">
+                      ${Number(expensesSummary?.total_expenses_amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground mt-0.5">
+                      {expensesSummary?.total_expenses_count || 0} recorded items
+                    </p>
+                  </div>
+                  <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
+                    <Receipt className="h-5 w-5" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60 bg-card/60 backdrop-blur-xs">
+                <CardContent className="p-3.5 flex items-center justify-between">
+                  <div>
+                    <p className="text-[11px] font-medium text-amber-500 uppercase tracking-wider">Pending Approval</p>
+                    <p className="text-xl font-bold mt-0.5 text-amber-500">
+                      ${Number(expensesSummary?.pending_approval_amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground mt-0.5">
+                      {expensesSummary?.pending_approval_count || 0} awaiting review
+                    </p>
+                  </div>
+                  <div className="h-9 w-9 rounded-lg bg-amber-500/10 flex items-center justify-center text-amber-500">
+                    <Clock className="h-5 w-5" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60 bg-card/60 backdrop-blur-xs">
+                <CardContent className="p-3.5 flex items-center justify-between">
+                  <div>
+                    <p className="text-[11px] font-medium text-blue-500 uppercase tracking-wider">Approved / Unposted</p>
+                    <p className="text-xl font-bold mt-0.5 text-blue-500">
+                      ${Number(expensesSummary?.approved_unposted_amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground mt-0.5">
+                      {expensesSummary?.approved_unposted_count || 0} ready for GL
+                    </p>
+                  </div>
+                  <div className="h-9 w-9 rounded-lg bg-blue-500/10 flex items-center justify-center text-blue-500">
+                    <CheckCircle2 className="h-5 w-5" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60 bg-card/60 backdrop-blur-xs">
+                <CardContent className="p-3.5 flex items-center justify-between">
+                  <div>
+                    <p className="text-[11px] font-medium text-emerald-500 uppercase tracking-wider">Posted to GL</p>
+                    <p className="text-xl font-bold mt-0.5 text-emerald-500">
+                      ${Number(expensesSummary?.posted_amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground mt-0.5">
+                      Tax Recov: ${Number(expensesSummary?.posted_tax_amount || 0).toFixed(2)}
+                    </p>
+                  </div>
+                  <div className="h-9 w-9 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-500">
+                    <Landmark className="h-5 w-5" />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border border-border/60 bg-card/60 backdrop-blur-xs">
+                <CardContent className="p-3.5 flex items-center justify-between">
+                  <div>
+                    <p className="text-[11px] font-medium text-purple-500 uppercase tracking-wider">Employee Payables</p>
+                    <p className="text-xl font-bold mt-0.5 text-purple-500">
+                      ${Number(expensesSummary?.employee_reimbursements_amount || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground mt-0.5">
+                      Reimbursements owed
+                    </p>
+                  </div>
+                  <div className="h-9 w-9 rounded-lg bg-purple-500/10 flex items-center justify-center text-purple-500">
+                    <Users className="h-5 w-5" />
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Filters Bar */}
+            <Card className="border border-border/60 shadow-xs">
+              <CardContent className="p-3">
+                <div className="flex flex-col md:flex-row gap-2.5 items-stretch md:items-center justify-between">
+                  <div className="relative flex-1 min-w-[200px]">
+                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search expense #, title, payee, description..."
+                      value={expensesSearchQuery}
+                      onChange={(e) => setExpensesSearchQuery(e.target.value)}
+                      className="pl-8 h-9 text-xs"
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Select value={expensesTypeFilter} onValueChange={setExpensesTypeFilter}>
+                      <SelectTrigger className="w-[130px] h-9 text-xs">
+                        <SelectValue placeholder="Expense Type" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Types</SelectItem>
+                        <SelectItem value="employee">Employee</SelectItem>
+                        <SelectItem value="vendor">Vendor</SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    <Select value={expensesApprovalFilter} onValueChange={setExpensesApprovalFilter}>
+                      <SelectTrigger className="w-[140px] h-9 text-xs">
+                        <SelectValue placeholder="Approval Status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Approvals</SelectItem>
+                        <SelectItem value="draft">Draft</SelectItem>
+                        <SelectItem value="submitted">Submitted</SelectItem>
+                        <SelectItem value="approved">Approved</SelectItem>
+                        <SelectItem value="rejected">Rejected</SelectItem>
+                        <SelectItem value="cancelled">Cancelled</SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    <Select value={expensesAccountingFilter} onValueChange={setExpensesAccountingFilter}>
+                      <SelectTrigger className="w-[140px] h-9 text-xs">
+                        <SelectValue placeholder="Accounting Status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Accounting</SelectItem>
+                        <SelectItem value="unposted">Unposted</SelectItem>
+                        <SelectItem value="posted">Posted to GL</SelectItem>
+                        <SelectItem value="reversed">Reversed</SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    <Select value={expensesPaymentSourceFilter} onValueChange={setExpensesPaymentSourceFilter}>
+                      <SelectTrigger className="w-[130px] h-9 text-xs">
+                        <SelectValue placeholder="Payment Source" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Sources</SelectItem>
+                        <SelectItem value="cash">Petty Cash</SelectItem>
+                        <SelectItem value="bank">Bank</SelectItem>
+                        <SelectItem value="payable">Payable</SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    {(expensesSearchQuery || expensesTypeFilter !== "all" || expensesApprovalFilter !== "all" || expensesAccountingFilter !== "all" || expensesPaymentSourceFilter !== "all") && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setExpensesSearchQuery("");
+                          setExpensesTypeFilter("all");
+                          setExpensesApprovalFilter("all");
+                          setExpensesAccountingFilter("all");
+                          setExpensesPaymentSourceFilter("all");
+                        }}
+                        className="h-9 text-xs text-muted-foreground hover:text-foreground"
+                      >
+                        Reset
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Expenses Subledger Table */}
+            <Card className="border border-border/60 shadow-xs overflow-hidden">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/40 hover:bg-muted/40">
+                      <TableHead className="w-[130px] text-xs font-semibold">Expense #</TableHead>
+                      <TableHead className="text-xs font-semibold">Date</TableHead>
+                      <TableHead className="text-xs font-semibold">Type & Payee</TableHead>
+                      <TableHead className="text-xs font-semibold">Category</TableHead>
+                      <TableHead className="text-xs font-semibold">Title / Memo</TableHead>
+                      <TableHead className="text-xs font-semibold">Payment Source</TableHead>
+                      <TableHead className="text-xs font-semibold text-right">Amount (Net / Tax / Total)</TableHead>
+                      <TableHead className="text-xs font-semibold text-center">Approval</TableHead>
+                      <TableHead className="text-xs font-semibold text-center">Accounting</TableHead>
+                      <TableHead className="text-xs font-semibold text-center">Receipt</TableHead>
+                      <TableHead className="w-[160px] text-xs font-semibold text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {expensesLoading ? (
+                      <TableRow>
+                        <TableCell colSpan={11} className="h-32 text-center text-muted-foreground text-xs">
+                          <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2 text-primary" />
+                          Loading expenses subledger...
+                        </TableCell>
+                      </TableRow>
+                    ) : expensesList.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={11} className="h-32 text-center text-muted-foreground text-xs">
+                          <Receipt className="h-7 w-7 mx-auto mb-2 text-muted-foreground/40" />
+                          No expenses matching criteria. Click "Record Expense" to create one.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      expensesList.map((exp: any) => {
+                        const isPosted = exp.accounting_status === "posted";
+                        const isReversed = exp.accounting_status === "reversed";
+                        const isApproved = exp.approval_status === "approved";
+                        const isDraft = exp.approval_status === "draft";
+                        const isSubmitted = exp.approval_status === "submitted";
+
+                        return (
+                          <TableRow key={exp.id} className="hover:bg-muted/30 transition-colors">
+                            <TableCell className="font-mono text-xs font-semibold text-primary">
+                              <button
+                                onClick={() => handleOpenExpenseDetail(exp.id)}
+                                className="hover:underline text-left"
+                              >
+                                {exp.expense_number}
+                              </button>
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                              {exp.expense_date}
+                            </TableCell>
+                            <TableCell className="text-xs whitespace-nowrap">
+                              <div className="flex items-center gap-1.5">
+                                <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${exp.expense_type === "employee" ? "bg-purple-500/10 text-purple-600 border-purple-500/20" : "bg-blue-500/10 text-blue-600 border-blue-500/20"}`}>
+                                  {exp.expense_type === "employee" ? "Employee" : "Vendor"}
+                                </Badge>
+                                <span className="font-medium text-foreground truncate max-w-[130px]">
+                                  {exp.employee_name || exp.vendor_name || exp.vendor_name_raw || "—"}
+                                </span>
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-xs whitespace-nowrap">
+                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 bg-secondary/50">
+                                {exp.category_name || "Uncategorized"}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-xs max-w-[200px] truncate" title={exp.title}>
+                              <span className="font-medium text-foreground">{exp.title}</span>
+                              {exp.description && (
+                                <p className="text-[10px] text-muted-foreground truncate">{exp.description}</p>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-xs whitespace-nowrap">
+                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 capitalize">
+                                {exp.payment_source === "cash" && "Petty Cash (1030)"}
+                                {exp.payment_source === "bank" && "Bank (1010)"}
+                                {exp.payment_source === "payable" && (exp.expense_type === "employee" ? "Payroll Reimburse (2100)" : "AP (2010)")}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-right text-xs whitespace-nowrap font-mono">
+                              <div>
+                                <span className="font-bold text-foreground">${Number(exp.total_amount).toFixed(2)}</span>
+                              </div>
+                              {Number(exp.tax_amount) > 0 && (
+                                <div className="text-[10px] text-muted-foreground">
+                                  Net ${Number(exp.amount_before_tax).toFixed(2)} + Tax ${Number(exp.tax_amount).toFixed(2)}
+                                </div>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-center whitespace-nowrap">
+                              {exp.approval_status === "approved" ? (
+                                <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 text-[10px] px-2">
+                                  Approved
+                                </Badge>
+                              ) : exp.approval_status === "submitted" ? (
+                                <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/20 text-[10px] px-2">
+                                  Submitted
+                                </Badge>
+                              ) : exp.approval_status === "rejected" ? (
+                                <Badge className="bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/20 text-[10px] px-2">
+                                  Rejected
+                                </Badge>
+                              ) : exp.approval_status === "cancelled" ? (
+                                <Badge className="bg-slate-500/15 text-slate-500 border-slate-500/20 text-[10px] px-2">
+                                  Cancelled
+                                </Badge>
+                              ) : (
+                                <Badge variant="outline" className="text-[10px] px-2">
+                                  Draft
+                                </Badge>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-center whitespace-nowrap">
+                              {isPosted ? (
+                                <div className="flex flex-col items-center">
+                                  <Badge className="bg-emerald-600 text-white text-[10px] px-2">
+                                    POSTED
+                                  </Badge>
+                                  {exp.journal_entry_number && (
+                                    <span className="text-[9px] text-muted-foreground font-mono mt-0.5">
+                                      #{exp.journal_entry_number}
+                                    </span>
+                                  )}
+                                </div>
+                              ) : isReversed ? (
+                                <div className="flex flex-col items-center">
+                                  <Badge className="bg-rose-600 text-white text-[10px] px-2">
+                                    REVERSED
+                                  </Badge>
+                                  {exp.reversal_journal_entry_number && (
+                                    <span className="text-[9px] text-muted-foreground font-mono mt-0.5">
+                                      #{exp.reversal_journal_entry_number}
+                                    </span>
+                                  )}
+                                </div>
+                              ) : (
+                                <Badge variant="outline" className="text-amber-600 border-amber-300 text-[10px] px-2">
+                                  UNPOSTED
+                                </Badge>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-center whitespace-nowrap">
+                              {exp.receipt_url ? (
+                                <a
+                                  href={exp.receipt_url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline"
+                                  title="View Receipt"
+                                >
+                                  <FileText className="h-3.5 w-3.5" />
+                                  Receipt
+                                </a>
+                              ) : (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => handleOpenReceiptUpload(exp)}
+                                  className="h-6 text-[10px] px-1.5 text-muted-foreground hover:text-foreground"
+                                >
+                                  <Upload className="h-3 w-3 mr-1" />
+                                  Attach
+                                </Button>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right whitespace-nowrap">
+                              <div className="flex items-center justify-end gap-1">
+                                {isDraft && (
+                                  <Button
+                                    size="sm"
+                                    onClick={() => handleSubmitExpenseAction(exp.id)}
+                                    className="h-7 text-xs px-2 gap-1 bg-primary text-primary-foreground hover:bg-primary/90"
+                                  >
+                                    Submit
+                                  </Button>
+                                )}
+                                {isSubmitted && (
+                                  <>
+                                    <Button
+                                      size="sm"
+                                      onClick={() => handleApproveExpenseAction(exp.id)}
+                                      className="h-7 text-xs px-2 gap-1 bg-emerald-600 text-white hover:bg-emerald-700"
+                                    >
+                                      Approve
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => handleRejectExpenseAction(exp.id)}
+                                      className="h-7 text-xs px-2 text-rose-600 border-rose-200 hover:bg-rose-50"
+                                    >
+                                      Reject
+                                    </Button>
+                                  </>
+                                )}
+                                {isApproved && !isPosted && !isReversed && (
+                                  <Button
+                                    size="sm"
+                                    onClick={() => handleOpenExpensePreview(exp)}
+                                    className="h-7 text-xs px-2 gap-1 bg-primary text-primary-foreground hover:bg-primary/90 shadow-xs"
+                                  >
+                                    <Sparkles className="h-3 w-3" />
+                                    Preview & Post
+                                  </Button>
+                                )}
+                                {isPosted && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => handleOpenExpenseReverse(exp)}
+                                    className="h-7 text-xs px-2 gap-1 text-rose-600 border-rose-200 hover:bg-rose-50"
+                                  >
+                                    <Undo2 className="h-3 w-3" />
+                                    Reverse
+                                  </Button>
+                                )}
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => handleOpenExpenseDetail(exp.id)}
+                                  className="h-7 text-xs px-2"
+                                >
+                                  Details
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </Card>
+          </div>
+        )}
+
+        {/* TAB 15: CASH & BANK (BLUEPRINT #17) */}
+        {activeTab === "banking" && (
+          <BankingTab
+            accounts={accounts}
+            currency={settingsForm.default_currency || summary?.default_currency || "USD"}
+          />
+        )}
+
+        {/* TAB 16: PAYMENTS & ALLOCATIONS (BLUEPRINT #18) */}
+        {activeTab === "payments" && (
+          <PaymentsTab
+            accounts={accounts}
+            currency={settingsForm.default_currency || summary?.default_currency || "USD"}
+          />
+        )}
+
+        {/* TAB 17: TAX LAYER (BLUEPRINT #19) */}
+        {activeTab === "taxes" && (
+          <TaxesTab
+            accounts={accounts}
+            currency={settingsForm.default_currency || summary?.default_currency || "USD"}
+          />
+        )}
+
+        {/* TAB 18: SETTINGS */}
         {activeTab === "settings" && (
           <div className="space-y-6">
             <Card className="max-w-2xl border border-border/60">
@@ -5128,6 +6554,30 @@ export default function Accounting() {
                     </Select>
                     <p className="text-xs text-muted-foreground">
                       Used for closing net income balances at the conclusion of each fiscal year.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="opening_balance_equity_account">Opening Balance Equity Account</Label>
+                    <Select
+                      value={settingsForm.opening_balance_equity_account}
+                      onValueChange={(val) => setSettingsForm({ ...settingsForm, opening_balance_equity_account: val })}
+                    >
+                      <SelectTrigger id="opening_balance_equity_account">
+                        <SelectValue placeholder="Select Opening Balance Equity Account" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {accounts
+                          .filter((a) => a.account_type_category === "equity")
+                          .map((acc) => (
+                            <SelectItem key={acc.id} value={String(acc.id)}>
+                              {acc.code} - {acc.name}
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-muted-foreground">
+                      Used as the counterpart balancing equity account when establishing bank opening balances.
                     </p>
                   </div>
 
@@ -6860,6 +8310,1269 @@ export default function Accounting() {
               >
                 <Undo2 className="h-4 w-4" />
                 {purchasePostingLoading ? "Reversing..." : "Confirm Reversal"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* DIALOG: INVENTORY MOVEMENT ACCOUNTING PREVIEW & POST */}
+        <Dialog open={isInventoryPreviewModalOpen} onOpenChange={setIsInventoryPreviewModalOpen}>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-primary" />
+                Inventory Accounting Impact Preview
+              </DialogTitle>
+              <DialogDescription>
+                Review prospective double-entry journal lines before posting inventory movement to the General Ledger.
+              </DialogDescription>
+            </DialogHeader>
+
+            {inventoryPreviewLoading ? (
+              <div className="py-12 flex flex-col items-center justify-center text-muted-foreground">
+                <RefreshCw className="h-8 w-8 animate-spin text-primary mb-3" />
+                <p className="text-sm">Generating prospective inventory journal...</p>
+              </div>
+            ) : inventoryPreviewData ? (
+              <div className="space-y-4">
+                {/* Movement summary cards */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-muted/30 p-3 rounded-lg border border-border/60 text-xs">
+                  <div>
+                    <span className="text-muted-foreground block">Movement:</span>
+                    <span className="font-mono font-semibold text-primary">#{inventoryPreviewData.movement_id} ({inventoryPreviewData.movement_type})</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Item:</span>
+                    <span className="font-semibold truncate block">{inventoryPreviewData.item_name}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Quantity:</span>
+                    <span className="font-semibold font-mono">{inventoryPreviewData.quantity}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Valuation:</span>
+                    <span className="font-semibold text-foreground font-mono">${(inventoryPreviewData.valuation_amount || 0).toFixed(2)}</span>
+                  </div>
+                </div>
+
+                {/* Optional Configuration: Accounts & Unit Cost */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-card border border-border/60 rounded-lg">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Unit Cost Override ($)</Label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={inventoryPostForm.unit_cost_override}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setInventoryPostForm({ ...inventoryPostForm, unit_cost_override: val });
+                        handleUpdateInventoryPreview(inventoryPostForm.inventory_account_id, inventoryPostForm.offset_account_id, val);
+                      }}
+                      placeholder="0.00"
+                      className="h-8 text-xs font-mono"
+                    />
+                    <p className="text-[10px] text-muted-foreground">
+                      Method: {inventoryPreviewData.costing_method?.toUpperCase()}
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Inventory Asset Account</Label>
+                    <Select
+                      value={inventoryPostForm.inventory_account_id || "default"}
+                      onValueChange={(val) => {
+                        const accId = val === "default" ? "" : val;
+                        setInventoryPostForm({ ...inventoryPostForm, inventory_account_id: accId });
+                        handleUpdateInventoryPreview(accId, inventoryPostForm.offset_account_id, inventoryPostForm.unit_cost_override);
+                      }}
+                    >
+                      <SelectTrigger className="h-8 text-xs">
+                        <SelectValue placeholder="Default (1210 / 1230)" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="default">Default Asset Account</SelectItem>
+                        {accounts
+                          .filter((a) => !a.is_header && a.account_type_category === "asset")
+                          .map((a) => (
+                            <SelectItem key={a.id} value={String(a.id)}>
+                              {a.code} - {a.name}
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-[10px] text-muted-foreground">
+                      Leaf inventory asset account
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Offset / Clearing Account</Label>
+                    <Select
+                      value={inventoryPostForm.offset_account_id || "default"}
+                      onValueChange={(val) => {
+                        const accId = val === "default" ? "" : val;
+                        setInventoryPostForm({ ...inventoryPostForm, offset_account_id: accId });
+                        handleUpdateInventoryPreview(inventoryPostForm.inventory_account_id, accId, inventoryPostForm.unit_cost_override);
+                      }}
+                    >
+                      <SelectTrigger className="h-8 text-xs">
+                        <SelectValue placeholder="Default (COGS / Clearing)" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="default">Default Offset Account</SelectItem>
+                        {accounts
+                          .filter((a) => !a.is_header && (a.account_type_category === "liability" || a.account_type_category === "expense"))
+                          .map((a) => (
+                            <SelectItem key={a.id} value={String(a.id)}>
+                              {a.code} - {a.name}
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-[10px] text-muted-foreground">
+                      Clearing or Expense account
+                    </p>
+                  </div>
+                </div>
+
+                {/* Prospective Lines Table */}
+                <div className="rounded-md border border-border/60 overflow-hidden">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/40">
+                        <TableHead className="text-xs">Account</TableHead>
+                        <TableHead className="text-xs">Category</TableHead>
+                        <TableHead className="text-xs text-right">Debit ($)</TableHead>
+                        <TableHead className="text-xs text-right">Credit ($)</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {inventoryPreviewData.lines.map((line: any, idx: number) => (
+                        <TableRow key={idx}>
+                          <TableCell className="text-xs">
+                            <span className="font-mono font-semibold text-primary mr-1.5">{line.account_code}</span>
+                            <span>{line.account_name}</span>
+                          </TableCell>
+                          <TableCell className="text-xs capitalize">
+                            <Badge variant="outline" className="text-[10px]">
+                              {line.category}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="font-mono text-xs text-right font-medium text-emerald-600 dark:text-emerald-400">
+                            {line.debit > 0 ? `$${line.debit.toFixed(2)}` : "—"}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs text-right font-medium text-foreground">
+                            {line.credit > 0 ? `$${line.credit.toFixed(2)}` : "—"}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                {/* Equilibrium Banner */}
+                <div className="flex items-center justify-between p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-xs">
+                  <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-semibold">
+                    <CheckCircle2 className="h-4 w-4" />
+                    Double-Entry Equilibrium Verified
+                  </div>
+                  <div className="flex items-center gap-4 font-mono">
+                    <span>
+                      Total Dr: <strong className="text-foreground">${inventoryPreviewData.total_debit?.toFixed(2)}</strong>
+                    </span>
+                    <span>
+                      Total Cr: <strong className="text-foreground">${inventoryPreviewData.total_credit?.toFixed(2)}</strong>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setIsInventoryPreviewModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={handleConfirmInventoryPost}
+                disabled={inventoryPostingLoading || !inventoryPreviewData?.is_balanced}
+                className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                {inventoryPostingLoading ? "Posting..." : "Confirm & Post to General Ledger"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* DIALOG: INVENTORY MOVEMENT REVERSAL */}
+        <Dialog open={isInventoryReverseModalOpen} onOpenChange={setIsInventoryReverseModalOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-rose-600">
+                <Undo2 className="h-5 w-5" />
+                Reverse Inventory Accounting
+              </DialogTitle>
+              <DialogDescription>
+                Creates an atomic reversing journal entry in the General Ledger that cancels out the financial impact of this stock movement.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4 py-2">
+              <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-xs space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Movement #:</span>
+                  <span className="font-mono font-semibold">#{selectedMovementForReverse?.id}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Item:</span>
+                  <span className="font-semibold">{selectedMovementForReverse?.item_name}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Posted Journal:</span>
+                  <span className="font-mono font-semibold text-primary">
+                    {selectedMovementForReverse?.journal_entry_number || "-"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="inventory_reverse_reason" className="text-xs">Reason for Reversal</Label>
+                <Input
+                  id="inventory_reverse_reason"
+                  placeholder="e.g., Physical count discrepancy correction"
+                  value={inventoryReverseReason}
+                  onChange={(e) => setInventoryReverseReason(e.target.value)}
+                  className="text-xs"
+                />
+              </div>
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setIsInventoryReverseModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={handleConfirmInventoryReverse}
+                disabled={inventoryPostingLoading}
+                className="gap-1.5"
+              >
+                <Undo2 className="h-4 w-4" />
+                {inventoryPostingLoading ? "Reversing..." : "Confirm Reversal"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* DIALOG: INVENTORY REVALUATION */}
+        <Dialog open={isRevaluationModalOpen} onOpenChange={setIsRevaluationModalOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Scale className="h-5 w-5 text-primary" />
+                Inventory Revaluation
+              </DialogTitle>
+              <DialogDescription>
+                Record standard cost revaluation or market adjustment across current on-hand stock with immediate delta General Ledger posting.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4 py-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs">Select Inventory Item *</Label>
+                <Select
+                  value={revaluationForm.item_id}
+                  onValueChange={(val) => setRevaluationForm({ ...revaluationForm, item_id: val })}
+                >
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue placeholder="Choose an item..." />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-56">
+                    {itemList.map((it: any) => (
+                      <SelectItem key={it.id} value={String(it.id)}>
+                        {it.name} (Current Cost: ${(Number(it.purchase_cost) || 0).toFixed(2)})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs">Warehouse (Optional)</Label>
+                <Select
+                  value={revaluationForm.warehouse_id || "all"}
+                  onValueChange={(val) => setRevaluationForm({ ...revaluationForm, warehouse_id: val === "all" ? "" : val })}
+                >
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue placeholder="All Warehouses (Global Stock)" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Warehouses (Global Stock)</SelectItem>
+                    {warehouseList.map((wh: any) => (
+                      <SelectItem key={wh.id} value={String(wh.id)}>
+                        {wh.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs">New Unit Cost ($) *</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  placeholder="0.00"
+                  value={revaluationForm.new_unit_cost}
+                  onChange={(e) => setRevaluationForm({ ...revaluationForm, new_unit_cost: e.target.value })}
+                  className="h-8 text-xs font-mono"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs">Business Reason / Justification</Label>
+                <Input
+                  placeholder="e.g. Annual standard cost adjustment / index revaluation"
+                  value={revaluationForm.reason}
+                  onChange={(e) => setRevaluationForm({ ...revaluationForm, reason: e.target.value })}
+                  className="h-8 text-xs"
+                />
+              </div>
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setIsRevaluationModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={handleConfirmRevaluation}
+                disabled={revaluationLoading || !revaluationForm.item_id || !revaluationForm.new_unit_cost}
+                className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                {revaluationLoading ? "Posting Revaluation..." : "Post Revaluation"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* DIALOG: MANUFACTURING ACCOUNTING PREVIEW & POST */}
+        <Dialog open={isMfgPreviewModalOpen} onOpenChange={setIsMfgPreviewModalOpen}>
+          <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-primary" />
+                Manufacturing Accounting Impact Preview
+              </DialogTitle>
+              <DialogDescription>
+                Review prospective double-entry journal lines before posting production completion and cost allocation to the General Ledger.
+              </DialogDescription>
+            </DialogHeader>
+
+            {mfgPreviewLoading ? (
+              <div className="py-12 flex flex-col items-center justify-center text-muted-foreground">
+                <RefreshCw className="h-8 w-8 animate-spin text-primary mb-3" />
+                <p className="text-sm">Calculating WIP accumulation and prospective journal lines...</p>
+              </div>
+            ) : mfgPreviewData ? (
+              <div className="space-y-4">
+                {/* Order Summary Cards */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-muted/30 p-3 rounded-lg border border-border/60 text-xs">
+                  <div>
+                    <span className="text-muted-foreground block">Order:</span>
+                    <span className="font-mono font-semibold text-primary">{mfgPreviewData.order_number}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Product:</span>
+                    <span className="font-semibold truncate block">{mfgPreviewData.product_name}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Quantities:</span>
+                    <span className="font-semibold font-mono">{mfgPreviewData.completed_quantity} / {mfgPreviewData.target_quantity}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Total Prod Cost:</span>
+                    <span className="font-semibold text-foreground font-mono">${(mfgPreviewData.total_production_cost || 0).toFixed(2)}</span>
+                  </div>
+                </div>
+
+                {/* Cost Breakdown */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-3 bg-card border border-border/60 rounded-lg text-xs">
+                  <div>
+                    <span className="text-muted-foreground block">Material Cost:</span>
+                    <span className="font-mono font-semibold">${(mfgPreviewData.material_cost || 0).toFixed(2)}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Labor Cost:</span>
+                    <span className="font-mono font-semibold">${(mfgPreviewData.labor_cost || 0).toFixed(2)}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Overhead Cost:</span>
+                    <span className="font-mono font-semibold">${(mfgPreviewData.overhead_cost || 0).toFixed(2)}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block">Finished Goods Value:</span>
+                    <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                      ${(mfgPreviewData.finished_goods_cost || 0).toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Overrides & Options Form */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-muted/20 border border-border/60 rounded-lg">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Completed Qty (Partial)</Label>
+                    <Input
+                      type="number"
+                      step="1"
+                      min="0"
+                      value={mfgPostForm.completed_quantity_override}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const newF = { ...mfgPostForm, completed_quantity_override: val };
+                        setMfgPostForm(newF);
+                        handleUpdateMfgPreview(newF);
+                      }}
+                      placeholder={String(mfgPreviewData.completed_quantity)}
+                      className="h-8 text-xs font-mono"
+                    />
+                    <p className="text-[10px] text-muted-foreground">
+                      Remaining WIP stays in account 1220
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Direct Labor Override ($)</Label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={mfgPostForm.labor_cost_override}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const newF = { ...mfgPostForm, labor_cost_override: val };
+                        setMfgPostForm(newF);
+                        handleUpdateMfgPreview(newF);
+                      }}
+                      placeholder={String((mfgPreviewData.labor_cost || 0).toFixed(2))}
+                      className="h-8 text-xs font-mono"
+                    />
+                    <p className="text-[10px] text-muted-foreground">
+                      Credits Labor Clearing
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Overhead Override ($)</Label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={mfgPostForm.overhead_cost_override}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const newF = { ...mfgPostForm, overhead_cost_override: val };
+                        setMfgPostForm(newF);
+                        handleUpdateMfgPreview(newF);
+                      }}
+                      placeholder={String((mfgPreviewData.overhead_cost || 0).toFixed(2))}
+                      className="h-8 text-xs font-mono"
+                    />
+                    <p className="text-[10px] text-muted-foreground">
+                      Credits Overhead Applied
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Scrap / Loss Qty</Label>
+                    <Input
+                      type="number"
+                      step="1"
+                      min="0"
+                      value={mfgPostForm.scrap_quantity}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const newF = { ...mfgPostForm, scrap_quantity: val };
+                        setMfgPostForm(newF);
+                        handleUpdateMfgPreview(newF);
+                      }}
+                      placeholder="0"
+                      className="h-8 text-xs font-mono"
+                    />
+                    <p className="text-[10px] text-muted-foreground">
+                      Expensed to Scrap Loss Account
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Scrap Reason / Loss Cause</Label>
+                    <Input
+                      value={mfgPostForm.scrap_reason}
+                      onChange={(e) => setMfgPostForm({ ...mfgPostForm, scrap_reason: e.target.value })}
+                      placeholder="e.g. Quality defect, thermal loss"
+                      className="h-8 text-xs"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Transaction Date</Label>
+                    <Input
+                      type="date"
+                      value={mfgPostForm.transaction_date}
+                      onChange={(e) => setMfgPostForm({ ...mfgPostForm, transaction_date: e.target.value })}
+                      className="h-8 text-xs"
+                    />
+                  </div>
+                </div>
+
+                {/* Prospective Journal Table */}
+                <div className="rounded-lg border border-border/80 overflow-hidden">
+                  <div className="bg-muted/60 px-3 py-2 text-xs font-semibold text-foreground flex items-center justify-between">
+                    <span>Prospective Double-Entry Journal Lines</span>
+                    <span className="text-[11px] font-normal text-muted-foreground">
+                      Source: manufacturing / {mfgPreviewData.order_number}
+                    </span>
+                  </div>
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/30">
+                        <TableHead className="text-xs">Account</TableHead>
+                        <TableHead className="text-xs">Description</TableHead>
+                        <TableHead className="text-xs text-right">Debit ($)</TableHead>
+                        <TableHead className="text-xs text-right">Credit ($)</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {mfgPreviewData.prospective_lines?.map((line: any, idx: number) => (
+                        <TableRow key={idx}>
+                          <TableCell className="text-xs">
+                            <span className="font-mono font-semibold text-primary mr-1.5">{line.account_code}</span>
+                            <span>{line.account_name}</span>
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground truncate max-w-[200px]">
+                            {line.description}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs text-right font-medium text-emerald-600 dark:text-emerald-400">
+                            {line.debit > 0 ? `$${Number(line.debit).toFixed(2)}` : "—"}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs text-right font-medium text-foreground">
+                            {line.credit > 0 ? `$${Number(line.credit).toFixed(2)}` : "—"}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                {/* Equilibrium Banner */}
+                <div className="flex items-center justify-between p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-xs">
+                  <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-semibold">
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>Balanced Double-Entry Journal</span>
+                  </div>
+                  <div className="font-mono text-xs text-right flex gap-4">
+                    <span>Total Debits: <strong>${Number(mfgPreviewData.total_debit || 0).toFixed(2)}</strong></span>
+                    <span>Total Credits: <strong>${Number(mfgPreviewData.total_credit || 0).toFixed(2)}</strong></span>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setIsMfgPreviewModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={handleConfirmMfgPost}
+                disabled={mfgPostingLoading || mfgPreviewLoading}
+                className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                {mfgPostingLoading ? "Posting to GL..." : "Post to General Ledger"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* DIALOG: MANUFACTURING REVERSAL */}
+        <Dialog open={isMfgReverseModalOpen} onOpenChange={setIsMfgReverseModalOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-rose-600">
+                <Undo2 className="h-5 w-5" />
+                Reverse Production Accounting
+              </DialogTitle>
+              <DialogDescription>
+                This will generate an offsetting reversal journal in the General Ledger for production order{" "}
+                <span className="font-mono font-semibold text-foreground">
+                  {selectedOrderForReverse?.order_number}
+                </span>.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-3 py-2">
+              <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-lg text-xs text-rose-700 dark:text-rose-400 flex gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <div>
+                  <strong>Audit Compliance Warning:</strong> Historical journal entries are never deleted. A mirror-image reversing entry will be posted into the active accounting period.
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs">Reversal Reason / Justification</Label>
+                <Input
+                  placeholder="e.g. Production cancellation, rework reclassification"
+                  value={mfgReverseReason}
+                  onChange={(e) => setMfgReverseReason(e.target.value)}
+                  className="h-8 text-xs"
+                />
+              </div>
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setIsMfgReverseModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={handleConfirmMfgReverse}
+                disabled={mfgPostingLoading}
+                className="gap-1.5 bg-rose-600 text-white hover:bg-rose-700"
+              >
+                <Undo2 className="h-4 w-4" />
+                {mfgPostingLoading ? "Reversing..." : "Confirm Reversal"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* DIALOG: MANUFACTURING VARIANCE ADJUSTMENT */}
+        <Dialog open={isMfgVarianceModalOpen} onOpenChange={setIsMfgVarianceModalOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Scale className="h-5 w-5 text-primary" />
+                Manufacturing Variance Adjustment
+              </DialogTitle>
+              <DialogDescription>
+                Post standard vs. actual cost variance or scrap loss adjustment for production order{" "}
+                <span className="font-mono font-semibold text-foreground">
+                  {selectedOrderForVariance?.order_number}
+                </span>.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-3 py-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs">Variance Amount ($)</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  placeholder="e.g. 150.00 (positive = unfavorable DR Variance / CR WIP)"
+                  value={mfgVarianceAmount}
+                  onChange={(e) => setMfgVarianceAmount(e.target.value)}
+                  className="h-8 text-xs font-mono"
+                />
+                <p className="text-[10px] text-muted-foreground">
+                  Positive: Unfavorable variance (DR 5090 Variance, CR 1220 WIP). Negative: Favorable.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs">Reason / Justification</Label>
+                <Input
+                  placeholder="e.g. Raw material price variance, machine downtime loss"
+                  value={mfgVarianceReason}
+                  onChange={(e) => setMfgVarianceReason(e.target.value)}
+                  className="h-8 text-xs"
+                />
+              </div>
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setIsMfgVarianceModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={handleConfirmMfgVariance}
+                disabled={mfgVarianceLoading || !mfgVarianceAmount}
+                className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                <Scale className="h-4 w-4" />
+                {mfgVarianceLoading ? "Posting Variance..." : "Post Variance"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* ========================================== */}
+        {/* EXPENSES SUBLEDGER MODALS                   */}
+        {/* ========================================== */}
+
+        {/* 1. CREATE EXPENSE MODAL */}
+        <Dialog open={isCreateExpenseModalOpen} onOpenChange={setIsCreateExpenseModalOpen}>
+          <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Receipt className="h-5 w-5 text-primary" />
+                Record New Operational Expense
+              </DialogTitle>
+              <DialogDescription>
+                Submit an employee reimbursement or direct vendor expense for managerial review and automated GL posting.
+              </DialogDescription>
+            </DialogHeader>
+
+            <form onSubmit={handleCreateExpenseSubmit} className="space-y-4 py-2">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Expense Type *</Label>
+                  <Select
+                    value={newExpenseForm.expense_type}
+                    onValueChange={(val) => setNewExpenseForm({ ...newExpenseForm, expense_type: val })}
+                  >
+                    <SelectTrigger className="h-9 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="employee">Employee Reimbursement</SelectItem>
+                      <SelectItem value="vendor">Vendor / Supplier Expense</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Expense Category</Label>
+                  <Select
+                    value={newExpenseForm.category}
+                    onValueChange={(val) => setNewExpenseForm({ ...newExpenseForm, category: val })}
+                  >
+                    <SelectTrigger className="h-9 text-xs">
+                      <SelectValue placeholder="Select category..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {expenseCategories.map((c: any) => (
+                        <SelectItem key={c.id} value={String(c.id)}>
+                          {c.code} - {c.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              {newExpenseForm.expense_type === "employee" ? (
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Employee *</Label>
+                  <Select
+                    value={newExpenseForm.employee}
+                    onValueChange={(val) => setNewExpenseForm({ ...newExpenseForm, employee: val })}
+                  >
+                    <SelectTrigger className="h-9 text-xs">
+                      <SelectValue placeholder="Select employee..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {expenseEmployees.map((emp: any) => (
+                        <SelectItem key={emp.id} value={String(emp.id)}>
+                          {emp.first_name} {emp.last_name} ({emp.employee_id || emp.email})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Select Vendor (Optional)</Label>
+                    <Select
+                      value={newExpenseForm.vendor}
+                      onValueChange={(val) => setNewExpenseForm({ ...newExpenseForm, vendor: val })}
+                    >
+                      <SelectTrigger className="h-9 text-xs">
+                        <SelectValue placeholder="Select vendor from directory..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {expenseVendors.map((v: any) => (
+                          <SelectItem key={v.id} value={String(v.id)}>
+                            {v.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Or Vendor Name (Raw)</Label>
+                    <Input
+                      placeholder="e.g. Acme Brewing Supplies Ltd."
+                      value={newExpenseForm.vendor_name_raw}
+                      onChange={(e) => setNewExpenseForm({ ...newExpenseForm, vendor_name_raw: e.target.value })}
+                      className="h-9 text-xs"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Expense Title *</Label>
+                  <Input
+                    placeholder="e.g. Brewery Cleaning Chemicals"
+                    value={newExpenseForm.title}
+                    onChange={(e) => setNewExpenseForm({ ...newExpenseForm, title: e.target.value })}
+                    className="h-9 text-xs"
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Expense Date *</Label>
+                  <Input
+                    type="date"
+                    value={newExpenseForm.expense_date}
+                    onChange={(e) => setNewExpenseForm({ ...newExpenseForm, expense_date: e.target.value })}
+                    className="h-9 text-xs"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Net Amount ($) *</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    placeholder="0.00"
+                    value={newExpenseForm.amount_before_tax}
+                    onChange={(e) => setNewExpenseForm({ ...newExpenseForm, amount_before_tax: e.target.value })}
+                    className="h-9 text-xs font-mono"
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Tax Amount ($)</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    placeholder="0.00"
+                    value={newExpenseForm.tax_amount}
+                    onChange={(e) => setNewExpenseForm({ ...newExpenseForm, tax_amount: e.target.value })}
+                    className="h-9 text-xs font-mono"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Payment Source *</Label>
+                  <Select
+                    value={newExpenseForm.payment_source}
+                    onValueChange={(val) => setNewExpenseForm({ ...newExpenseForm, payment_source: val })}
+                  >
+                    <SelectTrigger className="h-9 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="payable">
+                        {newExpenseForm.expense_type === "employee" ? "Payroll Reimburse (2100)" : "Accounts Payable (2010)"}
+                      </SelectItem>
+                      <SelectItem value="cash">Petty Cash (1030)</SelectItem>
+                      <SelectItem value="bank">Operating Bank (1010)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs">Description / Business Purpose</Label>
+                <Input
+                  placeholder="Detailed justification or project code..."
+                  value={newExpenseForm.description}
+                  onChange={(e) => setNewExpenseForm({ ...newExpenseForm, description: e.target.value })}
+                  className="h-9 text-xs"
+                />
+              </div>
+
+              <DialogFooter className="pt-3">
+                <Button type="button" variant="outline" onClick={() => setIsCreateExpenseModalOpen(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={createExpenseLoading}
+                  className="bg-primary text-primary-foreground hover:bg-primary/90"
+                >
+                  {createExpenseLoading ? "Saving..." : "Save Draft Expense"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+
+        {/* 2. PREVIEW & POST MODAL */}
+        <Dialog open={isExpensePreviewModalOpen} onOpenChange={setIsExpensePreviewModalOpen}>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-primary" />
+                Expense Accounting Preview & GL Posting
+              </DialogTitle>
+              <DialogDescription>
+                Inspect balanced prospective double-entry journal lines before committing to General Ledger.
+              </DialogDescription>
+            </DialogHeader>
+
+            {expensePreviewLoading ? (
+              <div className="py-8 text-center text-xs text-muted-foreground">
+                <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-primary" />
+                Generating prospective journal entry...
+              </div>
+            ) : expensePreviewData ? (
+              <div className="space-y-4 py-2">
+                {/* Meta Summary */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-muted/40 p-3 rounded-lg text-xs">
+                  <div>
+                    <span className="text-muted-foreground block text-[10px]">Expense #</span>
+                    <span className="font-mono font-bold">{expensePreviewData.expense_number}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block text-[10px]">Payee / Party</span>
+                    <span className="font-medium truncate block">{expensePreviewData.party_name || "—"}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block text-[10px]">Payment Source</span>
+                    <span className="capitalize">{expensePreviewData.payment_source}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block text-[10px]">Total Amount</span>
+                    <span className="font-mono font-bold text-primary">${Number(expensePreviewData.total_amount).toFixed(2)}</span>
+                  </div>
+                </div>
+
+                {/* Prospective Lines Table */}
+                <div className="border border-border/60 rounded-lg overflow-hidden">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/50">
+                        <TableHead className="text-xs">Account</TableHead>
+                        <TableHead className="text-xs text-right">Debit ($)</TableHead>
+                        <TableHead className="text-xs text-right">Credit ($)</TableHead>
+                        <TableHead className="text-xs">Description</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {expensePreviewData.prospective_lines?.map((line: any, idx: number) => (
+                        <TableRow key={idx} className="text-xs font-mono">
+                          <TableCell className="font-medium font-sans">
+                            <span className="font-mono text-primary font-semibold mr-1.5">{line.account_code}</span>
+                            {line.account_name}
+                          </TableCell>
+                          <TableCell className="text-right text-emerald-600 font-bold">
+                            {Number(line.debit) > 0 ? `$${Number(line.debit).toFixed(2)}` : "—"}
+                          </TableCell>
+                          <TableCell className="text-right text-blue-600 font-bold">
+                            {Number(line.credit) > 0 ? `$${Number(line.credit).toFixed(2)}` : "—"}
+                          </TableCell>
+                          <TableCell className="text-[11px] font-sans text-muted-foreground truncate max-w-[200px]">
+                            {line.description}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                      <TableRow className="bg-muted/30 font-bold text-xs font-mono">
+                        <TableCell>Equilibrium Total</TableCell>
+                        <TableCell className="text-right text-emerald-600">
+                          ${Number(expensePreviewData.total_debit || expensePreviewData.total_amount).toFixed(2)}
+                        </TableCell>
+                        <TableCell className="text-right text-blue-600">
+                          ${Number(expensePreviewData.total_credit || expensePreviewData.total_amount).toFixed(2)}
+                        </TableCell>
+                        <TableCell className="text-[11px] text-emerald-600 font-sans">Balanced (DR = CR)</TableCell>
+                      </TableRow>
+                    </TableBody>
+                  </Table>
+                </div>
+
+                {/* Posting Options */}
+                <div className="grid grid-cols-2 gap-3 pt-1">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">GL Posting Date</Label>
+                    <Input
+                      type="date"
+                      value={expensePostDate}
+                      onChange={(e) => setExpensePostDate(e.target.value)}
+                      className="h-8 text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Journal Memo / Notes</Label>
+                    <Input
+                      placeholder="Optional posting memo..."
+                      value={expensePostNotes}
+                      onChange={(e) => setExpensePostNotes(e.target.value)}
+                      className="h-8 text-xs"
+                    />
+                  </div>
+                </div>
+
+                <DialogFooter className="pt-2">
+                  <Button type="button" variant="outline" onClick={() => setIsExpensePreviewModalOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={handleConfirmPostExpense}
+                    disabled={expensePostingLoading}
+                    className="gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700"
+                  >
+                    <Landmark className="h-4 w-4" />
+                    {expensePostingLoading ? "Posting to GL..." : "Confirm & Post to General Ledger"}
+                  </Button>
+                </DialogFooter>
+              </div>
+            ) : null}
+          </DialogContent>
+        </Dialog>
+
+        {/* 3. REVERSAL MODAL */}
+        <Dialog open={isExpenseReverseModalOpen} onOpenChange={setIsExpenseReverseModalOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-rose-600">
+                <Undo2 className="h-5 w-5" />
+                Reverse Expense Accounting
+              </DialogTitle>
+              <DialogDescription>
+                Create a mirrored reversal journal entry (swapping debits and credits) and mark expense as reversed.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-3 py-2">
+              <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-lg text-xs text-amber-600 dark:text-amber-400">
+                Reversing Expense <strong>#{selectedExpenseForReverse?.expense_number}</strong> (${Number(selectedExpenseForReverse?.total_amount || 0).toFixed(2)}) will automatically reverse the General Ledger postings.
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs">Reversal Reason *</Label>
+                <Input
+                  placeholder="e.g. Duplicate entry, incorrect vendor, personal expense error"
+                  value={expenseReverseReason}
+                  onChange={(e) => setExpenseReverseReason(e.target.value)}
+                  className="h-9 text-xs"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs">Reversal Date</Label>
+                <Input
+                  type="date"
+                  value={expenseReverseDate}
+                  onChange={(e) => setExpenseReverseDate(e.target.value)}
+                  className="h-9 text-xs"
+                />
+              </div>
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setIsExpenseReverseModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={handleConfirmReverseExpense}
+                disabled={expenseReverseLoading || !expenseReverseReason.trim()}
+                className="gap-1.5 bg-rose-600 text-white hover:bg-rose-700"
+              >
+                <Undo2 className="h-4 w-4" />
+                {expenseReverseLoading ? "Reversing..." : "Confirm Reversal"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* 4. EXPENSE DETAIL & AUDIT LOG MODAL */}
+        <Dialog open={isExpenseDetailModalOpen} onOpenChange={setIsExpenseDetailModalOpen}>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Receipt className="h-5 w-5 text-primary" />
+                Expense Details & Audit Trail
+              </DialogTitle>
+              <DialogDescription>
+                Comprehensive record, accounting status, digital receipt, and audit log history.
+              </DialogDescription>
+            </DialogHeader>
+
+            {expenseDetailLoading ? (
+              <div className="py-8 text-center text-xs text-muted-foreground">
+                <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-primary" />
+                Loading details...
+              </div>
+            ) : selectedExpenseDetail ? (
+              <div className="space-y-4 py-2">
+                {/* Metadata Grid */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-muted/40 p-3 rounded-lg text-xs">
+                  <div>
+                    <span className="text-muted-foreground block text-[10px]">Expense #</span>
+                    <span className="font-mono font-bold text-primary">{selectedExpenseDetail.expense_number}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block text-[10px]">Expense Date</span>
+                    <span>{selectedExpenseDetail.expense_date}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block text-[10px]">Type & Payee</span>
+                    <span className="font-medium">{selectedExpenseDetail.employee_name || selectedExpenseDetail.vendor_name || selectedExpenseDetail.vendor_name_raw || "—"}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block text-[10px]">Category</span>
+                    <span>{selectedExpenseDetail.category_name || "Uncategorized"}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block text-[10px]">Payment Source</span>
+                    <span className="capitalize">{selectedExpenseDetail.payment_source}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block text-[10px]">Net / Tax / Total</span>
+                    <span className="font-mono font-bold">${Number(selectedExpenseDetail.total_amount).toFixed(2)}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block text-[10px]">Approval Status</span>
+                    <span className="capitalize font-semibold">{selectedExpenseDetail.approval_status}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground block text-[10px]">Accounting Status</span>
+                    <span className="capitalize font-semibold">{selectedExpenseDetail.accounting_status}</span>
+                  </div>
+                </div>
+
+                {/* Receipt View */}
+                {selectedExpenseDetail.receipt_url && (
+                  <div className="p-3 border border-border/60 rounded-lg flex items-center justify-between bg-card">
+                    <div className="flex items-center gap-2">
+                      <FileText className="h-4 w-4 text-primary" />
+                      <span className="text-xs font-medium">Digital Receipt Document</span>
+                    </div>
+                    <a
+                      href={selectedExpenseDetail.receipt_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-xs text-primary hover:underline font-medium"
+                    >
+                      View / Download Receipt →
+                    </a>
+                  </div>
+                )}
+
+                {/* Journal Entry Info */}
+                {selectedExpenseDetail.journal_entry && (
+                  <div className="border border-border/60 rounded-lg p-3 space-y-2 bg-card">
+                    <div className="flex items-center justify-between text-xs font-semibold">
+                      <span className="flex items-center gap-1.5">
+                        <Landmark className="h-4 w-4 text-emerald-600" />
+                        Posted Journal Entry #{selectedExpenseDetail.journal_entry.entry_number}
+                      </span>
+                      <Badge className="bg-emerald-600 text-white text-[10px]">POSTED</Badge>
+                    </div>
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="bg-muted/40">
+                          <TableHead className="text-[11px]">Account</TableHead>
+                          <TableHead className="text-[11px] text-right">Debit ($)</TableHead>
+                          <TableHead className="text-[11px] text-right">Credit ($)</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {selectedExpenseDetail.journal_entry.lines?.map((line: any) => (
+                          <TableRow key={line.id} className="text-xs font-mono">
+                            <TableCell className="font-sans font-medium">{line.account_name}</TableCell>
+                            <TableCell className="text-right text-emerald-600">
+                              {Number(line.debit) > 0 ? `$${Number(line.debit).toFixed(2)}` : "—"}
+                            </TableCell>
+                            <TableCell className="text-right text-blue-600">
+                              {Number(line.credit) > 0 ? `$${Number(line.credit).toFixed(2)}` : "—"}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+
+                {/* Audit Logs */}
+                <div className="space-y-2">
+                  <h4 className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                    <History className="h-4 w-4 text-primary" />
+                    Audit Trail History
+                  </h4>
+                  <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                    {selectedExpenseDetail.audit_logs?.map((log: any) => (
+                      <div key={log.id} className="text-xs p-2 rounded-md bg-muted/30 border border-border/40 flex items-start justify-between">
+                        <div>
+                          <span className="font-semibold capitalize text-primary mr-2">{log.action}</span>
+                          <span className="text-muted-foreground">{log.notes || ""}</span>
+                        </div>
+                        <div className="text-right text-[10px] text-muted-foreground whitespace-nowrap ml-2">
+                          <div>{log.actor_name || "System"}</div>
+                          <div>{new Date(log.created_at).toLocaleString()}</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <DialogFooter className="pt-2">
+                  <Button type="button" variant="outline" onClick={() => setIsExpenseDetailModalOpen(false)}>
+                    Close
+                  </Button>
+                </DialogFooter>
+              </div>
+            ) : null}
+          </DialogContent>
+        </Dialog>
+
+        {/* 5. UPLOAD RECEIPT MODAL */}
+        <Dialog open={isReceiptUploadModalOpen} onOpenChange={setIsReceiptUploadModalOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Upload className="h-5 w-5 text-primary" />
+                Attach Digital Receipt
+              </DialogTitle>
+              <DialogDescription>
+                Upload receipt or invoice image/PDF for #{selectedExpenseForReceipt?.expense_number}.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-3 py-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs">Select Document (.pdf, .jpg, .png max 10MB)</Label>
+                <Input
+                  type="file"
+                  accept=".pdf,.png,.jpg,.jpeg"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) setReceiptFile(f);
+                  }}
+                  className="text-xs"
+                />
+              </div>
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setIsReceiptUploadModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={handleConfirmReceiptUpload}
+                disabled={receiptUploadLoading || !receiptFile}
+                className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90"
+              >
+                <Upload className="h-4 w-4" />
+                {receiptUploadLoading ? "Uploading..." : "Attach Receipt"}
               </Button>
             </DialogFooter>
           </DialogContent>
