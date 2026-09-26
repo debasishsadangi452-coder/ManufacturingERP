@@ -995,3 +995,149 @@ export const reopenBankReconciliation = (id: number | string, data?: { reason?: 
 export const getReconciliationClearedItems = (id: number | string) =>
     api.get(`/api/accounting/bank-reconciliations/${id}/cleared-items/`);
 
+// ==========================================
+// Blueprint #18 — Payments & Allocations
+// ==========================================
+
+export interface PaymentAllocationItem {
+  id: number;
+  company: number;
+  payment: number;
+  allocation_number: string;
+  allocation_date: string;
+  allocated_amount: string;
+  invoice: number | null;
+  invoice_number?: string | null;
+  bill: number | null;
+  bill_number?: string | null;
+  status: "active" | "reversed";
+  notes: string;
+  created_by_name?: string | null;
+  created_at: string;
+  reversed_at?: string | null;
+}
+
+export interface PaymentItem {
+  id: number;
+  company: number;
+  payment_number: string;
+  payment_type: "customer_receipt" | "vendor_payment";
+  payment_date: string;
+  amount: string;
+  currency: string;
+  customer: number | null;
+  customer_name?: string | null;
+  vendor: number | null;
+  vendor_name?: string | null;
+  payment_source_type: "bank" | "cash";
+  bank_account: number | null;
+  bank_account_name?: string | null;
+  cash_account: number | null;
+  cash_account_name?: string | null;
+  payment_method: string;
+  reference: string;
+  external_reference: string;
+  notes: string;
+  status: "draft" | "posted" | "cancelled" | "reversed";
+  allocation_status: "unallocated" | "partially_allocated" | "fully_allocated";
+  allocated_amount: string;
+  unallocated_amount: string;
+  journal_entry: number | null;
+  journal_entry_number?: string | null;
+  bank_transaction: number | null;
+  reversal_journal_entry: number | null;
+  reversal_journal_entry_number?: string | null;
+  created_by_name?: string | null;
+  approved_by_name?: string | null;
+  posted_at?: string | null;
+  created_at: string;
+  updated_at: string;
+  allocations: PaymentAllocationItem[];
+}
+
+export interface PaymentsSummary {
+  total_payments_count: number;
+  draft_count: number;
+  posted_count: number;
+  reversed_count: number;
+  unallocated_count: number;
+  partially_allocated_count: number;
+  fully_allocated_count: number;
+  total_receipts_amount: string;
+  total_disbursements_amount: string;
+  total_allocated_amount: string;
+  total_unallocated_amount: string;
+  unallocated_receipts: string;
+  unallocated_disbursements: string;
+}
+
+export interface AvailableAllocatableDocument {
+  id: number;
+  document_type: "invoice" | "bill";
+  document_number: string;
+  date: string;
+  due_date: string | null;
+  total_amount: string;
+  amount_paid: string;
+  balance_due: string;
+  status: string;
+}
+
+export const getPayments = (params?: {
+  payment_type?: string;
+  status?: string;
+  allocation_status?: string;
+  payment_source_type?: string;
+  customer?: number | string;
+  vendor?: number | string;
+  search?: string;
+  ordering?: string;
+}) => api.get('/api/accounting/payments/', { params });
+
+export const getPayment = (id: number | string) =>
+  api.get(`/api/accounting/payments/${id}/`);
+
+export const createPayment = (data: {
+  payment_type: "customer_receipt" | "vendor_payment";
+  amount: number | string;
+  payment_date?: string;
+  customer_id?: number | string;
+  vendor_id?: number | string;
+  payment_source_type?: "bank" | "cash";
+  bank_account_id?: number | string;
+  cash_account_id?: number | string;
+  payment_method?: string;
+  reference?: string;
+  external_reference?: string;
+  notes?: string;
+  auto_post?: boolean;
+  allocations?: { invoice_id?: number; bill_id?: number; amount: number | string }[];
+}) => api.post('/api/accounting/payments/', data);
+
+export const postPayment = (id: number | string, data?: { allocations?: any[] }) =>
+  api.post(`/api/accounting/payments/${id}/post/`, data || {});
+
+export const allocatePayment = (
+  id: number | string,
+  allocations: { invoice_id?: number; bill_id?: number; amount: number | string; notes?: string }[]
+) => api.post(`/api/accounting/payments/${id}/allocate/`, { allocations });
+
+export const reversePayment = (id: number | string, data: { reason: string }) =>
+  api.post(`/api/accounting/payments/${id}/reverse/`, data);
+
+export const cancelPayment = (id: number | string) =>
+  api.post(`/api/accounting/payments/${id}/cancel/`);
+
+export const getAvailableDocumentsForPayment = (id: number | string) =>
+  api.get(`/api/accounting/payments/${id}/available-documents/`);
+
+export const getPaymentAuditTrail = (id: number | string) =>
+  api.get(`/api/accounting/payments/${id}/audit-trail/`);
+
+export const getPaymentsSummary = () =>
+  api.get('/api/accounting/payments/summary/');
+
+export const unallocatePaymentAllocation = (allocationId: number | string) =>
+  api.post(`/api/accounting/payment-allocations/${allocationId}/unallocate/`);
+
+
