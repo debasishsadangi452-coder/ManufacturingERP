@@ -2398,5 +2398,120 @@ export const getUIArchitectureHealth = () =>
 export const runUIArchitectureVerification = () =>
   api.post<UIHealthResponse>('/api/accounting/ui-architecture/verify/');
 
+// Blueprint Section #27 — Roles & Permissions
+export interface AccountingRole {
+  role_id: string;
+  name: string;
+  category: string;
+  description: string;
+  mapped_base_roles: string[];
+  responsibilities: string;
+  allowed_actions: string[];
+  can_post: boolean;
+  can_approve: boolean;
+  can_reverse: boolean;
+  can_close_period: boolean;
+}
+
+export interface ActionRoleMatrixItem {
+  action_id: string;
+  name: string;
+  description: string;
+  permissions: Record<string, string>;
+}
+
+export interface PermissionGranularityItem {
+  permission: string;
+  name: string;
+  description: string;
+}
+
+export interface UserEffectivePermissionItem {
+  name: string;
+  permission_level: string;
+  can_execute: boolean;
+}
+
+export interface CurrentUserPermissions {
+  id: number | null;
+  username: string;
+  base_role: string;
+  resolved_accounting_role: string;
+  accounting_role_title: string;
+  effective_permissions: Record<string, UserEffectivePermissionItem>;
+}
+
+export interface RolesPermissionsMetadata {
+  status: string;
+  blueprint_section: string;
+  company: {
+    id: number;
+    name: string;
+  };
+  current_user: CurrentUserPermissions;
+  metrics: {
+    total_accounting_roles: number;
+    total_matrix_actions: number;
+    total_granularity_levels: number;
+    total_pipeline_stages: number;
+    company_users: number;
+    authorized_finance_users: number;
+  };
+  roles: AccountingRole[];
+  action_matrix: ActionRoleMatrixItem[];
+  granularity: PermissionGranularityItem[];
+  pipeline_stages: string[];
+}
+
+export interface PipelineStepTrace {
+  step: string;
+  status: string;
+  detail: string;
+}
+
+export interface PermissionCheckResponse {
+  allowed: boolean;
+  decision: "ALLOW" | "DENY";
+  permission_level?: string;
+  role_id?: string;
+  role_name?: string;
+  reason: string;
+  pipeline: PipelineStepTrace[];
+}
+
+export interface RolesHealthCheck {
+  check_id: string;
+  name: string;
+  category: string;
+  status: "PASS" | "FAIL" | "WARN";
+  details: string;
+}
+
+export interface RolesHealthResponse {
+  status: "HEALTHY" | "WARNING" | "FAIL";
+  overall_errors: number;
+  overall_warnings: number;
+  total_checks: number;
+  passing_checks: number;
+  timestamp: string;
+  checks: RolesHealthCheck[];
+}
+
+export const getRolesPermissionsMetadata = () =>
+  api.get<RolesPermissionsMetadata>('/api/accounting/roles-permissions/');
+
+export const getMyAccountingPermissions = () =>
+  api.get<CurrentUserPermissions>('/api/accounting/roles-permissions/my-permissions/');
+
+export const checkAccountingPermission = (action: string, simulated_role?: string) =>
+  api.post<PermissionCheckResponse>('/api/accounting/roles-permissions/check/', { action, simulated_role });
+
+export const getRolesPermissionsHealth = () =>
+  api.get<RolesHealthResponse>('/api/accounting/roles-permissions/health/');
+
+export const runRolesPermissionsVerification = () =>
+  api.post<RolesHealthResponse>('/api/accounting/roles-permissions/verify/');
+
+
 
 
