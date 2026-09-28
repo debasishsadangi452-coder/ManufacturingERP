@@ -1634,5 +1634,708 @@ export const reverseTaxAdjustment = (id: number | string, data: { reason: string
 export const getTaxAuditTrail = () =>
   api.get<TaxAuditLogItem[]>('/api/accounting/taxes/audit-trail/');
 
+// ============================================================================
+// BLUEPRINT SECTION #22 — FINANCIAL REPORTS API SUITE
+// ============================================================================
+
+export interface ReportAccountRow {
+  account_id: number | null;
+  code: string;
+  name: string;
+  account_type: string;
+  amount: number | string;
+  prior_amount?: number | string;
+  variance_amount?: number | string;
+  variance_pct?: number | string;
+  is_computed?: boolean;
+}
+
+export interface ProfitAndLossReport {
+  report_type: string;
+  company_name: string;
+  currency: string;
+  start_date: string;
+  end_date: string;
+  period_id?: number | null;
+  period_name?: string;
+  fiscal_year_id?: number | null;
+  fiscal_year_name?: string;
+  compare_to?: string | null;
+  comparative_start_date?: string | null;
+  comparative_end_date?: string | null;
+  sections: {
+    revenue: {
+      title: string;
+      accounts: ReportAccountRow[];
+      total: number | string;
+      prior_total?: number | string;
+      variance_amount?: number | string;
+      variance_pct?: number | string;
+    };
+    cogs: {
+      title: string;
+      accounts: ReportAccountRow[];
+      total: number | string;
+      prior_total?: number | string;
+      variance_amount?: number | string;
+      variance_pct?: number | string;
+    };
+    gross_profit: {
+      title: string;
+      amount: number | string;
+      margin_pct: number | string;
+      prior_amount?: number | string;
+      variance_amount?: number | string;
+      variance_pct?: number | string;
+    };
+    operating_expenses: {
+      title: string;
+      accounts: ReportAccountRow[];
+      total: number | string;
+      prior_total?: number | string;
+      variance_amount?: number | string;
+      variance_pct?: number | string;
+    };
+    operating_income: {
+      title: string;
+      amount: number | string;
+      margin_pct: number | string;
+      prior_amount?: number | string;
+      variance_amount?: number | string;
+      variance_pct?: number | string;
+    };
+    other_expenses: {
+      title: string;
+      accounts: ReportAccountRow[];
+      total: number | string;
+      prior_total?: number | string;
+      variance_amount?: number | string;
+      variance_pct?: number | string;
+    };
+    net_profit: {
+      title: string;
+      amount: number | string;
+      margin_pct: number | string;
+      prior_amount?: number | string;
+      variance_amount?: number | string;
+      variance_pct?: number | string;
+    };
+  };
+  summary: {
+    total_revenue: number | string;
+    total_cogs: number | string;
+    gross_profit: number | string;
+    gross_margin_pct: number | string;
+    total_opex: number | string;
+    operating_income: number | string;
+    net_profit: number | string;
+    net_margin_pct: number | string;
+  };
+}
+
+export interface BalanceSheetReport {
+  report_type: string;
+  company_name: string;
+  currency: string;
+  as_of_date: string;
+  period_id?: number | null;
+  period_name?: string;
+  fiscal_year_id?: number | null;
+  fiscal_year_name?: string;
+  compare_to?: string | null;
+  comparative_as_of_date?: string | null;
+  is_balanced: boolean;
+  discrepancy: number | string;
+  sections: {
+    current_assets: {
+      title: string;
+      accounts: ReportAccountRow[];
+      total: number | string;
+      prior_total?: number | string;
+    };
+    non_current_assets: {
+      title: string;
+      accounts: ReportAccountRow[];
+      total: number | string;
+      prior_total?: number | string;
+    };
+    total_assets: {
+      title: string;
+      amount: number | string;
+      prior_amount?: number | string;
+    };
+    current_liabilities: {
+      title: string;
+      accounts: ReportAccountRow[];
+      total: number | string;
+      prior_total?: number | string;
+    };
+    non_current_liabilities: {
+      title: string;
+      accounts: ReportAccountRow[];
+      total: number | string;
+      prior_total?: number | string;
+    };
+    total_liabilities: {
+      title: string;
+      amount: number | string;
+      prior_amount?: number | string;
+    };
+    equity: {
+      title: string;
+      accounts: ReportAccountRow[];
+      total: number | string;
+      prior_total?: number | string;
+    };
+    total_liabilities_and_equity: {
+      title: string;
+      amount: number | string;
+      prior_amount?: number | string;
+    };
+  };
+  summary: {
+    total_assets: number | string;
+    total_liabilities: number | string;
+    total_equity: number | string;
+    total_liabilities_and_equity: number | string;
+    is_balanced: boolean;
+    discrepancy: number | string;
+  };
+}
+
+export interface CashFlowReport {
+  report_type: string;
+  company_name: string;
+  currency: string;
+  start_date: string;
+  end_date: string;
+  period_id?: number | null;
+  period_name?: string;
+  fiscal_year_id?: number | null;
+  fiscal_year_name?: string;
+  operating_activities: {
+    title: string;
+    net_profit: number | string;
+    adjustments: { name: string; amount: number | string }[];
+    total_adjustments: number | string;
+    net_operating_cash: number | string;
+  };
+  investing_activities: {
+    title: string;
+    items: { name: string; amount: number | string }[];
+    net_investing_cash: number | string;
+  };
+  financing_activities: {
+    title: string;
+    items: { name: string; amount: number | string }[];
+    net_financing_cash: number | string;
+  };
+  summary: {
+    net_operating_cash: number | string;
+    net_investing_cash: number | string;
+    net_financing_cash: number | string;
+    net_change_in_cash: number | string;
+    beginning_cash: number | string;
+    ending_cash_calculated: number | string;
+    ending_cash_actual: number | string;
+    cash_reconciled: boolean;
+  };
+}
+
+export interface InventoryValuationReport {
+  report_type: string;
+  company_name: string;
+  currency: string;
+  start_date: string;
+  end_date: string;
+  items: {
+    account_id: number;
+    code: string;
+    name: string;
+    account_type: string;
+    opening_valuation: number | string;
+    receipts_additions: number | string;
+    issues_consumption: number | string;
+    closing_valuation: number | string;
+  }[];
+  summary: {
+    total_opening_valuation: number | string;
+    total_receipts_additions: number | string;
+    total_issues_consumption: number | string;
+    total_closing_valuation: number | string;
+  };
+}
+
+export interface ManufacturingCostReport {
+  report_type: string;
+  company_name: string;
+  currency: string;
+  start_date: string;
+  end_date: string;
+  cost_components: {
+    name: string;
+    account_code: string;
+    amount: number | string;
+  }[];
+  kpis: {
+    prime_cost: number | string;
+    conversion_cost: number | string;
+    total_manufacturing_costs: number | string;
+    wip_beginning: number | string;
+    wip_ending: number | string;
+    wip_net_change: number | string;
+    cost_of_goods_manufactured: number | string;
+  };
+}
+
+export interface AccountReconciliationReport {
+  report_type: string;
+  company_name: string;
+  currency: string;
+  as_of_date: string;
+  all_reconciled: boolean;
+  reconciliations: {
+    module: string;
+    gl_account: string;
+    gl_balance: number | string;
+    subledger_balance: number | string;
+    variance: number | string;
+    status: "reconciled" | "discrepancy";
+  }[];
+}
+
+export const getProfitAndLossReport = (params?: {
+  start_date?: string;
+  end_date?: string;
+  period_id?: number | string;
+  fiscal_year_id?: number | string;
+  compare_to?: string;
+}) => api.get<ProfitAndLossReport>('/api/accounting/reports/profit-and-loss/', { params });
+
+export const getBalanceSheetReport = (params?: {
+  as_of_date?: string;
+  period_id?: number | string;
+  fiscal_year_id?: number | string;
+  compare_to?: string;
+}) => api.get<BalanceSheetReport>('/api/accounting/reports/balance-sheet/', { params });
+
+export const getCashFlowStatementReport = (params?: {
+  start_date?: string;
+  end_date?: string;
+  period_id?: number | string;
+  fiscal_year_id?: number | string;
+}) => api.get<CashFlowReport>('/api/accounting/reports/cash-flow/', { params });
+
+export const getFinancialTrialBalanceReport = (params?: {
+  period_id?: number | string;
+  fiscal_year_id?: number | string;
+  as_of_date?: string;
+  start_date?: string;
+  end_date?: string;
+  search?: string;
+  category?: string;
+  compare_to?: string;
+}) => api.get<any>('/api/accounting/reports/trial-balance/', { params });
+
+export const getInventoryValuationReport = (params?: {
+  as_of_date?: string;
+  period_id?: number | string;
+  fiscal_year_id?: number | string;
+}) => api.get<InventoryValuationReport>('/api/accounting/reports/inventory-valuation/', { params });
+
+export const getManufacturingCostReport = (params?: {
+  start_date?: string;
+  end_date?: string;
+  period_id?: number | string;
+  fiscal_year_id?: number | string;
+}) => api.get<ManufacturingCostReport>('/api/accounting/reports/manufacturing-cost/', { params });
+
+export const getAccountReconciliationReport = (params?: {
+  as_of_date?: string;
+  period_id?: number | string;
+  fiscal_year_id?: number | string;
+}) => api.get<AccountReconciliationReport>('/api/accounting/reports/reconciliations/', { params });
+
+export const getReportDrillDown = (params: {
+  account_id: number | string;
+  start_date?: string;
+  end_date?: string;
+  period_id?: number | string;
+  fiscal_year_id?: number | string;
+}) => api.get<any>('/api/accounting/reports/drill-down/', { params });
+
+export const exportFinancialReportUrl = (reportType: string, format: "csv" | "json", params?: Record<string, string | number | undefined>) => {
+  const query = new URLSearchParams();
+  query.append("report_type", reportType);
+  query.append("export_format", format);
+  if (params) {
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== "") {
+        query.append(k, String(v));
+      }
+    });
+  }
+  return `/api/accounting/reports/export/?${query.toString()}`;
+};
+
+
+// ============================================================================
+// BLUEPRINT SECTION #23 — ACCOUNTING DASHBOARD API
+// ============================================================================
+
+export interface DashboardCashAccount {
+  id: number;
+  bank_name: string;
+  account_number_masked: string;
+  currency: string;
+  current_balance: number | string;
+  ledger_account_code: string;
+  ledger_account_name: string;
+}
+
+export interface DashboardAgingBracket {
+  bracket: string;
+  amount: number | string;
+}
+
+export interface DashboardDebtorCreditor {
+  customer_id?: number;
+  customer_name?: string;
+  vendor_id?: number;
+  vendor_name?: string;
+  total_balance: number | string;
+  overdue_balance: number | string;
+}
+
+export interface DashboardMonthlyTrend {
+  month: string;
+  year: number;
+  month_num: number;
+  revenue: number | string;
+  cogs: number | string;
+  opex: number | string;
+  total_expenses: number | string;
+  net_profit: number | string;
+}
+
+export interface DashboardInventoryItem {
+  category: string;
+  code: string;
+  value: number | string;
+}
+
+export interface DashboardRecentTransaction {
+  id: number;
+  entry_number: string;
+  transaction_date: string;
+  reference: string;
+  description: string;
+  entry_type: string;
+  status: string;
+  source_module: string;
+  amount: number | string;
+}
+
+export interface AccountingDashboardResponse {
+  company_name: string;
+  currency: string;
+  date_filter: string;
+  start_date: string;
+  end_date: string;
+  fiscal_year_id: number | null;
+  period_id: number | null;
+  cash_bank: {
+    total_cash_and_bank: number | string;
+    accounts_count: number;
+    accounts: DashboardCashAccount[];
+  };
+  receivables: {
+    total_receivables: number | string;
+    current_due: number | string;
+    overdue_receivables: number | string;
+    overdue_percentage: number | string;
+    aging_brackets: DashboardAgingBracket[];
+    top_debtors: DashboardDebtorCreditor[];
+  };
+  payables: {
+    total_payables: number | string;
+    current_due: number | string;
+    overdue_payables: number | string;
+    overdue_percentage: number | string;
+    aging_brackets: DashboardAgingBracket[];
+    top_creditors: DashboardDebtorCreditor[];
+  };
+  profitability: {
+    total_revenue: number | string;
+    total_cogs: number | string;
+    gross_profit: number | string;
+    gross_margin_pct: number | string;
+    total_opex: number | string;
+    operating_income: number | string;
+    operating_margin_pct: number | string;
+    other_expenses: number | string;
+    net_profit: number | string;
+    net_margin_pct: number | string;
+  };
+  revenue_expense_trends: DashboardMonthlyTrend[];
+  inventory: {
+    total_inventory_value: number | string;
+    raw_materials_value: number | string;
+    work_in_progress_value: number | string;
+    finished_goods_value: number | string;
+    breakdown: DashboardInventoryItem[];
+  };
+  production_cost: {
+    direct_materials: number | string;
+    direct_labor: number | string;
+    factory_overhead: number | string;
+    prime_cost: number | string;
+    conversion_cost: number | string;
+    total_manufacturing_costs: number | string;
+    wip_net_change: number | string;
+    cost_of_goods_manufactured: number | string;
+    scrap_loss: number | string;
+    manufacturing_variances: number | string;
+  };
+  unreconciled_bank: {
+    unreconciled_count: number;
+    unreconciled_amount: number | string;
+    last_reconciliation_date: string | null;
+    last_reconciliation_status: string;
+  };
+  pending_approvals: {
+    pending_journals_count: number;
+    pending_journals_amount: number | string;
+    draft_journals_count: number;
+    total_pending_count: number;
+  };
+  period_closing: {
+    fiscal_year: {
+      id: number;
+      name: string;
+      is_closed: boolean;
+      start_date: string;
+      end_date: string;
+    } | null;
+    current_period: {
+      id: number;
+      name: string;
+      period_number: number;
+      status: string;
+    } | null;
+    open_periods_count: number;
+    locked_periods_count: number;
+    closed_periods_count: number;
+    is_ready_to_close: boolean;
+  };
+  recent_transactions: DashboardRecentTransaction[];
+}
+
+export const getAccountingDashboard = (params?: {
+  date_filter?: string;
+  start_date?: string;
+  end_date?: string;
+  fiscal_year_id?: number | string;
+  period_id?: number | string;
+}) => api.get<AccountingDashboardResponse>('/api/accounting/dashboard/', { params });
+
+// ==============================================================================
+// BLUEPRINT SECTION #24 — DATABASE ARCHITECTURE API
+// ==============================================================================
+
+export interface DatabaseEntityCatalogItem {
+  entity: string;
+  purpose: string;
+  django_model: string;
+  app_label: string;
+  table_name: string;
+  key_fields: string[];
+  relationships: string;
+  is_tenant_root: boolean;
+  tenant_scoped: boolean;
+  status: string;
+  count: number;
+}
+
+export interface ERDFlowStep {
+  entity: string;
+  role: string;
+  arrow: string | null;
+}
+
+export interface ERDFlow {
+  id: string;
+  name: string;
+  flow_type: string;
+  steps: ERDFlowStep[];
+  description: string;
+}
+
+export interface CrossDomainRelationship {
+  source: string;
+  target: string;
+  cardinality: string;
+  purpose: string;
+  field_mapping: string;
+}
+
+export interface DataDesignRule {
+  rule_id: string;
+  name: string;
+  description: string;
+  status: string;
+}
+
+export interface DatabaseArchitectureMetadata {
+  tenant: {
+    company_id: number;
+    company_name: string;
+    currency: string;
+  };
+  summary: {
+    total_logical_entities: number;
+    total_active_tables: number;
+    total_accounting_records: number;
+    tenant_isolation_mode: string;
+    schema_conformance: string;
+  };
+  entities: DatabaseEntityCatalogItem[];
+  erd_flows: ERDFlow[];
+  cross_domain_relationships: CrossDomainRelationship[];
+  data_design_rules: DataDesignRule[];
+}
+
+export interface DatabaseIntegrityCheck {
+  check_id: string;
+  name: string;
+  status: "PASS" | "FAIL" | "WARN";
+  count_checked: number;
+  anomalies_found: number;
+  details: string;
+}
+
+export interface DatabaseIntegrityResponse {
+  status: "HEALTHY" | "WARNING" | "FAIL";
+  overall_errors: number;
+  overall_warnings: number;
+  total_checks: number;
+  passing_checks: number;
+  timestamp: string;
+  checks: DatabaseIntegrityCheck[];
+}
+
+export const getDatabaseArchitectureMetadata = () =>
+  api.get<DatabaseArchitectureMetadata>('/api/accounting/database-architecture/');
+
+export const getDatabaseIntegrity = () =>
+  api.get<DatabaseIntegrityResponse>('/api/accounting/database-architecture/integrity/');
+
+export const runDatabaseIntegrityVerification = () =>
+  api.post<DatabaseIntegrityResponse>('/api/accounting/database-architecture/verify/');
+
+// ==============================================================================
+// BLUEPRINT SECTION #25 — API ARCHITECTURE
+// ==============================================================================
+
+export interface APIEndpointItem {
+  method: string;
+  url: string;
+  purpose: string;
+  permissions: string;
+  service_layer: string;
+  status: string;
+}
+
+export interface APICategory {
+  category_id: string;
+  name: string;
+  description: string;
+  endpoints: APIEndpointItem[];
+}
+
+export interface APIArchitecturalConcern {
+  concern_id: string;
+  name: string;
+  description: string;
+  implementation: string;
+  status: string;
+}
+
+export interface APILayer {
+  layer_number: number;
+  name: string;
+  responsibilities: string[];
+  components: string[];
+}
+
+export interface APILayeredArchitecture {
+  layers: APILayer[];
+  principle: string;
+}
+
+export interface APIArchitectureMetadata {
+  tenant: {
+    company_id: number;
+    company_name: string;
+  };
+  summary: {
+    title: string;
+    total_categories: number;
+    total_documented_endpoints: number;
+    architecture_pattern: string;
+    authentication_mode: string;
+    authorization_mode: string;
+    conformance: string;
+  };
+  categories: APICategory[];
+  concerns: APIArchitecturalConcern[];
+  layered_architecture: APILayeredArchitecture;
+}
+
+export interface APIHealthCheck {
+  check_id: string;
+  name: string;
+  status: "PASS" | "FAIL" | "WARN";
+  details: string;
+}
+
+export interface APIHealthResponse {
+  status: "HEALTHY" | "WARNING" | "FAIL";
+  overall_errors: number;
+  overall_warnings: number;
+  total_checks: number;
+  passing_checks: number;
+  timestamp: string;
+  checks: APIHealthCheck[];
+}
+
+export interface JournalValidationResponse {
+  entry_number: string;
+  status: string;
+  is_valid: boolean;
+  total_debit: string;
+  total_credit: string;
+  difference: string;
+  errors: string[];
+  warnings: string[];
+}
+
+export const getAPIArchitectureMetadata = () =>
+  api.get<APIArchitectureMetadata>('/api/accounting/api-architecture/');
+
+export const getAPIArchitectureHealth = () =>
+  api.get<APIHealthResponse>('/api/accounting/api-architecture/health/');
+
+export const runAPIArchitectureVerification = () =>
+  api.post<APIHealthResponse>('/api/accounting/api-architecture/verify/');
+
+export const activateAccount = (id: number) =>
+  api.post(`/api/accounting/accounts/${id}/activate/`);
+
+export const deactivateAccount = (id: number) =>
+  api.post(`/api/accounting/accounts/${id}/deactivate/`);
+
+export const validateJournalEntry = (id: number) =>
+  api.get<JournalValidationResponse>(`/api/accounting/journal-entries/${id}/validate/`);
 
 
