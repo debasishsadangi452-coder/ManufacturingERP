@@ -112,8 +112,7 @@ const Sales = () => {
 
   const { data: priceList = [] } = useQuery({
     queryKey: ['price-list'],
-    queryFn: async () => (await getPriceList()).data,
-    enabled: activeTab === 'pricing'
+    queryFn: async () => (await getPriceList()).data
   });
 
   const updatePriceMutation = useMutation({
@@ -125,6 +124,18 @@ const Sales = () => {
     },
     onError: (e: any) => toast.error("Could not update price", { description: e?.response?.data?.error || e.message })
   });
+
+  // Base selling price per finished good (price-list rows are keyed by item id).
+  const basePrice = (itemId: string | number) => {
+    const row = priceList.find((p: any) => String(p.id) === String(itemId));
+    return row ? parseFloat(row.selling_price) || 0 : 0;
+  };
+  // Store users can raise orders and see prices; only Sales, Finance and Admin set them.
+  const canSetPrice = ["admin", "sales", "finance"].includes(user?.role || "");
+  const missingPriceCount = priceList.filter((p: any) => !(parseFloat(p.selling_price) > 0)).length;
+  const orderLines = newOrder.items.filter((i) => i.item && i.quantity > 0);
+  const orderTotal = orderLines.reduce((sum, i) => sum + basePrice(i.item) * i.quantity, 0);
+  const orderMissingPrice = orderLines.some((i) => !(basePrice(i.item) > 0));
 
   const savePrice = (id: number) => {
     const value = parseFloat(editingPrice[id]);
@@ -316,6 +327,19 @@ const Sales = () => {
             </motion.div>
           ))}
         </div>
+
+        {missingPriceCount > 0 && activeTab !== 'pricing' && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-900/40 dark:bg-amber-900/10">
+            <p className="text-sm text-amber-800 dark:text-amber-300">
+              <AlertTriangle className="inline h-4 w-4 mr-1.5 -mt-0.5" />
+              {missingPriceCount} finished {missingPriceCount === 1 ? "good has" : "goods have"} no base selling price, so
+              orders and invoices for {missingPriceCount === 1 ? "it" : "them"} would total $0.
+            </p>
+            <Button size="sm" variant="outline" className="h-8" onClick={() => setActiveTab('pricing')}>
+              Set up prices
+            </Button>
+          </div>
+        )}
 
         {/* Operational Controls */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 bg-white dark:bg-slate-900/50 p-6 rounded-2xl border border-blue-50 dark:border-blue-900/20 backdrop-blur-sm shadow-sm">
@@ -665,6 +689,8 @@ const Sales = () => {
                                     <Button size="sm" className="h-8" disabled={updatePriceMutation.isPending} onClick={() => savePrice(p.id)}>Save</Button>
                                     <Button size="sm" variant="ghost" className="h-8" onClick={() => setEditingPrice((prev) => { const n = { ...prev }; delete n[p.id]; return n; })}>Cancel</Button>
                                   </div>
+                                ) : !canSetPrice ? (
+                                  <span className="text-xs text-muted-foreground">View only</span>
                                 ) : (
                                   <Button size="sm" variant="outline" className="h-8" onClick={() => setEditingPrice((prev) => ({ ...prev, [p.id]: price ? String(price) : "" }))}>
                                     {price > 0 ? "Edit price" : "Set price"}
@@ -870,11 +896,60 @@ const Sales = () => {
                                           <X className="h-4 w-4" />
                                        </Button>
                                     </div>
+                                    {item.item && (() => {
+                                       const id = Number(item.item);
+                                       const price = basePrice(id);
+                                       const editing = canSetPrice && (price <= 0 || editingPrice[id] !== undefined);
+                                       return (
+                                          <div className="col-span-12 flex flex-wrap items-center gap-2 text-xs">
+                                             {price > 0 ? (
+                                                <span className="text-muted-foreground">Base price ${price.toFixed(2)} / unit</span>
+                                             ) : (
+                                                <span className="text-amber-600">No base price set for this product{canSetPrice ? "." : " — ask Sales or Finance to set one."}</span>
+                                             )}
+                                             {editing ? (
+                                                <>
+                                                   <Input type="number" min="0" step="0.01" placeholder="Base price"
+                                                      aria-label="Base selling price"
+                                                      className="h-8 w-28 text-xs bg-background"
+                                                      value={editingPrice[id] ?? ""}
+                                                      onChange={(e) => setEditingPrice((prev) => ({ ...prev, [id]: e.target.value }))}
+                                                      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); savePrice(id); } }} />
+                                                   <Button type="button" size="sm" className="h-8" disabled={updatePriceMutation.isPending} onClick={() => savePrice(id)}>
+                                                      Set base price
+                                                   </Button>
+                                                   {price > 0 && (
+                                                      <Button type="button" size="sm" variant="ghost" className="h-8"
+                                                         onClick={() => setEditingPrice((prev) => { const n = { ...prev }; delete n[id]; return n; })}>
+                                                         Cancel
+                                                      </Button>
+                                                   )}
+                                                </>
+                                             ) : canSetPrice && price > 0 ? (
+                                                <button type="button" className="text-primary hover:underline"
+                                                   onClick={() => setEditingPrice((prev) => ({ ...prev, [id]: String(price) }))}>
+                                                   Change base price
+                                                </button>
+                                             ) : null}
+                                             {price > 0 && item.quantity > 0 && (
+                                                <span className="ml-auto font-semibold tabular-nums text-foreground">${(price * item.quantity).toFixed(2)}</span>
+                                             )}
+                                          </div>
+                                       );
+                                    })()}
                                  </div>
                               ))}
                            </div>
                         </div>
                      </div>
+                     {orderLines.length > 0 && (
+                        <div className="px-8 pb-4 flex items-center justify-between text-sm">
+                           <span className="text-muted-foreground">
+                              Order total at base prices{orderMissingPrice ? " (some products have no price yet)" : ""}
+                           </span>
+                           <span className="font-bold tabular-nums text-foreground">${orderTotal.toFixed(2)}</span>
+                        </div>
+                     )}
                      <div className="px-8 py-5 border-t border-border flex gap-3">
                         <Button variant="outline" className="flex-1 h-10 rounded-xl" onClick={() => setShowCreateOrder(false)}>Cancel</Button>
                         <Button className="flex-1 h-10 rounded-xl bg-primary hover:bg-primary/90 text-white" onClick={() => createOrderMutation.mutate({ customer: parseInt(newOrder.customer), items: newOrder.items.filter(i => i.item && i.quantity > 0).map(i => ({ item: parseInt(i.item), quantity: i.quantity })) })}>

@@ -287,6 +287,10 @@ export default function Procurement() {
     return item ? parseFloat(item.purchase_cost || 0) : 0;
   };
 
+  const missingBasePriceCount = items.filter(
+    (i: any) => i.category === "raw_material" && !(parseFloat(i.purchase_cost || 0) > 0)
+  ).length;
+
   const orderTotal = newOrder.items.reduce((s, it) => s + it.quantity * it.unit_price, 0);
 
   // Mutations
@@ -664,6 +668,19 @@ export default function Procurement() {
               </div>
             </CardContent>
           </Card>
+        )}
+
+        {missingBasePriceCount > 0 && activeTab !== "prices" && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-900/40 dark:bg-amber-900/10">
+            <p className="text-sm text-amber-800 dark:text-amber-300">
+              <AlertTriangle className="inline h-4 w-4 mr-1.5 -mt-0.5" />
+              {missingBasePriceCount} {missingBasePriceCount === 1 ? "ingredient has" : "ingredients have"} no base
+              price, so purchase orders, inventory value and production cost for {missingBasePriceCount === 1 ? "it" : "them"} start at $0.
+            </p>
+            <Button size="sm" variant="outline" className="h-8" onClick={() => setActiveTab("prices")}>
+              Set up prices
+            </Button>
+          </div>
         )}
 
         {/* KPI Row */}
@@ -1738,6 +1755,30 @@ export default function Procurement() {
                         </span>
                       )}
                     </div>
+                    {newItem.item && (() => {
+                      const base = getCatalogPrice(newItem.item);
+                      const typed = Number(newItem.unit_price || 0);
+                      const name = items.find((i: any) => i.id.toString() === newItem.item)?.name || "this ingredient";
+                      return (
+                        <div className="flex flex-wrap items-center gap-2 mt-1.5 text-[11px]">
+                          {base <= 0 && (
+                            <span className="text-amber-600">No base price yet — enter a unit price and save it as the base.</span>
+                          )}
+                          {typed > 0 && typed !== base && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="h-7 text-[11px]"
+                              disabled={updateItemCostMutation.isPending}
+                              onClick={() => updateItemCostMutation.mutate({ id: Number(newItem.item), purchase_cost: typed })}
+                            >
+                              Set ${typed.toFixed(2)} as base price for {name}
+                            </Button>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
 

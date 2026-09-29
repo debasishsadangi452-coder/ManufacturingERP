@@ -134,3 +134,12 @@ This needs the backend follow-up (`/api/accounting/auto-posting/`). `npm run bui
   - Fixed a bug from the #22 merge: `FinancialReportsTab` called `getAccountingPeriods(fyId)` with a bare ID, so the period picker loaded every period rather than the chosen year's. It now passes `{ fiscal_year: fyId }`.
   - The frontend is back to the 12 old type errors, and `npm run build` passes.
 - **`seo/crawlable-landing-pages` was not merged, on purpose.** Its only commit (`6e2746a`) is identical (same patch-id) to `d67397e`, which is already on `main`, and `main` has four follow-up commits improving those pages since. Merging would add nothing and would risk the old version overwriting the newer pages during conflict resolution. It is safe to delete on GitHub.
+
+## Follow-up: Base prices always settable from Sales and Procurement
+
+- **Sales → New Sales Order:**
+  - Each line shows the product's base selling price and the line total. The form shows the order total at base prices.
+  - A product with no price gets an inline **Set base price** field, and a priced product has **Change base price**. Both save to the Price List, so the order and its invoice use the price.
+  - Store users see prices but not the edit controls. Every row on the Price List tab is marked "View only" for them.
+- **Procurement → New Purchase Order:** when the typed unit price differs from the ingredient's catalogue cost, a **Set $X as base price for …** button saves it as the base price. Ingredients with no base price show a warning.
+- **Setup banners:** Sales shows "N finished goods have no base selling price", and Procurement shows "N ingredients have no base price". Each has a **Set up prices** button that opens the Price List or Catalog tab.
