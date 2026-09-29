@@ -172,3 +172,21 @@ This needs the backend follow-up (`/api/accounting/auto-posting/`). `npm run bui
 - `/accounting?tab=quickbooks` opens the tab. Returning from the QuickBooks connection lands there and then continues to the QuickBooks onboarding wizard, as before.
 - **Settings → QuickBooks** now only points to Accounting → QuickBooks.
 - `lib/api.ts`: overview, accounts, account-mapping, auto-map and retry functions. `connectQuickBooks` accepts `/accounting`.
+
+---
+
+# Fourth merge: Accounting hub navigation (2026-09-30)
+
+**Rollback point:** local tag `pre-accounting-merge-4`.
+
+- Pulled `origin/main` first. It had one commit (`fadf9d3`, a README wording tweak).
+- Merged `feature/accounting` (`758ef31`): the Accounting page now opens on a **hub** of module cards grouped by category. Each module opens as its own page (`?section=<id>`) with a Back button. The chart of accounts gains search and a category filter.
+- **Conflicts** (3, all in `Accounting.tsx`) were resolved by keeping both sides:
+  - `main`'s fiscal-year and auto-posting constants are kept, and **QuickBooks** is added to the hub as an "Integration" module.
+  - The hub's `?section=` state is used. It also accepts the older `?tab=` links (Settings → QuickBooks) and the `?quickbooks=connected` return from the QuickBooks connection.
+  - The hub card grid replaces the old tab bar.
+- **Fixes made while merging:**
+  - A duplicate `AlertTriangle` import (both sides added it).
+  - Two type errors from the branch in the Manufacturing module's `mfgOrders?.results` fallback.
+  - The frontend is back to the 12 old type errors, and `npm run build` passes.
+- **Note:** following the branch's design, the hub has no cards for **ERP Context**, **Database Architecture**, **API Architecture** or **UI Architecture**. Their screens are still in the code but can't be opened.

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   BookOpen,
@@ -11,6 +11,7 @@ import {
   Unlock,
   CheckCircle2,
   AlertCircle,
+  AlertTriangle,
   Building2,
   Sparkles,
   RefreshCw,
@@ -25,6 +26,7 @@ import {
   Check,
   FileSpreadsheet,
   ArrowRight,
+  ArrowLeft,
   TrendingUp,
   Landmark,
   Scale,
@@ -47,7 +49,6 @@ import {
   ArrowDownRight,
   UserCheck,
   CreditCard,
-  AlertTriangle,
   Cloud,
   History,
   Receipt,
@@ -75,7 +76,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
@@ -198,13 +199,222 @@ const AUTO_POST_RULES = [
   { event: "customer_payment", label: "Customer payment", debit: "1010 Operating Bank Account", credit: "1100 Accounts Receivable" },
 ];
 
+export interface AccountingModuleItem {
+  id: Tab;
+  label: string;
+  category: string;
+  description: string;
+  icon: any;
+}
+
+export const ACCOUNTING_MODULES: AccountingModuleItem[] = [
+  {
+    id: "overview",
+    label: "Dashboard",
+    category: "Executive",
+    description: "Financial KPIs, liquidity, working capital, profitability, and operational metrics.",
+    icon: LayoutDashboard,
+  },
+  {
+    id: "coa",
+    label: "Chart of Accounts",
+    category: "Master Data",
+    description: "Hierarchical master ledger accounts, parent-child trees, and account numbering.",
+    icon: FolderTree,
+  },
+  {
+    id: "types",
+    label: "Account Types",
+    category: "Setup",
+    description: "Standard account classifications, debit/credit normal balance, and report categories.",
+    icon: Scale,
+  },
+  {
+    id: "years",
+    label: "Fiscal Years",
+    category: "Governance",
+    description: "Financial year definitions, calendar boundaries, closing validations, and audit locks.",
+    icon: Calendar,
+  },
+  {
+    id: "periods",
+    label: "Accounting Periods",
+    category: "Closing",
+    description: "Monthly subledger accounting periods, open/locked status, and closing checklists.",
+    icon: Lock,
+  },
+  {
+    id: "journals",
+    label: "Journal Entries",
+    category: "Vouchers",
+    description: "Double-entry manual vouchers, balance verification, attachments, and audit approvals.",
+    icon: ReceiptText,
+  },
+  {
+    id: "general_ledger",
+    label: "General Ledger",
+    category: "Audit Trail",
+    description: "Detailed chronological account transactions, running balances, and audit inspection.",
+    icon: BookText,
+  },
+  {
+    id: "receivables",
+    label: "Accounts Receivable",
+    category: "Sales & AR",
+    description: "Customer subledger, outstanding sales invoices, 30/60/90+ aging, and collections.",
+    icon: BadgeDollarSign,
+  },
+  {
+    id: "payables",
+    label: "Accounts Payable",
+    category: "Purchases & AP",
+    description: "Vendor liabilities, purchase bills, payment due dates, and settlement registers.",
+    icon: CreditCard,
+  },
+  {
+    id: "sales",
+    label: "Sales-to-Accounting",
+    category: "Integration",
+    description: "Commercial sales orders, revenue recognition, tax posting, and GL automation.",
+    icon: TrendingUp,
+  },
+  {
+    id: "purchases",
+    label: "Purchase-to-Accounting",
+    category: "Integration",
+    description: "Procurement purchase orders, inventory capitalization, and vendor bill posting.",
+    icon: ShoppingCart,
+  },
+  {
+    id: "inventory",
+    label: "Inventory-to-Accounting",
+    category: "Valuation",
+    description: "Perpetual stock valuation, goods receipts, shrinkage adjustments, and revaluation.",
+    icon: Boxes,
+  },
+  {
+    id: "manufacturing",
+    label: "Manufacturing-to-Accounting",
+    category: "Costing",
+    description: "Work-in-process (WIP), finished goods cost absorption, and scrap write-offs.",
+    icon: Factory,
+  },
+  {
+    id: "expenses",
+    label: "Expenses Subledger",
+    category: "Operations",
+    description: "Operating expense claims, petty cash disbursements, and cost center allocations.",
+    icon: Receipt,
+  },
+  {
+    id: "banking",
+    label: "Cash & Bank",
+    category: "Treasury",
+    description: "Commercial bank accounts, cash accounts, liquidity management, and reconciliation.",
+    icon: Landmark,
+  },
+  {
+    id: "payments",
+    label: "Payments & Allocations",
+    category: "Settlement",
+    description: "Multi-invoice payment settlement, customer receipts, and vendor disbursements.",
+    icon: CheckCheck,
+  },
+  {
+    id: "taxes",
+    label: "Tax Layer",
+    category: "Compliance",
+    description: "GST/VAT tax codes, tax rate schedules, input/output lines, and tax liability tracking.",
+    icon: Percent,
+  },
+  {
+    id: "reports",
+    label: "Financial Reports",
+    category: "Reporting",
+    description: "Trial Balance, Balance Sheet, Profit & Loss (Income Statement), and Aging reports.",
+    icon: FileSpreadsheet,
+  },
+  {
+    id: "roles_permissions",
+    label: "Roles & Permissions",
+    category: "Security",
+    description: "Role-based access control (RBAC), segregation of duties, and accounting privileges.",
+    icon: ShieldCheck,
+  },
+  {
+    id: "quickbooks",
+    label: "QuickBooks",
+    category: "Integration",
+    description: "Main books: connection, send everything, sync status, account mapping, failed records and import.",
+    icon: Cloud,
+  },
+  {
+    id: "settings",
+    label: "Accounting Settings",
+    category: "Configuration",
+    description: "Default control accounts, base currency, auto-posting policies, and rounding rules.",
+    icon: Sliders,
+  },
+];
+
 export default function Accounting() {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<Tab>(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("quickbooks")) return "quickbooks";
-    return (params.get("tab") as Tab) || "overview";
+  const [activeTab, setActiveTabState] = useState<Tab | null>(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("quickbooks")) return "quickbooks";
+      // ?section= (hub) and the older ?tab= links (e.g. Settings > QuickBooks) both open a module.
+      const sec = (params.get("section") || params.get("tab")) as Tab | null;
+      if (sec && ACCOUNTING_MODULES.some((m) => m.id === sec)) {
+        return sec;
+      }
+    }
+    return null;
   });
+
+  const handleNavigateToSection = (tab: Tab) => {
+    setActiveTabState(tab);
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      params.set("section", tab);
+      window.history.pushState({}, "", `${window.location.pathname}?${params.toString()}`);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const handleBackToNormal = () => {
+    setActiveTabState(null);
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      params.delete("section");
+      const query = params.toString() ? `?${params.toString()}` : "";
+      window.history.pushState({}, "", `${window.location.pathname}${query}`);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const setActiveTab = (tab: Tab | null) => {
+    if (tab) {
+      handleNavigateToSection(tab);
+    } else {
+      handleBackToNormal();
+    }
+  };
+
+  useEffect(() => {
+    const onPopState = () => {
+      const params = new URLSearchParams(window.location.search);
+      const sec = params.get("section") as Tab | null;
+      if (sec && ACCOUNTING_MODULES.some((m) => m.id === sec)) {
+        setActiveTabState(sec);
+      } else {
+        setActiveTabState(null);
+      }
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
 
   // Returning from the QuickBooks connection flow (Connect in the QuickBooks tab).
   useEffect(() => {
@@ -1666,7 +1876,10 @@ export default function Accounting() {
         }),
       ]);
       setMfgSummary(sumRes.data);
-      setMfgOrders(ordersRes.data);
+      const ordersList = Array.isArray(ordersRes.data)
+        ? ordersRes.data
+        : (ordersRes.data?.results || []);
+      setMfgOrders(ordersList);
     } catch (err: any) {
       console.error("Failed to load manufacturing accounting data:", err);
       toast.error("Failed to load manufacturing accounting data", {
@@ -2207,108 +2420,246 @@ export default function Accounting() {
     return matchesSearch && matchesCategory;
   });
 
+  // Filtered account tree for tree view
+  const filterAccountNode = (node: any, query: string, category: string): any | null => {
+    const q = query.toLowerCase().trim();
+    const matchesCategory =
+      category === "all" || node.account_type_category === category;
+
+    const nodeMatchesSearch =
+      !q ||
+      (node.code && node.code.toLowerCase().includes(q)) ||
+      (node.name && node.name.toLowerCase().includes(q)) ||
+      (node.description && node.description.toLowerCase().includes(q));
+
+    let filteredChildren: any[] = [];
+    if (node.children && node.children.length > 0) {
+      filteredChildren = node.children
+        .map((child: any) => filterAccountNode(child, query, category))
+        .filter(Boolean);
+    }
+
+    if (filteredChildren.length > 0) {
+      return {
+        ...node,
+        children: filteredChildren,
+      };
+    }
+
+    if (nodeMatchesSearch && matchesCategory) {
+      return {
+        ...node,
+        children: node.children || [],
+      };
+    }
+
+    return null;
+  };
+
+  const filteredTree = useMemo(() => {
+    if (!searchQuery.trim() && selectedCategory === "all") {
+      return accountTree;
+    }
+    return accountTree
+      .map((root) => filterAccountNode(root, searchQuery, selectedCategory))
+      .filter(Boolean);
+  }, [accountTree, searchQuery, selectedCategory]);
+
+  const currentModule = activeTab ? ACCOUNTING_MODULES.find((m) => m.id === activeTab) : null;
+  const CurrentModuleIcon = currentModule?.icon || BookOpen;
+
   return (
     <MainLayout title="Accounting" subtitle="General ledger, receivables, payables and automatic posting">
       <div className="space-y-6 p-6">
-        {/* Top Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border/40 pb-5">
-          <div>
-            <div className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
-                <BookOpen className="h-4 w-4" />
+        {/* NORMAL STATE: Accounting Modules Hub (when no individual module is open) */}
+        {activeTab === null && (
+          <div className="space-y-6">
+            {/* Hub Header */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border/40 pb-5">
+              <div>
+                <div className="flex items-center gap-2">
+                  <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
+                    <BookOpen className="h-4 w-4" />
+                  </div>
+                  <h1 className="text-2xl font-bold tracking-tight text-foreground">
+                    Accounting & Financial Management
+                  </h1>
+                  <Badge variant="outline" className="border-primary/30 text-primary bg-primary/5 text-xs font-semibold">
+                    20 Modules
+                  </Badge>
+                </div>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Select an accounting module to enter its dedicated workspace.
+                </p>
               </div>
-              <h1 className="text-2xl font-bold tracking-tight text-foreground">
-                Accounting Foundation
-              </h1>
-              <Badge variant="outline" className="border-primary/30 text-primary bg-primary/5 text-xs">
-                Phase 1
-              </Badge>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={fetchData}
+                  disabled={loading}
+                  className="gap-1.5"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+                  Refresh
+                </Button>
+              </div>
             </div>
-            <p className="text-sm text-muted-foreground mt-1">
-              Chart of Accounts, Account Types, Fiscal Years, Periods, and Governance Settings.
-            </p>
-          </div>
 
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={fetchData}
-              disabled={loading}
-              className="gap-1.5"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-              Refresh
-            </Button>
-            {activeTab === "journals" ? (
-              <Button
-                size="sm"
-                onClick={() => handleOpenJournalModal()}
-                className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                New Journal Entry
-              </Button>
-            ) : (
-              <Button
-                size="sm"
-                onClick={() => handleOpenAccountModal()}
-                className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Add Account
-              </Button>
+            {/* Quick KPI Overview in Hub */}
+            {summary && (
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <Card className="border border-border/60 p-4 shadow-2xs">
+                  <span className="text-xs text-muted-foreground font-medium">Cash & Bank</span>
+                  <div className="text-xl font-bold font-mono text-foreground mt-1">
+                    ${(summary?.total_cash || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
+                </Card>
+                <Card className="border border-border/60 p-4 shadow-2xs">
+                  <span className="text-xs text-muted-foreground font-medium">Receivables (AR)</span>
+                  <div className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">
+                    ${(summary?.total_receivables || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
+                </Card>
+                <Card className="border border-border/60 p-4 shadow-2xs">
+                  <span className="text-xs text-muted-foreground font-medium">Payables (AP)</span>
+                  <div className="text-xl font-bold font-mono text-amber-600 dark:text-amber-400 mt-1">
+                    ${(summary?.total_payables || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
+                </Card>
+                <Card className="border border-border/60 p-4 shadow-2xs">
+                  <span className="text-xs text-muted-foreground font-medium">Inventory Value</span>
+                  <div className="text-xl font-bold font-mono text-purple-600 dark:text-purple-400 mt-1">
+                    ${(summary?.total_inventory_value || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </div>
+                </Card>
+              </div>
             )}
-          </div>
-        </div>
 
-        {/* Tab Navigation */}
-        <div className="flex items-center gap-1 border-b border-border overflow-x-auto pb-px">
-          {[
-            { id: "overview", label: "Dashboard", icon: LayoutDashboard },
-            { id: "coa", label: "Chart of Accounts", icon: FolderTree },
-            { id: "types", label: "Account Types", icon: Scale },
-            { id: "years", label: "Fiscal Years", icon: Calendar },
-            { id: "periods", label: "Accounting Periods", icon: Lock },
-            { id: "erp_context", label: "ERP Context", icon: Network },
-            { id: "journals", label: "Journal Entries", icon: ReceiptText },
-            { id: "general_ledger", label: "General Ledger", icon: BookText },
-            { id: "receivables", label: "Accounts Receivable", icon: BadgeDollarSign },
-            { id: "payables", label: "Accounts Payable", icon: CreditCard },
-            { id: "sales", label: "Sales-to-Accounting", icon: TrendingUp },
-            { id: "purchases", label: "Purchase-to-Accounting", icon: ShoppingCart },
-            { id: "inventory", label: "Inventory-to-Accounting", icon: Boxes },
-            { id: "manufacturing", label: "Manufacturing-to-Accounting", icon: Factory },
-            { id: "expenses", label: "Expenses Subledger", icon: Receipt },
-            { id: "banking", label: "Cash & Bank", icon: Landmark },
-            { id: "payments", label: "Payments & Allocations", icon: CheckCheck },
-            { id: "taxes", label: "Tax Layer", icon: Percent },
-            { id: "reports", label: "Financial Reports", icon: FileSpreadsheet },
-            { id: "database_architecture", label: "Database Architecture", icon: Database },
-            { id: "api_architecture", label: "API Architecture", icon: Network },
-            { id: "ui_architecture", label: "UI Architecture", icon: Compass },
-            { id: "roles_permissions", label: "Roles & Permissions", icon: ShieldCheck },
-            { id: "quickbooks", label: "QuickBooks", icon: Cloud },
-            { id: "settings", label: "Accounting Settings", icon: Sliders },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as Tab)}
-                className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-all relative border-b-2 -mb-px whitespace-nowrap ${
-                  isActive
-                    ? "border-primary text-primary"
-                    : "border-transparent text-muted-foreground hover:text-foreground"
-                }`}
+            {/* 20 Module Cards Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+              {ACCOUNTING_MODULES.map((module) => {
+                const Icon = module.icon;
+                return (
+                  <div
+                    key={module.id}
+                    onClick={() => handleNavigateToSection(module.id)}
+                    className="group cursor-pointer rounded-xl border border-border/70 bg-card p-5 hover:border-primary/60 hover:shadow-md transition-all duration-200 flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between mb-3">
+                        <div className="h-10 w-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center group-hover:scale-105 transition-transform">
+                          <Icon className="h-5 w-5" />
+                        </div>
+                        <Badge variant="secondary" className="text-[10px] font-medium">
+                          {module.category}
+                        </Badge>
+                      </div>
+                      <h3 className="text-base font-semibold text-foreground group-hover:text-primary transition-colors">
+                        {module.label}
+                      </h3>
+                      <p className="text-xs text-muted-foreground mt-1.5 line-clamp-2">
+                        {module.description}
+                      </p>
+                    </div>
+                    <div className="mt-4 pt-3 border-t border-border/40 flex items-center justify-between text-xs text-primary font-medium">
+                      <span>Open module</span>
+                      <ArrowRight className="h-3.5 w-3.5 group-hover:translate-x-1 transition-transform" />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* SEPARATE PAGE VIEW: Shown when an individual module is opened */}
+        {activeTab !== null && (
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border/40 pb-5">
+            <div className="flex items-center gap-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleBackToNormal}
+                className="gap-2 text-xs font-medium text-foreground hover:bg-muted shadow-xs px-3 py-2 h-9 cursor-pointer"
               >
-                <Icon className="h-4 w-4" />
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
+                <ArrowLeft className="h-4 w-4" />
+                Back
+              </Button>
+              <div className="h-6 w-px bg-border/80 hidden sm:block" />
+              <div>
+                <div className="flex items-center gap-2">
+                  <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
+                    <CurrentModuleIcon className="h-4 w-4" />
+                  </div>
+                  <h1 className="text-2xl font-bold tracking-tight text-foreground">
+                    {currentModule?.label}
+                  </h1>
+                  <Badge variant="outline" className="border-primary/30 text-primary bg-primary/5 text-xs font-semibold">
+                    {currentModule?.category}
+                  </Badge>
+                </div>
+                <p className="text-sm text-muted-foreground mt-0.5">
+                  {currentModule?.description}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={fetchData}
+                disabled={loading}
+                className="gap-1.5"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+                Refresh
+              </Button>
+              {activeTab === "journals" && (
+                <Button
+                  size="sm"
+                  onClick={() => handleOpenJournalModal()}
+                  className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  New Journal Entry
+                </Button>
+              )}
+              {activeTab === "receivables" && (
+                <Button
+                  size="sm"
+                  onClick={() => handleOpenPaymentModal()}
+                  className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Record Payment
+                </Button>
+              )}
+              {activeTab === "payables" && (
+                <Button
+                  size="sm"
+                  onClick={() => handleOpenApPaymentModal()}
+                  className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Record Payment
+                </Button>
+              )}
+              {activeTab === "coa" && (
+                <Button
+                  size="sm"
+                  onClick={() => handleOpenAccountModal()}
+                  className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Account
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* TAB 1: EXECUTIVE DASHBOARD */}
         {activeTab === "overview" && (
@@ -2535,7 +2886,7 @@ export default function Accounting() {
                   <CardTitle className="text-base flex items-center justify-between">
                     <span>Hierarchical Chart of Accounts</span>
                     <Badge variant="outline" className="text-xs font-normal">
-                      {accountTree.length} Root Accounts
+                      {filteredTree.length} Root Accounts
                     </Badge>
                   </CardTitle>
                 </CardHeader>
@@ -2549,22 +2900,23 @@ export default function Accounting() {
                         Seed Standard Template
                       </Button>
                     </div>
+                  ) : filteredTree.length === 0 ? (
+                    <div className="text-center py-12 text-muted-foreground">
+                      <Search className="h-10 w-10 mx-auto opacity-30 mb-2" />
+                      <p className="text-sm">No accounts match your search &ldquo;{searchQuery}&rdquo;.</p>
+                    </div>
                   ) : (
                     <div className="divide-y divide-border/40">
-                      {accountTree
-                        .filter(
-                          (node) =>
-                            selectedCategory === "all" || node.account_type_category === selectedCategory
-                        )
-                        .map((root) => (
-                          <AccountTreeNode
-                            key={root.id}
-                            account={root}
-                            level={0}
-                            onEdit={handleOpenAccountModal}
-                            onDelete={handleDeleteAccount}
-                          />
-                        ))}
+                      {filteredTree.map((root) => (
+                        <AccountTreeNode
+                          key={root.id}
+                          account={root}
+                          level={0}
+                          onEdit={handleOpenAccountModal}
+                          onDelete={handleDeleteAccount}
+                          forceOpen={Boolean(searchQuery.trim())}
+                        />
+                      ))}
                     </div>
                   )}
                 </CardContent>
@@ -5649,7 +6001,7 @@ export default function Accounting() {
                 </CardHeader>
                 <CardContent className="p-4 pt-0">
                   <div className="text-2xl font-bold font-mono tracking-tight text-foreground">
-                    ${(mfgSummary?.total_wip_gl_value || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    ${(mfgSummary?.total_wip_gl_value || mfgSummary?.active_wip_balance || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </div>
                   <div className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1">
                     <span className="text-amber-600 dark:text-amber-400 font-medium">Account 1220</span>
@@ -5667,7 +6019,7 @@ export default function Accounting() {
                 </CardHeader>
                 <CardContent className="p-4 pt-0">
                   <div className="text-2xl font-bold font-mono tracking-tight text-foreground">
-                    ${(mfgSummary?.finished_goods_gl_value || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    ${(mfgSummary?.finished_goods_gl_value || mfgSummary?.finished_goods_value || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </div>
                   <div className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1">
                     <span className="text-emerald-600 dark:text-emerald-400 font-medium">Account 1230</span>
@@ -5685,7 +6037,7 @@ export default function Accounting() {
                 </CardHeader>
                 <CardContent className="p-4 pt-0">
                   <div className="text-2xl font-bold font-mono tracking-tight text-foreground">
-                    {mfgSummary?.total_orders || 0}
+                    {mfgSummary?.total_orders || mfgSummary?.total_orders_count || 0}
                   </div>
                   <div className="text-[11px] text-muted-foreground mt-1 flex gap-2">
                     <span>In-Prog: {mfgSummary?.in_progress_orders || 0}</span>
@@ -5704,7 +6056,7 @@ export default function Accounting() {
                 </CardHeader>
                 <CardContent className="p-4 pt-0">
                   <div className="text-2xl font-bold font-mono tracking-tight text-foreground">
-                    {mfgSummary?.pending_accounting_orders || 0}
+                    {mfgSummary?.pending_accounting_orders || mfgSummary?.pending_accounting_count || 0}
                   </div>
                   <div className="text-[11px] text-muted-foreground mt-1">
                     <span>Requiring GL integration</span>
@@ -5721,7 +6073,7 @@ export default function Accounting() {
                 </CardHeader>
                 <CardContent className="p-4 pt-0">
                   <div className="text-2xl font-bold font-mono tracking-tight text-foreground">
-                    ${(mfgSummary?.total_production_cost_posted || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    ${(mfgSummary?.total_production_cost_posted || mfgSummary?.total_scrap_value || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </div>
                   <div className="text-[11px] text-muted-foreground mt-1">
                     <span>Recognized manufacturing cost</span>
@@ -5808,14 +6160,14 @@ export default function Accounting() {
                           <p className="text-xs">Loading manufacturing accounting data...</p>
                         </TableCell>
                       </TableRow>
-                    ) : mfgOrders.length === 0 ? (
+                    ) : (Array.isArray(mfgOrders) ? mfgOrders : ((mfgOrders as any)?.results || [])).length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={10} className="text-center py-10 text-muted-foreground text-xs">
                           No production orders matching filters.
                         </TableCell>
                       </TableRow>
                     ) : (
-                      mfgOrders.map((order: any) => {
+                      (Array.isArray(mfgOrders) ? mfgOrders : ((mfgOrders as any)?.results || [])).map((order: any) => {
                         const isPosted = order.has_posted_accounting;
                         const isPending = order.requires_accounting;
 
@@ -9593,13 +9945,22 @@ function AccountTreeNode({
   level,
   onEdit,
   onDelete,
+  forceOpen = false,
 }: {
   account: any;
   level: number;
   onEdit: (acc: any) => void;
   onDelete: (id: number, code: string) => void;
+  forceOpen?: boolean;
 }) {
   const [isOpen, setIsOpen] = useState(true);
+
+  useEffect(() => {
+    if (forceOpen) {
+      setIsOpen(true);
+    }
+  }, [forceOpen]);
+
   const hasChildren = account.children && account.children.length > 0;
 
   return (
@@ -9616,7 +9977,7 @@ function AccountTreeNode({
               onClick={() => setIsOpen(!isOpen)}
               className="h-5 w-5 flex items-center justify-center text-muted-foreground hover:text-foreground"
             >
-              {isOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+              {(isOpen || forceOpen) ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
             </button>
           ) : (
             <div className="w-5" />
@@ -9659,7 +10020,7 @@ function AccountTreeNode({
         </div>
       </div>
 
-      {hasChildren && isOpen && (
+      {hasChildren && (isOpen || forceOpen) && (
         <div className="border-l border-border/40 ml-4">
           {account.children.map((child: any) => (
             <AccountTreeNode
@@ -9668,6 +10029,7 @@ function AccountTreeNode({
               level={level + 1}
               onEdit={onEdit}
               onDelete={onDelete}
+              forceOpen={forceOpen}
             />
           ))}
         </div>
