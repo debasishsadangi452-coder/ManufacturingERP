@@ -19,6 +19,7 @@ import {
   ChevronDown,
   ChevronRight,
   Shield,
+  ShieldCheck,
   Layers,
   LayoutDashboard,
   Check,
@@ -52,6 +53,7 @@ import {
   Upload,
   FileText,
   Percent,
+  Compass,
 } from "lucide-react";
 import { MainLayout } from "@/components/layout/MainLayout";
 import BankingTab from "@/components/accounting/BankingTab";
@@ -63,6 +65,8 @@ import { FinancialReportsTab } from "@/components/accounting/FinancialReportsTab
 import { AccountingDashboardTab } from "@/components/accounting/AccountingDashboardTab";
 import { DatabaseArchitectureTab } from "@/components/accounting/DatabaseArchitectureTab";
 import { APIArchitectureTab } from "@/components/accounting/APIArchitectureTab";
+import { UIArchitectureTab } from "@/components/accounting/UIArchitectureTab";
+import { RolesPermissionsTab } from "@/components/accounting/RolesPermissionsTab";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -162,7 +166,7 @@ import {
   getVendors,
 } from "@/lib/api";
 
-type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "payables" | "sales" | "purchases" | "inventory" | "manufacturing" | "expenses" | "banking" | "payments" | "taxes" | "reports" | "database_architecture" | "api_architecture" | "settings";
+type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "payables" | "sales" | "purchases" | "inventory" | "manufacturing" | "expenses" | "banking" | "payments" | "taxes" | "reports" | "database_architecture" | "api_architecture" | "ui_architecture" | "roles_permissions" | "settings";
 
 const CATEGORY_COLORS: Record<string, string> = {
   asset: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
@@ -2251,6 +2255,8 @@ export default function Accounting() {
             { id: "reports", label: "Financial Reports", icon: FileSpreadsheet },
             { id: "database_architecture", label: "Database Architecture", icon: Database },
             { id: "api_architecture", label: "API Architecture", icon: Network },
+            { id: "ui_architecture", label: "UI Architecture", icon: Compass },
+            { id: "roles_permissions", label: "Roles & Permissions", icon: ShieldCheck },
             { id: "settings", label: "Accounting Settings", icon: Sliders },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -6673,6 +6679,19 @@ export default function Accounting() {
         {/* TAB 21: API ARCHITECTURE (BLUEPRINT SECTION #25) */}
         {activeTab === "api_architecture" && (
           <APIArchitectureTab onRefreshSummary={fetchData} />
+        )}
+
+        {/* TAB 22: UI ARCHITECTURE (BLUEPRINT SECTION #26) */}
+        {activeTab === "ui_architecture" && (
+          <UIArchitectureTab
+            onRefreshSummary={fetchData}
+            onNavigateTab={(tabId) => setActiveTab(tabId as Tab)}
+          />
+        )}
+
+        {/* TAB 23: ROLES & PERMISSIONS (BLUEPRINT SECTION #27) */}
+        {activeTab === "roles_permissions" && (
+          <RolesPermissionsTab onRefreshSummary={fetchData} />
         )}
 
 
