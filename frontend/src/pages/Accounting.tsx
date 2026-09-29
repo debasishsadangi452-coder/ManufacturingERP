@@ -189,7 +189,7 @@ const nextFiscalYearName = (endDate: string) => {
 // Mirrors the event -> journal mapping in the backend's accounting/auto_posting.py.
 const AUTO_POST_RULES = [
   { event: "goods_receipt", label: "Goods received (PO)", debit: "1210 Raw Materials Inventory", credit: "2050 Goods Received Not Invoiced" },
-  { event: "vendor_bill", label: "Vendor bill", debit: "2050 GRNI (1210 if not yet received)", credit: "2010 Accounts Payable" },
+  { event: "vendor_bill", label: "Vendor bill (created on goods receipt)", debit: "2050 GRNI (1210 if not yet received)", credit: "2010 Accounts Payable" },
   { event: "production_completed", label: "Production completed", debit: "Via Manufacturing-to-Accounting: 1220 WIP, then 1230 Finished Goods", credit: "1210 Raw Materials (plus labour/overhead if enabled), then 1220 WIP" },
   { event: "sales_shipment", label: "Order shipped (SO)", debit: "5050 Cost of Goods Sold", credit: "1230 Finished Goods" },
   { event: "sales_invoice", label: "Sales invoice", debit: "1100 Accounts Receivable", credit: "4010 Finished Goods Sales" },
@@ -558,6 +558,19 @@ export default function Accounting() {
       toast.success(enabled ? "Automatic GL posting turned on" : "Automatic GL posting turned off");
     } catch (err: any) {
       toast.error("Failed to update auto-posting: " + err.message);
+    } finally {
+      setAutoPostBusy(false);
+    }
+  };
+
+  const handleToggleAutoBill = async (enabled: boolean) => {
+    setAutoPostBusy(true);
+    try {
+      const res = await updateAccountingSettings({ auto_bill_on_receipt: enabled });
+      setSettings(res.data);
+      toast.success(enabled ? "Vendor bills will be created on goods receipt" : "Vendor bills will no longer be created automatically");
+    } catch (err: any) {
+      toast.error("Failed to update setting: " + err.message);
     } finally {
       setAutoPostBusy(false);
     }
@@ -6559,6 +6572,24 @@ export default function Accounting() {
                 </div>
               </CardHeader>
               <CardContent className="space-y-6">
+                <div className="flex items-center justify-between gap-4 rounded-md border border-border/60 px-4 py-3">
+                  <div>
+                    <Label htmlFor="auto_bill_on_receipt" className="text-sm font-medium">
+                      Create vendor bill on goods receipt
+                    </Label>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      When goods are received against a purchase order, its vendor bill is raised automatically from the
+                      PO (due date from the vendor's payment terms) and posted to Accounts Payable.
+                    </p>
+                  </div>
+                  <Switch
+                    id="auto_bill_on_receipt"
+                    checked={!!settings?.auto_bill_on_receipt}
+                    disabled={autoPostBusy || !settings}
+                    onCheckedChange={handleToggleAutoBill}
+                  />
+                </div>
+
                 <div className="overflow-x-auto rounded-md border border-border/60">
                   <Table>
                     <TableHeader>

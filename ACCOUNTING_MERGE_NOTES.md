@@ -143,3 +143,8 @@ This needs the backend follow-up (`/api/accounting/auto-posting/`). `npm run bui
   - Store users see prices but not the edit controls. Every row on the Price List tab is marked "View only" for them.
 - **Procurement → New Purchase Order:** when the typed unit price differs from the ingredient's catalogue cost, a **Set $X as base price for …** button saves it as the base price. Ingredients with no base price show a warning.
 - **Setup banners:** Sales shows "N finished goods have no base selling price", and Procurement shows "N ingredients have no base price". Each has a **Set up prices** button that opens the Price List or Catalog tab.
+
+## Follow-up: Vendor bill on goods receipt (setting)
+
+- Accounting → Accounting Settings → Automatic GL Posting has a new switch, **Create vendor bill on goods receipt** (on by default).
+- The rules table shows "Vendor bill (created on goods receipt)".
