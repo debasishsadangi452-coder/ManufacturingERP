@@ -148,3 +148,12 @@ This needs the backend follow-up (`/api/accounting/auto-posting/`). `npm run bui
 
 - Accounting → Accounting Settings → Automatic GL Posting has a new switch, **Create vendor bill on goods receipt** (on by default).
 - The rules table shows "Vendor bill (created on goods receipt)".
+
+## Follow-up: Payment status per purchase order, and paying from Procurement
+
+- `pages/Procurement.tsx`:
+  - The **Orders** and **History** tables have a new **Payment** column. Each order shows one of: Not billed, Unpaid · due <date>, Part paid · $X due, Overdue, or Paid <date>.
+  - The order details view has a **Billing & payment** section with the bill number, total, paid, balance due, bill and due dates, and last payment date.
+  - **Admins** get **Pay** buttons (in the table and in the details view). They open a dialog with amount (defaults to the balance), date, method and reference. After paying, the order refreshes and a toast confirms that Accounting was updated.
+  - Other users see the status only, with a note that Admin or Finance makes payments.
+- `lib/api.ts`: `payPurchaseOrderBill`.

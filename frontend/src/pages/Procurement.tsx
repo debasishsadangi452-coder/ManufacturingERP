@@ -60,6 +60,7 @@ import api, {
   updatePurchaseOrder,
   bulkOrderPurchaseOrders,
   bulkDeleteVendorEmails,
+  payPurchaseOrderBill,
   getVendorPrices,
   createVendorPrice,
   updateVendorPrice,
@@ -67,6 +68,26 @@ import api, {
 } from "@/lib/api";
 import { EmailEditor } from "@/components/procurement/EmailEditor";
 import { ScheduledOrdersPanel } from "@/components/procurement/ScheduledOrdersPanel";
+
+const money = (v: any) => `$${Number(v || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const shortDate = (d?: string | null) =>
+  d ? new Date(`${d}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "";
+
+/** Vendor bill / payment status of a purchase order (from its `billing` summary). */
+function PaymentBadge({ billing }: { billing?: any }) {
+  const state = billing?.state || "not_billed";
+  const styles: Record<string, [string, string]> = {
+    not_billed: ["Not billed", "bg-slate-50 text-slate-500 border-slate-200"],
+    open: [billing?.due_date ? `Unpaid · due ${shortDate(billing.due_date)}` : "Unpaid", "bg-amber-50 text-amber-700 border-amber-200"],
+    partial: [`Part paid · ${money(billing?.balance_due)} due`, "bg-blue-50 text-blue-700 border-blue-200"],
+    overdue: [`Overdue · due ${shortDate(billing?.due_date)}`, "bg-red-50 text-red-700 border-red-200"],
+    paid: [billing?.last_payment_date ? `Paid ${shortDate(billing.last_payment_date)}` : "Paid", "bg-emerald-50 text-emerald-700 border-emerald-200"],
+  };
+  const [label, color] = styles[state] || styles.not_billed;
+  return <span className={cn("text-[10px] font-semibold px-2 py-0.5 rounded border whitespace-nowrap", color)}>{label}</span>;
+}
+
+const isPayable = (billing?: any) => ["open", "partial", "overdue"].includes(billing?.state);
 
 const statusConfig: Record<string, { label: string; color: string }> = {
   draft:     { label: "Draft",     color: "bg-slate-100 text-slate-500 border-slate-200" },
@@ -99,6 +120,10 @@ export default function Procurement() {
   const [showViewOrderModal, setShowViewOrderModal] = useState(false);
   const [showReceiveModal, setShowReceiveModal] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
+  // Paying an order's vendor bill (admins only; the server enforces it too).
+  const isAdmin = user?.role === "admin";
+  const [payingOrder, setPayingOrder] = useState<any>(null);
+  const [payForm, setPayForm] = useState({ amount: "", method: "bank_transfer", reference: "", payment_date: "" });
   const [selectedWarehouse, setSelectedWarehouse] = useState("");
   const [newOrder, setNewOrder] = useState({
     vendor: "",
@@ -524,6 +549,37 @@ export default function Procurement() {
     saveVendorAssignMutation.mutate(vendorAssign);
   };
 
+  const openPayBill = (order: any) => {
+    setPayingOrder(order);
+    setPayForm({
+      amount: order.billing?.balance_due || "",
+      method: "bank_transfer",
+      reference: "",
+      payment_date: new Date().toISOString().slice(0, 10),
+    });
+  };
+
+  const payBillMutation = useMutation({
+    mutationFn: () => payPurchaseOrderBill(payingOrder.id, payForm),
+    onSuccess: (res: any) => {
+      queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
+      if (selectedOrder?.id === res.data.id) setSelectedOrder(res.data);
+      toast.success(`Payment recorded for PO-${String(res.data.id).padStart(4, "0")}`, {
+        description: `${money(payForm.amount)} paid to ${res.data.vendor_name}. Accounts Payable and the ledger are updated.`,
+      });
+      setPayingOrder(null);
+    },
+    onError: (e: any) => toast.error("Payment failed", { description: e?.response?.data?.error || e.message }),
+  });
+
+  const submitPayBill = () => {
+    const amount = parseFloat(payForm.amount);
+    const balance = parseFloat(payingOrder?.billing?.balance_due || "0");
+    if (!(amount > 0)) return void toast.error("Enter an amount greater than zero");
+    if (amount > balance) return void toast.error(`Amount exceeds the balance due (${money(balance)})`);
+    payBillMutation.mutate();
+  };
+
   const saveItemCost = (item: any) => {
     const raw = editingCost[item.id];
     if (raw === undefined) return;
@@ -817,12 +873,13 @@ export default function Procurement() {
                     <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Priority</th>
                     <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">Total</th>
                     <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Status</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Payment</th>
                     <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {filteredOrders.length === 0 && (
-                    <tr><td colSpan={canModify ? 7 : 6} className="px-4 py-10 text-center text-sm text-muted-foreground">No orders found</td></tr>
+                    <tr><td colSpan={canModify ? 8 : 7} className="px-4 py-10 text-center text-sm text-muted-foreground">No orders found</td></tr>
                   )}
                   {filteredOrders.map((order: any) => {
                     const sc = statusConfig[order.status] || statusConfig.draft;
@@ -854,6 +911,16 @@ export default function Procurement() {
                         </td>
                         <td className="px-4 py-3">
                           <span className={cn("text-[10px] font-semibold px-2 py-0.5 rounded border", sc.color)}>{sc.label}</span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-1.5">
+                            <PaymentBadge billing={order.billing} />
+                            {isAdmin && isPayable(order.billing) && (
+                              <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => openPayBill(order)}>
+                                <Wallet className="h-3 w-3 mr-1" /> Pay
+                              </Button>
+                            )}
+                          </div>
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-end gap-2">
@@ -901,13 +968,14 @@ export default function Procurement() {
                     <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Ordered</th>
                     <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">Total</th>
                     <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Status</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground">Payment</th>
                     <th className="px-4 py-3 text-right text-xs font-semibold text-muted-foreground">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {filteredHistory.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="px-4 py-12 text-center">
+                      <td colSpan={8} className="px-4 py-12 text-center">
                         <Clock className="h-8 w-8 mx-auto text-muted-foreground/30 mb-2" />
                         <p className="text-sm text-muted-foreground">No completed orders yet</p>
                         <p className="text-xs text-muted-foreground/70 mt-1">
@@ -942,6 +1010,16 @@ export default function Procurement() {
                         </td>
                         <td className="px-4 py-3">
                           <span className={cn("text-[10px] font-semibold px-2 py-0.5 rounded border", sc.color)}>{sc.label}</span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-1.5">
+                            <PaymentBadge billing={order.billing} />
+                            {isAdmin && isPayable(order.billing) && (
+                              <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => openPayBill(order)}>
+                                <Wallet className="h-3 w-3 mr-1" /> Pay
+                              </Button>
+                            )}
+                          </div>
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-end">
@@ -1511,6 +1589,46 @@ export default function Procurement() {
                   </div>
 
                   <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <p className="text-xs font-semibold text-muted-foreground">Billing &amp; payment</p>
+                      <PaymentBadge billing={selectedOrder.billing} />
+                    </div>
+                    {selectedOrder.billing?.state === "not_billed" || !selectedOrder.billing ? (
+                      <p className="text-sm text-muted-foreground rounded border border-dashed border-border p-3">
+                        No vendor bill yet. It is created automatically when the goods are received.
+                      </p>
+                    ) : (
+                      <div className="rounded border border-border p-3 space-y-3">
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                          {[
+                            { label: "Bill", value: selectedOrder.billing.bill_number },
+                            { label: "Bill total", value: money(selectedOrder.billing.total) },
+                            { label: "Paid", value: money(selectedOrder.billing.paid) },
+                            { label: "Balance due", value: money(selectedOrder.billing.balance_due) },
+                            { label: "Bill date", value: selectedOrder.billing.bill_date || "—" },
+                            { label: "Due date", value: selectedOrder.billing.due_date || "—" },
+                            { label: "Last payment", value: selectedOrder.billing.last_payment_date || "—" },
+                          ].map((f) => (
+                            <div key={f.label}>
+                              <p className="text-[10px] text-muted-foreground font-medium">{f.label}</p>
+                              <p className="text-sm font-medium text-foreground mt-0.5 tabular-nums">{f.value}</p>
+                            </div>
+                          ))}
+                        </div>
+                        {isPayable(selectedOrder.billing) && (
+                          isAdmin ? (
+                            <Button size="sm" className="gap-1.5" onClick={() => openPayBill(selectedOrder)}>
+                              <Wallet className="h-3.5 w-3.5" /> Pay vendor bill
+                            </Button>
+                          ) : (
+                            <p className="text-xs text-muted-foreground">Payments are made by Admin or Finance (Accounting → Accounts Payable).</p>
+                          )
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
                     <p className="text-xs font-semibold text-muted-foreground mb-2">Delivery</p>
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4 rounded border border-border p-3">
                       {[
@@ -1954,6 +2072,77 @@ export default function Procurement() {
                 </Button>
               </div>
             </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ── MODAL: Pay vendor bill for an order (admins) ── */}
+      <AnimatePresence>
+        {payingOrder && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4">
+            <motion.form
+              initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
+              className="w-full max-w-md bg-white dark:bg-card border border-border rounded-md shadow-xl"
+              onSubmit={(e) => { e.preventDefault(); submitPayBill(); }}
+            >
+              <div className="flex items-center justify-between p-5 border-b border-border">
+                <div>
+                  <h3 className="text-base font-semibold text-foreground">Pay vendor bill</h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    PO-{String(payingOrder.id).padStart(4, "0")} · {payingOrder.vendor_name} · {payingOrder.billing?.bill_number}
+                  </p>
+                </div>
+                <button type="button" onClick={() => setPayingOrder(null)} className="text-muted-foreground hover:text-foreground" aria-label="Close">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="p-5 space-y-4">
+                <div className="grid grid-cols-3 gap-3 rounded border border-border bg-muted/30 p-3 text-xs">
+                  <div><p className="text-muted-foreground">Bill total</p><p className="font-semibold tabular-nums">{money(payingOrder.billing?.total)}</p></div>
+                  <div><p className="text-muted-foreground">Paid</p><p className="font-semibold tabular-nums">{money(payingOrder.billing?.paid)}</p></div>
+                  <div><p className="text-muted-foreground">Balance due</p><p className="font-semibold tabular-nums">{money(payingOrder.billing?.balance_due)}</p></div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-medium">Amount *</Label>
+                    <Input type="number" min="0" step="0.01" className="h-9 text-sm" value={payForm.amount}
+                      onChange={(e) => setPayForm({ ...payForm, amount: e.target.value })} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-medium">Payment date</Label>
+                    <Input type="date" className="h-9 text-sm" value={payForm.payment_date}
+                      onChange={(e) => setPayForm({ ...payForm, payment_date: e.target.value })} />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-medium">Method</Label>
+                    <Select value={payForm.method} onValueChange={(v) => setPayForm({ ...payForm, method: v })}>
+                      <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+                      <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
+                        {[["bank_transfer", "Bank transfer"], ["cheque", "Cheque"], ["upi", "UPI"], ["card", "Card"], ["cash", "Cash"], ["other", "Other"]].map(([v, l]) => (
+                          <SelectItem key={v} value={v} className="text-sm text-foreground hover:bg-muted focus:bg-muted">{l}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-medium">Reference</Label>
+                    <Input className="h-9 text-sm" placeholder="Txn / cheque no." value={payForm.reference}
+                      onChange={(e) => setPayForm({ ...payForm, reference: e.target.value })} />
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Recorded in Accounting as Debit 2010 Accounts Payable / Credit 1010 Bank, and shown under Accounts Payable.
+                </p>
+              </div>
+              <div className="flex gap-2 p-5 pt-0">
+                <Button type="button" variant="outline" className="flex-1 h-9" onClick={() => setPayingOrder(null)}>Cancel</Button>
+                <Button type="submit" className="flex-1 h-9" disabled={payBillMutation.isPending}>
+                  {payBillMutation.isPending ? "Paying..." : `Pay ${money(payForm.amount)}`}
+                </Button>
+              </div>
+            </motion.form>
           </div>
         )}
       </AnimatePresence>

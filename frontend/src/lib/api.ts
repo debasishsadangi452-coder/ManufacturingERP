@@ -192,6 +192,9 @@ export const createVendor = (data: any) => api.post('/api/procurement/vendors/',
 export const getPurchaseOrders = () => api.get('/api/procurement/purchase-orders/');
 export const createPurchaseOrder = (data: any) => api.post('/api/procurement/purchase-orders/', data);
 export const approvePurchaseOrder = (id: number) => api.patch(`/api/procurement/purchase-orders/${id}/`, { status: 'ordered' });
+// Pay the order's vendor bill (admins). Posts Dr Accounts Payable / Cr Bank in Accounting.
+export const payPurchaseOrderBill = (id: number, data: { amount?: string; method?: string; reference?: string; payment_date?: string }) =>
+    api.post(`/api/procurement/purchase-orders/${id}/pay_bill/`, data);
 export const updatePurchaseOrder = (id: number, data: any) => api.patch(`/api/procurement/purchase-orders/${id}/`, data);
 // Places several orders as ONE action, so the server can group them into a
 // single email per vendor. Per-order PATCHes cannot do that — each is blind to
