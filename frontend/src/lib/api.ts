@@ -387,13 +387,22 @@ export const getOperationalCosts = () => api.get('/api/finance/operational-costs
 
 // QuickBooks Sandbox Integration
 export const getQuickBooksStatus = () => api.get('/api/quickbooks/status/');
-export const connectQuickBooks = (returnPath?: '/settings' | '/onboarding') =>
+export const connectQuickBooks = (returnPath?: '/settings' | '/onboarding' | '/accounting') =>
     api.get('/api/quickbooks/connect/', { params: returnPath ? { return_path: returnPath } : undefined });
 export const disconnectQuickBooks = () => api.post('/api/quickbooks/disconnect/');
 export const syncQuickBooks = (sync_type: 'all' | 'company' | 'customers' | 'vendors' | 'items' | 'sales' | 'estimates' | 'invoices' | 'payments' | 'procurement' | 'purchase_orders' | 'bills' = 'all') =>
     api.post('/api/quickbooks/sync/', { sync_type });
 // Level 1 push: mirror ERP records into QuickBooks
 export const pushAllToQuickBooks = () => api.post('/api/quickbooks/push-all/');
+// Accounting > QuickBooks tab (QuickBooks is the main set of books)
+export const getQuickBooksOverview = () => api.get('/api/quickbooks/overview/');
+export const getQuickBooksAccounts = () => api.get('/api/quickbooks/accounts/');
+export const getQuickBooksAccountMappings = () => api.get('/api/quickbooks/account-mappings/');
+export const setQuickBooksAccountMapping = (data: {
+    account: number; quickbooks_account_id: string; quickbooks_account_name?: string; quickbooks_account_type?: string;
+}) => api.post('/api/quickbooks/account-mappings/', data);
+export const autoMapQuickBooksAccounts = () => api.post('/api/quickbooks/account-mappings/auto/');
+export const retryQuickBooksErrors = () => api.post('/api/quickbooks/retry-errors/');
 export const pushToQuickBooks = (entity_type: string, id: number) =>
     api.post('/api/quickbooks/push/', { entity_type, id });
 

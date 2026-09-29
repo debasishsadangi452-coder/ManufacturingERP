@@ -157,3 +157,18 @@ This needs the backend follow-up (`/api/accounting/auto-posting/`). `npm run bui
   - **Admins** get **Pay** buttons (in the table and in the details view). They open a dialog with amount (defaults to the balance), date, method and reference. After paying, the order refreshes and a toast confirms that Accounting was updated.
   - Other users see the status only, with a note that Admin or Finance makes payments.
 - `lib/api.ts`: `payPurchaseOrderBill`.
+
+## Follow-up: Accounting → QuickBooks tab
+
+- New `components/accounting/QuickBooksTab.tsx`, shown as **Accounting → QuickBooks**. It has:
+  - connect and disconnect;
+  - **Send everything to QuickBooks**;
+  - sync status per record type (in the ERP, in QuickBooks, waiting);
+  - a table showing how each kind of activity reaches QuickBooks;
+  - a list of records that weren't sent, with **Retry all**;
+  - **Account mapping**, with auto-map and a QuickBooks account chooser per ERP account;
+  - **Import from QuickBooks**;
+  - sync history.
+- `/accounting?tab=quickbooks` opens the tab. Returning from the QuickBooks connection lands there and then continues to the QuickBooks onboarding wizard, as before.
+- **Settings → QuickBooks** now only points to Accounting → QuickBooks.
+- `lib/api.ts`: overview, accounts, account-mapping, auto-map and retry functions. `connectQuickBooks` accepts `/accounting`.

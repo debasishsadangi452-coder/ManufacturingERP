@@ -48,6 +48,7 @@ import {
   UserCheck,
   CreditCard,
   AlertTriangle,
+  Cloud,
   History,
   Receipt,
   Upload,
@@ -62,6 +63,7 @@ import TaxesTab from "@/components/accounting/TaxesTab";
 import JournalsTab from "@/components/accounting/JournalsTab";
 import { PeriodClosingTab } from "@/components/accounting/PeriodClosingTab";
 import { FinancialReportsTab } from "@/components/accounting/FinancialReportsTab";
+import { QuickBooksTab } from "@/components/accounting/QuickBooksTab";
 import { AccountingDashboardTab } from "@/components/accounting/AccountingDashboardTab";
 import { DatabaseArchitectureTab } from "@/components/accounting/DatabaseArchitectureTab";
 import { APIArchitectureTab } from "@/components/accounting/APIArchitectureTab";
@@ -166,7 +168,7 @@ import {
   getVendors,
 } from "@/lib/api";
 
-type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "payables" | "sales" | "purchases" | "inventory" | "manufacturing" | "expenses" | "banking" | "payments" | "taxes" | "reports" | "database_architecture" | "api_architecture" | "ui_architecture" | "roles_permissions" | "settings";
+type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "payables" | "sales" | "purchases" | "inventory" | "manufacturing" | "expenses" | "banking" | "payments" | "taxes" | "reports" | "database_architecture" | "api_architecture" | "ui_architecture" | "roles_permissions" | "quickbooks" | "settings";
 
 const CATEGORY_COLORS: Record<string, string> = {
   asset: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
@@ -198,7 +200,23 @@ const AUTO_POST_RULES = [
 
 export default function Accounting() {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<Tab>("overview");
+  const [activeTab, setActiveTab] = useState<Tab>(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("quickbooks")) return "quickbooks";
+    return (params.get("tab") as Tab) || "overview";
+  });
+
+  // Returning from the QuickBooks connection flow (Connect in the QuickBooks tab).
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get("quickbooks");
+    if (result === "connected") {
+      toast.success("QuickBooks connected");
+      const timer = setTimeout(() => { window.location.href = "/quickbooks-onboarding"; }, 500);
+      return () => clearTimeout(timer);
+    }
+    if (result === "error") toast.error("QuickBooks connection failed");
+  }, []);
   const [loading, setLoading] = useState(true);
 
   // Summary State
@@ -2270,6 +2288,7 @@ export default function Accounting() {
             { id: "api_architecture", label: "API Architecture", icon: Network },
             { id: "ui_architecture", label: "UI Architecture", icon: Compass },
             { id: "roles_permissions", label: "Roles & Permissions", icon: ShieldCheck },
+            { id: "quickbooks", label: "QuickBooks", icon: Cloud },
             { id: "settings", label: "Accounting Settings", icon: Sliders },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -6719,6 +6738,9 @@ export default function Accounting() {
             onNavigateTab={(tabId) => setActiveTab(tabId as Tab)}
           />
         )}
+
+        {/* QUICKBOOKS (main books): connection, sync, account mapping, errors */}
+        {activeTab === "quickbooks" && <QuickBooksTab />}
 
         {/* TAB 23: ROLES & PERMISSIONS (BLUEPRINT SECTION #27) */}
         {activeTab === "roles_permissions" && (
