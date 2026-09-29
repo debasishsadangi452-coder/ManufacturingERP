@@ -116,3 +116,21 @@ This needs the backend follow-up (`/api/accounting/auto-posting/`). `npm run bui
   - **Two branch type errors:** a `BankAccount` type that isn't exported, and a `reversal_entry` field missing from the type. Both are fixed. The frontend is back to the 12 old type errors in other pages, and `npm run build` passes.
 - The auto-posting rules table notes that production is posted through Manufacturing-to-Accounting.
 - `seo/crawlable-landing-pages` is still left out, because it isn't an accounting branch.
+
+---
+
+# Third merge: Accounting Blueprints #26–#27 (2026-09-29)
+
+**Rollback point:** local tag `pre-accounting-merge-3`.
+
+- #22–#25 (Financial Reports and three more) were already merged into `main` on 2026-09-28, outside this session. Only #26 (UI architecture) and #27 (roles and permissions) were new.
+- **Backend:**
+  - Adds `accounting/ui_architecture.py`, `roles_permissions.py` and `permissions.py`, plus two read-only endpoints for Finance and Admin: `/api/accounting/ui-architecture/` and `/api/accounting/roles-permissions/`.
+  - The new permission classes are **not** applied to any existing endpoint, so nobody's access changes.
+  - There are no migrations.
+  - The one conflict was in `views.py`, where both sides appended a section at the end. Both are kept.
+- **Frontend:**
+  - Adds `RolesPermissionsTab` and `UIArchitectureTab`. It merged cleanly.
+  - Fixed a bug from the #22 merge: `FinancialReportsTab` called `getAccountingPeriods(fyId)` with a bare ID, so the period picker loaded every period rather than the chosen year's. It now passes `{ fiscal_year: fyId }`.
+  - The frontend is back to the 12 old type errors, and `npm run build` passes.
+- **`seo/crawlable-landing-pages` was not merged, on purpose.** Its only commit (`6e2746a`) is identical (same patch-id) to `d67397e`, which is already on `main`, and `main` has four follow-up commits improving those pages since. Merging would add nothing and would risk the old version overwriting the newer pages during conflict resolution. It is safe to delete on GitHub.

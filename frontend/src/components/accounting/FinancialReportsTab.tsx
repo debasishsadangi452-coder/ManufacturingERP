@@ -137,7 +137,7 @@ export const FinancialReportsTab: React.FC<FinancialReportsTabProps> = ({
 
   const loadPeriods = async (fyId: number) => {
     try {
-      const res = await getAccountingPeriods(fyId);
+      const res = await getAccountingPeriods({ fiscal_year: fyId });
       const pers = res.data?.results || res.data || [];
       setPeriods(pers);
     } catch (err: any) {
