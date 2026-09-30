@@ -2512,6 +2512,111 @@ export const getRolesPermissionsHealth = () =>
 export const runRolesPermissionsVerification = () =>
   api.post<RolesHealthResponse>('/api/accounting/roles-permissions/verify/');
 
+// ==========================================
+// Blueprint Section #28: Approval Workflow
+// ==========================================
 
+export interface ApprovalPolicy {
+  id: number;
+  module: string;
+  module_display: string;
+  standard_threshold: number;
+  high_value_threshold: number;
+  approver_role: string;
+  high_value_approver_role: string;
+  enforce_segregation_of_duties: boolean;
+  allow_emergency_override: boolean;
+  is_active: boolean;
+}
 
+export interface ApprovalQueueItem {
+  id: number;
+  document_type: string;
+  document_number: string;
+  title: string;
+  amount: number;
+  status: string;
+  routing_tier: 'standard' | 'high_value' | 'auto';
+  required_role: string;
+  requester: string;
+  submitted_at: string;
+  days_waiting: number;
+  can_approve: boolean;
+  segregation_blocked: boolean;
+  explanation?: string;
+  category?: string;
+}
 
+export interface ApprovalSummaryMetrics {
+  pending_count: number;
+  pending_amount: number;
+  high_value_count: number;
+  approved_last_30d: number;
+  rejected_last_30d: number;
+  emergency_overrides_last_30d: number;
+  thresholds: any[];
+}
+
+export interface ApprovalAuditRecord {
+  id: number;
+  document_type: string;
+  document_id: string;
+  document_number: string;
+  amount: number;
+  action: string;
+  actor: string;
+  actor_role: string;
+  rejection_reason?: string;
+  emergency_reason?: string;
+  notes?: string;
+  routing_tier: string;
+  timestamp: string;
+}
+
+export const getApprovalQueue = (module?: string) =>
+  api.get<ApprovalQueueItem[]>(`/api/accounting/approval-workflow/queue/${module ? `?module=${module}` : ''}`);
+
+export const getApprovalPolicies = () =>
+  api.get<ApprovalPolicy[]>('/api/accounting/approval-workflow/policies/');
+
+export const updateApprovalPolicy = (policyData: Partial<ApprovalPolicy>) =>
+  api.post<ApprovalPolicy>('/api/accounting/approval-workflow/policies/', policyData);
+
+export const submitForApproval = (document_type: string, document_id: number | string, notes?: string) =>
+  api.post<{ status: string; routing_tier: string }>('/api/accounting/approval-workflow/submit/', {
+    document_type,
+    document_id,
+    notes,
+  });
+
+export const approveApprovalItem = (document_type: string, document_id: number | string, notes?: string) =>
+  api.post<{ status: string; approved_at: string }>('/api/accounting/approval-workflow/approve/', {
+    document_type,
+    document_id,
+    notes,
+  });
+
+export const rejectApprovalItem = (document_type: string, document_id: number | string, reason: string) =>
+  api.post<{ status: string; rejection_reason: string }>('/api/accounting/approval-workflow/reject/', {
+    document_type,
+    document_id,
+    reason,
+  });
+
+export const emergencyOverridePosting = (document_type: string, document_id: number | string, emergency_reason: string) =>
+  api.post<{ status: string; is_emergency: boolean }>('/api/accounting/approval-workflow/emergency-override/', {
+    document_type,
+    document_id,
+    emergency_reason,
+  });
+
+export const getApprovalAuditHistory = (document_type?: string, document_id?: string) => {
+  const params = new URLSearchParams();
+  if (document_type) params.append('document_type', document_type);
+  if (document_id) params.append('document_id', document_id);
+  const query = params.toString() ? `?${params.toString()}` : '';
+  return api.get<ApprovalAuditRecord[]>(`/api/accounting/approval-workflow/history/${query}`);
+};
+
+export const getApprovalSummaryMetrics = () =>
+  api.get<ApprovalSummaryMetrics>('/api/accounting/approval-workflow/summary/');
