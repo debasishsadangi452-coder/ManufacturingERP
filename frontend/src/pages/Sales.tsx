@@ -496,17 +496,21 @@ const Sales = () => {
                                    {fulfillingOrderId === o.id ? "Shipping..." : "Initialize Shipment"}
                                  </Button>
                                )}
-                               {o.status === 'delivered' && (
-                                 invoices.some((inv: any) => inv.sales_order === o.id && inv.status !== 'cancelled') ? (
-                                   <Badge variant="glass" className="text-emerald-500 border-emerald-500/20 font-semibold text-[9px] h-5 uppercase">Invoiced</Badge>
+                               {o.status === 'delivered' && (() => {
+                                 const inv = invoices.find((i: any) => i.sales_order === o.id && i.status !== 'cancelled');
+                                 return inv ? (
+                                   <button type="button" onClick={() => setActiveTab('billing')} title="Open in Invoices"
+                                     className="inline-flex items-center rounded-md border border-emerald-500/30 bg-emerald-500/5 px-2 py-1 text-[10px] font-semibold uppercase text-emerald-600 hover:bg-emerald-500/10">
+                                     INV-{inv.id} · {inv.status}{inv.status !== 'paid' && inv.balance_due != null ? ` · $${Number(inv.balance_due).toLocaleString()} due` : ""}
+                                   </button>
                                  ) : (
                                    <Button size="sm" className="h-8 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-[9px] uppercase tracking-widest"
                                      disabled={generateInvoiceMutation.isPending}
                                      onClick={() => generateInvoiceMutation.mutate(o.id)}>
                                      Generate Invoice
                                    </Button>
-                                 )
-                               )}
+                                 );
+                               })()}
                             </td>
                           </tr>
                         ))}

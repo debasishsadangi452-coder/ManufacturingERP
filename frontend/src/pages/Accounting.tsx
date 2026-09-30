@@ -4362,6 +4362,9 @@ export default function Accounting() {
                           <TableRow key={inv.id} className="hover:bg-muted/30">
                             <TableCell className="font-mono text-xs font-semibold text-primary">
                               {inv.invoice_number}
+                              {inv.sales_order_number && (
+                                <p className="text-[10px] font-normal text-muted-foreground">{inv.sales_order_number}</p>
+                              )}
                             </TableCell>
                             <TableCell className="font-medium text-xs text-foreground">
                               {inv.customer_name}
