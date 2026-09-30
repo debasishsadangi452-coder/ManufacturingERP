@@ -190,3 +190,8 @@ This needs the backend follow-up (`/api/accounting/auto-posting/`). `npm run bui
   - Two type errors from the branch in the Manufacturing module's `mfgOrders?.results` fallback.
   - The frontend is back to the 12 old type errors, and `npm run build` passes.
 - **Note:** following the branch's design, the hub has no cards for **ERP Context**, **Database Architecture**, **API Architecture** or **UI Architecture**. Their screens are still in the code but can't be opened.
+
+## Fix: "Send everything to QuickBooks" (production CORS error)
+
+- The backend now runs "Send everything" and "Import" in the background. The QuickBooks tab shows that a job has started, refreshes every 4 seconds while it runs ("Sending… N processed"), disables both buttons until it finishes, and then shows the result. "Retry all" reports how many failed records remain.
+- `lib/api.ts`: `syncQuickBooks(type, background)`; the onboarding pages still call it without `background`.

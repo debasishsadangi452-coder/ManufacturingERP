@@ -67,6 +67,42 @@ export function QuickBooksTab() {
 
   useEffect(() => { load(); }, []);
 
+  // "Send everything" and "Import" run in the background on the server; while
+  // one is running, refresh every few seconds and report when it finishes.
+  const runningJob = (overview?.recent_sync_runs || []).find((r: any) => r.status === "running");
+  const [watchedRunId, setWatchedRunId] = useState<number | null>(null);
+  useEffect(() => {
+    if (!runningJob) return;
+    const timer = setTimeout(load, 4000);
+    return () => clearTimeout(timer);
+  }, [overview]);
+  useEffect(() => {
+    if (!watchedRunId || !overview) return;
+    const run = (overview.recent_sync_runs || []).find((r: any) => r.id === watchedRunId);
+    if (!run || run.status === "running") return;
+    setWatchedRunId(null);
+    const label = run.sync_type === "push_all" ? "Send to QuickBooks" : "Import from QuickBooks";
+    if (run.status === "success") {
+      toast.success(`${label} finished: ${run.records_created} created, ${run.records_updated} updated`);
+    } else {
+      toast.error(`${label} finished with problems`, { description: run.error_message || "See the Not sent list." });
+    }
+  }, [overview, watchedRunId]);
+
+  const startJob = async (key: string, fn: () => Promise<any>, label: string) => {
+    setBusy(key);
+    try {
+      const res = await fn();
+      setWatchedRunId(res.data?.id ?? null);
+      toast.info(`${label} started`, { description: "Running in the background — progress shows in Sync history." });
+      await load();
+    } catch (e: any) {
+      toast.error(`Could not start: ${label}`, { description: errText(e) });
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const run = async (key: string, fn: () => Promise<any>, success: (res: any) => string) => {
     setBusy(key);
     try {
@@ -185,10 +221,12 @@ export function QuickBooksTab() {
                 New records are sent automatically. Use “Send everything” to catch up on anything not yet in QuickBooks.
               </CardDescription>
             </div>
-            <Button className="gap-1.5" disabled={!connected || busy !== null}
-              onClick={() => run("push", pushAllToQuickBooks, (res) =>
-                `Sent to QuickBooks: ${res.data.records_created} created, ${res.data.records_updated} updated`)}>
-              <CloudUpload className="h-4 w-4" /> {busy === "push" ? "Sending…" : `Send everything to QuickBooks${pendingTotal ? ` (${pendingTotal})` : ""}`}
+            <Button className="gap-1.5" disabled={!connected || busy !== null || !!runningJob}
+              onClick={() => startJob("push", pushAllToQuickBooks, "Send to QuickBooks")}>
+              <CloudUpload className="h-4 w-4" />
+              {runningJob?.sync_type === "push_all"
+                ? `Sending… ${runningJob.records_seen} processed`
+                : `Send everything to QuickBooks${pendingTotal ? ` (${pendingTotal})` : ""}`}
             </Button>
           </div>
         </CardHeader>
@@ -250,7 +288,7 @@ export function QuickBooksTab() {
             </div>
             <Button variant="outline" className="gap-1.5" disabled={!connected || busy !== null || !overview.error_count}
               onClick={() => run("retry", retryQuickBooksErrors, (res) =>
-                `Retried: ${res.data.fixed} sent, ${res.data.failed} still failing${res.data.skipped ? `, ${res.data.skipped} no longer exist` : ""}`)}>
+                `Retried: ${res.data.fixed} sent, ${res.data.failed} still failing${res.data.skipped ? `, ${res.data.skipped} no longer exist` : ""}${res.data.remaining ? ` — ${res.data.remaining} left, click again` : ""}`)}>
               <RefreshCw className="h-4 w-4" /> {busy === "retry" ? "Retrying…" : "Retry all"}
             </Button>
           </div>
@@ -367,10 +405,9 @@ export function QuickBooksTab() {
               {IMPORT_OPTIONS.map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Button variant="outline" className="gap-1.5" disabled={!connected || busy !== null}
-            onClick={() => run("import", () => syncQuickBooks(importType as any), (res) =>
-              `Imported from QuickBooks: ${res.data.records_created} new, ${res.data.records_updated} updated`)}>
-            <Download className="h-4 w-4" /> {busy === "import" ? "Importing…" : "Import"}
+          <Button variant="outline" className="gap-1.5" disabled={!connected || busy !== null || !!runningJob}
+            onClick={() => startJob("import", () => syncQuickBooks(importType as any, true), "Import from QuickBooks")}>
+            <Download className="h-4 w-4" /> {runningJob && runningJob.sync_type !== "push_all" ? "Importing…" : "Import"}
           </Button>
         </CardContent>
       </Card>
