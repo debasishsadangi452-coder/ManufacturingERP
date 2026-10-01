@@ -58,7 +58,7 @@ interface Item {
   id: number;
   name: string;
   unit: string;
-  category: "raw_material" | "finished_good";
+  category: "raw_material" | "intermediate" | "finished_good";
   quickbooks_id?: string;
   quickbooks_last_synced_at?: string | null;
   quickbooks_item_type?: string;
@@ -520,7 +520,7 @@ export default function Inventory() {
         {activeView === "items" && (
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl">
-              {["All", "raw_material", "finished_good"].map((cat) => (
+              {["All", "raw_material", "intermediate", "finished_good"].map((cat) => (
                 <button
                   key={cat}
                   onClick={() => setSelectedCategory(cat)}
@@ -531,7 +531,7 @@ export default function Inventory() {
                       : "text-slate-500 dark:text-slate-400 hover:text-slate-700"
                   )}
                 >
-                  {cat === "All" ? "All Types" : cat === "raw_material" ? "Raw Material" : "Finished Good"}
+                  {cat === "All" ? "All Types" : cat === "raw_material" ? "Raw Material" : cat === "intermediate" ? "Intermediate" : "Finished Good"}
                 </button>
               ))}
             </div>
@@ -1151,6 +1151,7 @@ export default function Inventory() {
                         </SelectTrigger>
                         <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
                           <SelectItem value="raw_material" className="text-xs font-bold uppercase text-foreground hover:bg-muted focus:bg-muted">Raw Material</SelectItem>
+                          <SelectItem value="intermediate" className="text-xs font-bold uppercase text-foreground hover:bg-muted focus:bg-muted">Intermediate</SelectItem>
                           <SelectItem value="finished_good" className="text-xs font-bold uppercase text-foreground hover:bg-muted focus:bg-muted">Finished Good</SelectItem>
                         </SelectContent>
                       </Select>
@@ -1175,7 +1176,7 @@ export default function Inventory() {
                         onChange={(e) => setNewItem({ ...newItem, sku: e.target.value })}
                       />
                     </div>
-                    <div className="space-y-2">
+                    {newItem.category !== "intermediate" && <div className="space-y-2">
                       <Label className="text-xs font-medium text-muted-foreground text-slate-500">
                         {newItem.category === "raw_material" ? "Purchase Cost" : "Selling Price"}
                       </Label>
@@ -1193,13 +1194,15 @@ export default function Inventory() {
                           })
                         }
                       />
-                    </div>
+                    </div>}
                   </div>
 
                   <div className="rounded-xl border border-blue-100 dark:border-blue-900/40 bg-blue-50/60 dark:bg-blue-900/10 px-4 py-3">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300">
                       {newItem.category === "raw_material"
                         ? "Raw materials sync to QuickBooks as Inventory items and are purchase-only through vendors."
+                        : newItem.category === "intermediate"
+                        ? "Intermediates are made by one recipe and used by another. They are neither bought nor sold; their cost comes from their recipe."
                         : "Finished goods are sales items and cannot be added to vendor purchase orders."}
                     </p>
                   </div>

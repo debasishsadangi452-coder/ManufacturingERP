@@ -1040,17 +1040,19 @@ export default function Production() {
               </div>
               <div className="p-8 space-y-5">
                 <div className="space-y-2">
-                  <Label className="text-sm font-medium text-foreground">Base Product (Finished Good)</Label>
+                  <Label className="text-sm font-medium text-foreground">Product (Finished Good or Intermediate)</Label>
                   <Select onValueChange={(v) => setNewRecipe({ ...newRecipe, product: v })}>
                     <SelectTrigger className="h-10 bg-background border-border text-foreground">
-                      <SelectValue placeholder="Select finished good..." />
+                      <SelectValue placeholder="Select product..." />
                     </SelectTrigger>
                     <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
                       {items.filter((i: any) => {
-                        if (i.category !== "finished_good") return false;
+                        if (i.category !== "finished_good" && i.category !== "intermediate") return false;
                         return !recipes.some((r: any) => r.product === i.id);
                       }).map((item: any) => (
-                        <SelectItem key={item.id} value={item.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">{item.name}</SelectItem>
+                        <SelectItem key={item.id} value={item.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">
+                          {item.name}{item.category === "intermediate" ? " (intermediate)" : ""}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -1175,14 +1177,16 @@ export default function Production() {
               }}>
                 <div className="p-8 space-y-5">
                   <div className="space-y-2">
-                    <Label className="text-sm font-medium text-foreground">Raw Material</Label>
+                    <Label className="text-sm font-medium text-foreground">Raw Material or Intermediate</Label>
                     <Select name="item" required>
                       <SelectTrigger className="h-10 bg-background border-border text-foreground">
                         <SelectValue placeholder="Select material..." />
                       </SelectTrigger>
                       <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
-                        {items.filter((i: any) => i.category === 'raw_material').map((item: any) => (
-                          <SelectItem key={item.id} value={item.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">{item.name}</SelectItem>
+                        {items.filter((i: any) => i.category === 'raw_material' || i.category === 'intermediate').map((item: any) => (
+                          <SelectItem key={item.id} value={item.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">
+                            {item.name}{item.category === 'intermediate' ? ' (intermediate)' : ''}
+                          </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
