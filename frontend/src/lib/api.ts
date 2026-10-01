@@ -169,7 +169,10 @@ export const removeBOMLine = (bomId: number, lineId: number) =>
 // Production
 export const getRecipes = () => api.get('/api/production/recipes/');
 export const createRecipe = (data: { product: number }) => api.post('/api/production/recipes/', data);
-export const updateRecipe = (id: number, data: any) => api.patch(`/api/production/recipes/${id}/`);
+export const updateRecipe = (id: number, data: any) => api.patch(`/api/production/recipes/${id}/`, data);
+// Stock check for one run of a recipe, incl. intermediates to produce first.
+export const getRecipeMaterialCheck = (id: number, quantity: number) =>
+    api.get(`/api/production/recipes/${id}/material_check/`, { params: { quantity } });
 export const deleteRecipe = (id: number) => api.delete(`/api/production/recipes/${id}/`);
 export const addRecipeIngredient = (data: { recipe: number; item: number; quantity: number }) =>
     api.post('/api/production/recipe-ingredients/', data);

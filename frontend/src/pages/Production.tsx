@@ -58,7 +58,9 @@ import {
   getEquipment,
   getSalesOrders,
   getStock,
-  getProductionRequests
+  getProductionRequests,
+  updateRecipe,
+  getRecipeMaterialCheck
 } from "@/lib/api";
 import { format, addHours, startOfDay, parseISO, isSameDay, addDays, subDays } from "date-fns";
 
@@ -212,6 +214,25 @@ export default function Production() {
       const data = err.response?.data;
       const msg = data?.line?.[0] || data?.detail || data?.non_field_errors?.[0] || "Check the form and try again.";
       toast.error("Failed to create order", { description: msg });
+    }
+  });
+
+  // Stock check for the batch being planned: warns when an intermediate (e.g.
+  // baked cookies) must be produced before this run can go ahead.
+  const { data: materialCheck } = useQuery({
+    queryKey: ['recipe-material-check', newOrder.recipe, newOrder.quantity],
+    queryFn: async () => (await getRecipeMaterialCheck(parseInt(newOrder.recipe), newOrder.quantity)).data,
+    enabled: showAddOrderModal && !!newOrder.recipe && newOrder.quantity > 0,
+  });
+
+  const setDefaultLineMutation = useMutation({
+    mutationFn: ({ id, line }: { id: number; line: number | null }) => updateRecipe(id, { default_line: line }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['recipes'] });
+      toast.success("Default line saved", { description: "New batches of this product are assigned to it automatically." });
+    },
+    onError: (err: any) => {
+      toast.error("Could not save the default line", { description: err.response?.data?.default_line?.[0] || "Try again." });
     }
   });
 
@@ -725,6 +746,23 @@ export default function Production() {
                           )}
                         </div>
                       </div>
+                      <div className="mt-4 space-y-1.5">
+                        <h4 className="text-xs font-medium text-muted-foreground">Default production line</h4>
+                        <Select
+                          value={recipe.default_line ? recipe.default_line.toString() : "none"}
+                          onValueChange={(v) => setDefaultLineMutation.mutate({ id: recipe.id, line: v === "none" ? null : parseInt(v) })}
+                        >
+                          <SelectTrigger className="h-9 bg-background border-border text-foreground text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
+                            <SelectItem value="none" className="text-xs text-foreground">None (choose per batch)</SelectItem>
+                            {lines.map((l: any) => (
+                              <SelectItem key={l.id} value={l.id.toString()} className="text-xs text-foreground">{l.name}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
                     </CardContent>
                     <CardFooter className="p-4 bg-slate-50/50 dark:bg-slate-900/50 border-t border-blue-50 dark:border-blue-900/10 gap-2">
                       <Button
@@ -861,6 +899,16 @@ export default function Production() {
                           {order.start_time ? format(parseISO(order.start_time), "MMM dd, HH:mm") : 'Not scheduled'}
                         </span>
                       </div>
+
+                      {order.intermediate_warnings?.length > 0 && (
+                        <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 space-y-1">
+                          {order.intermediate_warnings.map((w: string, i: number) => (
+                            <p key={i} className="flex gap-1.5 text-[11px] leading-snug text-amber-700 dark:text-amber-400">
+                              <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" /> {w}
+                            </p>
+                          ))}
+                        </div>
+                      )}
                     </CardContent>
                     <CardFooter className="p-4 bg-slate-50/50 dark:bg-slate-900/50 border-t border-blue-50 dark:border-blue-900/10 gap-2">
                       {order.status === 'scheduled' && (
@@ -937,7 +985,14 @@ export default function Production() {
               <div className="p-8 space-y-5">
                 <div className="space-y-2">
                   <Label className="text-sm font-medium text-foreground">Formula / Recipe</Label>
-                  <Select onValueChange={(v) => setNewOrder({ ...newOrder, recipe: v })}>
+                  <Select
+                    value={newOrder.recipe}
+                    onValueChange={(v) => {
+                      // Preselect the recipe's predefined line (still changeable).
+                      const defaultLine = recipes.find((r: any) => r.id.toString() === v)?.default_line;
+                      setNewOrder({ ...newOrder, recipe: v, line: defaultLine ? defaultLine.toString() : newOrder.line });
+                    }}
+                  >
                     <SelectTrigger className="h-10 bg-background border-border text-foreground">
                       <SelectValue placeholder="Select a recipe..." />
                     </SelectTrigger>
@@ -952,7 +1007,7 @@ export default function Production() {
                 </div>
                 <div className="space-y-2">
                   <Label className="text-sm font-medium text-foreground">Production Line <span className="text-destructive">*</span></Label>
-                  <Select onValueChange={(v) => setNewOrder({ ...newOrder, line: v })}>
+                  <Select value={newOrder.line} onValueChange={(v) => setNewOrder({ ...newOrder, line: v })}>
                     <SelectTrigger className="h-10 bg-background border-border text-foreground">
                       <SelectValue placeholder="Select production line..." />
                     </SelectTrigger>
@@ -998,6 +1053,19 @@ export default function Production() {
                     </SelectContent>
                   </Select>
                 </div>
+                {materialCheck?.warnings?.length > 0 && (
+                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 space-y-1.5">
+                    <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+                      Not enough material for this batch yet. You can still create it; it can't be completed until the stock is there.
+                    </p>
+                    {materialCheck.warnings.map((w: string, i: number) => (
+                      <p key={i} className={cn("flex gap-1.5 text-xs leading-snug text-amber-700 dark:text-amber-400",
+                        materialCheck.intermediate_warnings?.includes(w) && "font-semibold")}>
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" /> {w}
+                      </p>
+                    ))}
+                  </div>
+                )}
               </div>
               <div className="p-6 border-t border-border flex gap-4">
                 <Button variant="outline" className="flex-1 h-10 rounded-xl" onClick={() => setShowAddOrderModal(false)}>Cancel</Button>
