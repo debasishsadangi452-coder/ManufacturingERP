@@ -201,7 +201,7 @@ export default function Production() {
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['production-orders'] });
       queryClient.invalidateQueries({ queryKey: ['inventory-requests'] });
-      toast.success("Production Order Created", { description: "Inventory requests auto-generated for any material shortages." });
+      toast.success("Production Order Created", { description: "Short raw materials were sent to Inventory as requests." });
       setShowAddOrderModal(false);
       // Snap the timeline to the order's date so the box is immediately visible
       if (variables.start_time) {
@@ -224,6 +224,12 @@ export default function Production() {
     queryFn: async () => (await getRecipeMaterialCheck(parseInt(newOrder.recipe), newOrder.quantity)).data,
     enabled: showAddOrderModal && !!newOrder.recipe && newOrder.quantity > 0,
   });
+
+  // Raw materials short for this batch: these become inventory requests when the
+  // order is created (intermediates are produced, never requested).
+  const rawShortCount = (materialCheck?.rows || []).filter(
+    (r: any) => r.short > 0 && r.category === "raw_material"
+  ).length;
 
   const setDefaultLineMutation = useMutation({
     mutationFn: ({ id, line }: { id: number; line: number | null }) => updateRecipe(id, { default_line: line }),
@@ -971,9 +977,9 @@ export default function Production() {
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="w-full max-w-lg bg-white dark:bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
+              className="w-full max-w-lg max-h-[85vh] flex flex-col bg-white dark:bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
             >
-              <div className="px-8 py-6 border-b border-border flex items-center justify-between">
+              <div className="px-8 py-5 border-b border-border flex items-center justify-between shrink-0">
                 <div>
                   <h3 className="text-lg font-bold text-foreground">New Production Batch</h3>
                   <p className="text-sm text-muted-foreground mt-1">Configure parameters for the production run</p>
@@ -982,7 +988,7 @@ export default function Production() {
                   <X className="h-4 w-4" />
                 </Button>
               </div>
-              <div className="p-8 space-y-5">
+              <div className="px-8 py-6 space-y-5 overflow-y-auto flex-1 min-h-0">
                 <div className="space-y-2">
                   <Label className="text-sm font-medium text-foreground">Formula / Recipe</Label>
                   <Select
@@ -1056,7 +1062,8 @@ export default function Production() {
                 {materialCheck?.warnings?.length > 0 && (
                   <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 space-y-1.5">
                     <p className="text-xs font-semibold text-amber-700 dark:text-amber-400">
-                      Not enough material for this batch yet. You can still create it; it can't be completed until the stock is there.
+                      Not enough material for this batch yet. Short raw materials are sent to Inventory as requests when
+                      you create the order; intermediates must be produced first.
                     </p>
                     {materialCheck.warnings.map((w: string, i: number) => (
                       <p key={i} className={cn("flex gap-1.5 text-xs leading-snug text-amber-700 dark:text-amber-400",
@@ -1067,10 +1074,10 @@ export default function Production() {
                   </div>
                 )}
               </div>
-              <div className="p-6 border-t border-border flex gap-4">
+              <div className="px-6 py-4 border-t border-border flex gap-4 shrink-0">
                 <Button variant="outline" className="flex-1 h-10 rounded-xl" onClick={() => setShowAddOrderModal(false)}>Cancel</Button>
                 <Button
-                  className="flex-1 h-10 rounded-xl bg-primary hover:bg-primary/90 text-white"
+                  className="flex-[2] h-10 rounded-xl bg-primary hover:bg-primary/90 text-white"
                   disabled={!newOrder.recipe || !newOrder.line || !newOrder.warehouse || createOrderMutation.isPending}
                   onClick={() => createOrderMutation.mutate({
                     recipe: parseInt(newOrder.recipe),
@@ -1081,7 +1088,9 @@ export default function Production() {
                   })}
                 >
                   {createOrderMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                  {createOrderMutation.isPending ? "Creating..." : "Create Batch"}
+                  {createOrderMutation.isPending
+                    ? "Creating..."
+                    : rawShortCount > 0 ? "Request Raw Materials & Create Order" : "Create Batch"}
                 </Button>
               </div>
             </motion.div>
