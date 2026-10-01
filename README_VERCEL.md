@@ -11,7 +11,7 @@ settings in the Vercel Dashboard:
   root `vercel.json` already does `cd frontend` for you. Setting Root Directory
   to `frontend` *and* keeping the root `vercel.json`'s `cd frontend` step would
   make the build look for `frontend/frontend` and fail, so don't do both.
-- **Build Command / Output Directory / Install Command**: leave these on
+- **Build Command / Output Directory / Install Comma nd**: leave these on
   "Override" using whatever `vercel.json` specifies — it already sets
   `buildCommand`, `installCommand`, and `outputDirectory: frontend/dist`.
 
