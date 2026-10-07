@@ -305,8 +305,13 @@ export default function QuickBooksOnboarding() {
       }),
     onSuccess: () => {
       setBOMLineData({ raw_material_id: "", quantity: 0, unit: "unit" });
+      setSelectedBOM(null);
       toast.success("Component added to BOM");
       queryClient.invalidateQueries({ queryKey: ["boms"] });
+    },
+    onError: (err: any) => {
+      const errorMsg = err?.response?.data?.error || "Failed to add component to BOM";
+      toast.error(String(errorMsg));
     },
   });
 
@@ -491,10 +496,15 @@ export default function QuickBooksOnboarding() {
     }
   };
 
-  // Use erp_classification (the onboarding decision) as the source of truth so
-  // out-of-scope items are excluded and finished/raw reflect what the user chose.
-  const finishedGoods = items.filter((i: any) => i.erp_classification === "finished_good");
-  const rawMaterials = items.filter((i: any) => i.erp_classification === "raw_material");
+  // TA-04: Two-Level BOM Architecture
+  // Eligible BOM parents: finished_good and semi_finished (SFG BOM & FG BOM)
+  const finishedGoods = items.filter(
+    (i: any) => i.erp_classification === "finished_good" || i.erp_classification === "semi_finished"
+  );
+  // Eligible BOM components: raw_material (including packaging/other materials) and semi_finished
+  const rawMaterials = items.filter(
+    (i: any) => i.erp_classification === "raw_material" || i.erp_classification === "semi_finished"
+  );
 
   if (onboardingLoading) {
     return (
@@ -882,7 +892,7 @@ export default function QuickBooksOnboarding() {
                     <div>
                       <CardTitle>Bill of Materials Setup</CardTitle>
                       <p className="text-sm text-muted-foreground mt-2">
-                        Define recipes for {finishedGoods.length} finished goods
+                        Define recipes for {finishedGoods.length} products (Finished Goods & Semi-Finished)
                       </p>
                     </div>
                     <Button
@@ -906,7 +916,12 @@ export default function QuickBooksOnboarding() {
                         className="border border-border rounded-lg p-4 space-y-3"
                       >
                         <div className="flex items-center justify-between">
-                          <h4 className="font-medium">{bom.finished_good_name}</h4>
+                          <div className="flex items-center gap-2">
+                            <h4 className="font-medium">{bom.finished_good_name}</h4>
+                            <Badge variant="outline" className="text-[10px]">
+                              {bom.finished_good_category === "semi_finished" ? "SFG (Level 1)" : "FG (Level 2)"}
+                            </Badge>
+                          </div>
                           {bom.lines.length > 0 && (
                             <CheckCircle2 className="h-5 w-5 text-emerald-600" />
                           )}
@@ -921,7 +936,12 @@ export default function QuickBooksOnboarding() {
                                 key={line.id}
                                 className="flex items-center justify-between text-xs bg-muted/50 p-2 rounded"
                               >
-                                <span>{line.quantity}x {line.raw_material_name}</span>
+                                <span className="flex items-center gap-1.5">
+                                  <span>{line.quantity}x {line.raw_material_name}</span>
+                                  <Badge variant="outline" className="text-[9px] px-1 py-0">
+                                    {line.raw_material_category === "semi_finished" ? "SFG" : "RM/Pack"}
+                                  </Badge>
+                                </span>
                                 <span className="text-muted-foreground">{line.unit}</span>
                               </div>
                             ))}
@@ -955,7 +975,7 @@ export default function QuickBooksOnboarding() {
                     </h3>
                     <div className="space-y-4 mb-6">
                       <div>
-                        <Label className="text-sm font-medium">Raw Material</Label>
+                        <Label className="text-sm font-medium">Component (Raw Material or SFG)</Label>
                         <Select
                           value={bomLineData.raw_material_id}
                           onValueChange={(val) =>
@@ -963,17 +983,18 @@ export default function QuickBooksOnboarding() {
                           }
                         >
                           <SelectTrigger className="h-9">
-                            <SelectValue placeholder="Select raw material" />
+                            <SelectValue placeholder="Select component" />
                           </SelectTrigger>
                           <SelectContent>
                             {rawMaterials
                               .filter(
                                 (m: any) =>
-                                  !selectedBOM.lines.some((l: any) => l.raw_material === m.id)
+                                  !selectedBOM.lines.some((l: any) => l.raw_material === m.id) &&
+                                  m.id !== selectedBOM.finished_good
                               )
                               .map((m: any) => (
                                 <SelectItem key={m.id} value={m.id.toString()}>
-                                  {m.name}
+                                  {m.name} {m.erp_classification === "semi_finished" ? "(SFG)" : "(RM/Pack)"}
                                 </SelectItem>
                               ))}
                           </SelectContent>
@@ -1033,17 +1054,17 @@ export default function QuickBooksOnboarding() {
                     <h3 className="text-lg font-semibold mb-4">Create New BOM</h3>
                     <div className="space-y-4 mb-6">
                       <div>
-                        <Label className="text-sm font-medium">Finished Good</Label>
+                        <Label className="text-sm font-medium">Parent Product (Finished Good or Semi-Finished)</Label>
                         <Select value={selectedFinishedGood} onValueChange={setSelectedFinishedGood}>
                           <SelectTrigger className="h-9">
-                            <SelectValue placeholder="Select finished good" />
+                            <SelectValue placeholder="Select finished good or semi-finished product" />
                           </SelectTrigger>
                           <SelectContent>
                             {finishedGoods
                               .filter((fg: any) => !boms.some((b: any) => b.finished_good === fg.id))
                               .map((fg: any) => (
                                 <SelectItem key={fg.id} value={fg.id.toString()}>
-                                  {fg.name}
+                                  {fg.name} ({fg.erp_classification === "semi_finished" ? "SFG - Level 1" : "FG - Level 2"})
                                 </SelectItem>
                               ))}
                           </SelectContent>

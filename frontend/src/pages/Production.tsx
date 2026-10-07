@@ -23,6 +23,11 @@ import {
   ShieldCheck,
   AlertTriangle,
   History,
+  Layers,
+  GitBranch,
+  Boxes,
+  RefreshCw,
+  ShoppingCart,
 } from "lucide-react";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
@@ -58,7 +63,11 @@ import {
   getEquipment,
   getSalesOrders,
   getStock,
-  getProductionRequests
+  getProductionRequests,
+  getProductionPlans,
+  convertProductionPlan,
+  getProductionPlanMRP,
+  createPurchaseRequisitionFromMRP,
 } from "@/lib/api";
 import { format, addHours, startOfDay, parseISO, isSameDay, addDays, subDays } from "date-fns";
 
@@ -103,6 +112,73 @@ export default function Production() {
     line: "",
     start_time: format(new Date(), "yyyy-MM-dd'T'HH:mm"),
   });
+
+  const [selectedPlanForMrp, setSelectedPlanForMrp] = useState<any>(null);
+  const [mrpData, setMrpData] = useState<any>(null);
+  const [mrpLoading, setMrpLoading] = useState<boolean>(false);
+  const [mrpViewMode, setMrpViewMode] = useState<"consolidated" | "tree">("consolidated");
+  const [selectedMrpWarehouse, setSelectedMrpWarehouse] = useState<string>("all");
+  const [creatingRequisition, setCreatingRequisition] = useState<boolean>(false);
+  const [createdRequisition, setCreatedRequisition] = useState<any>(null);
+
+  const openMrpModal = async (plan: any, warehouseId?: string) => {
+    setSelectedPlanForMrp(plan);
+    setMrpData(null);
+    setCreatedRequisition(null);
+    setCreatingRequisition(false);
+    setMrpLoading(true);
+    try {
+      const whParam = warehouseId !== undefined ? warehouseId : selectedMrpWarehouse;
+      const params = whParam && whParam !== "all" ? { warehouse: parseInt(whParam) } : undefined;
+      const res = await getProductionPlanMRP(plan.id, params);
+      setMrpData(res.data);
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || "Failed to calculate MRP for plan");
+    } finally {
+      setMrpLoading(false);
+    }
+  };
+
+  const handleGenerateRequisition = async () => {
+    if (!selectedPlanForMrp || !mrpData) return;
+    setCreatingRequisition(true);
+    try {
+      // Collect shortage items from raw materials or consolidated list
+      const candidateList = mrpData.raw_materials || mrpData.consolidated || [];
+      const shortageCandidates = candidateList
+        .filter((item: any) => item.shortage_quantity > 0)
+        .map((item: any) => ({
+          item_id: item.item_id,
+          required_quantity: item.required_quantity,
+          available_quantity: item.available_quantity,
+          shortage_quantity: item.shortage_quantity,
+          uom: item.unit || "unit",
+        }));
+
+      const payload: any = {
+        production_plan_id: selectedPlanForMrp.id,
+        items: shortageCandidates,
+      };
+      if (selectedMrpWarehouse && selectedMrpWarehouse !== "all") {
+        payload.warehouse_id = parseInt(selectedMrpWarehouse);
+      } else if (mrpData.warehouse_id) {
+        payload.warehouse_id = mrpData.warehouse_id;
+      }
+
+      const res = await createPurchaseRequisitionFromMRP(payload);
+      const reqData = res.data;
+      setCreatedRequisition(reqData.requisition);
+      if (reqData.created === false) {
+        toast.info(reqData.message || `Purchase Requisition ${reqData.requisition?.requisition_number} already exists for this plan.`);
+      } else {
+        toast.success(reqData.message || `Purchase Requisition ${reqData.requisition?.requisition_number} created successfully!`);
+      }
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || err.response?.data?.message || "Failed to create Purchase Requisition");
+    } finally {
+      setCreatingRequisition(false);
+    }
+  };
 
   const handleExport = () => {
     const rows = [
@@ -157,6 +233,32 @@ export default function Production() {
     queryFn: async () => (await getStock()).data,
     enabled: canModify,
   });
+
+  const { data: productionPlans = [], isLoading: plansLoading } = useQuery({
+    queryKey: ['production-plans'],
+    queryFn: async () => (await getProductionPlans()).data,
+  });
+
+  const [convertingPlanId, setConvertingPlanId] = useState<number | null>(null);
+
+  const convertPlanMutation = useMutation({
+    mutationFn: (planId: number) => convertProductionPlan(planId),
+    onMutate: (id: number) => setConvertingPlanId(id),
+    onSuccess: (res: any) => {
+      queryClient.invalidateQueries({ queryKey: ['production-plans'] });
+      queryClient.invalidateQueries({ queryKey: ['production-orders'] });
+      toast.success("Converted to Production Order", {
+        description: res?.data?.message || "Batch order scheduled from plan."
+      });
+      setActiveTab('schedule');
+    },
+    onError: (e: any) => {
+      const msg = e?.response?.data?.error || "Failed to convert plan to batch order.";
+      toast.error("Conversion Failed", { description: msg });
+    },
+    onSettled: () => setConvertingPlanId(null),
+  });
+
   const [searchParams] = useSearchParams();
   const orderId = searchParams.get('orderId');
   const selectedOrderId = orderId ? Number(orderId) : undefined;
@@ -399,6 +501,7 @@ export default function Production() {
             <div className="flex items-center bg-slate-100 dark:bg-slate-950 p-1 rounded-xl">
               {[
                 { id: 'schedule', label: 'Timeline', icon: Calendar },
+                { id: 'plans', label: 'Production Plans', icon: ClipboardList },
                 { id: 'recipes', label: 'Formulas', icon: FlaskConical },
                 { id: 'requests', label: 'Requests', icon: ClipboardList },
                 { id: 'lines', label: 'Capacity', icon: Factory },
@@ -622,7 +725,7 @@ export default function Production() {
                                     top: `${order.level * 80 + 20}px`
                                   }}
                                   onClick={() => setSelectedOrderToSchedule(order)}
-                                  title={`${order.recipe_name || 'Production Batch'} — ${order.quantity} U — ${format(start, 'HH:mm')} → ${format(addHours(start, durationHours), 'HH:mm')}`}
+                                  title={`${order.recipe_name || 'Production Batch'} — ${order.quantity} U${order.production_plan_number ? ` (Plan: ${order.production_plan_number})` : ''}${order.sales_order_number ? ` (Order: ${order.sales_order_number})` : ''} — ${format(start, 'HH:mm')} → ${format(addHours(start, durationHours), 'HH:mm')}`}
                                 >
                                   {isNarrow ? (
                                     <span className="text-[8px] font-black opacity-70 writing-mode-vertical rotate-0 text-center leading-tight">
@@ -635,7 +738,9 @@ export default function Production() {
                                           <span className="text-[11px] font-black uppercase truncate">
                                             {order.recipe_name || "Production Batch"}
                                           </span>
-                                          <span className="text-[9px] font-bold opacity-60 uppercase tracking-tighter">PRD-{order.id}</span>
+                                          <span className="text-[9px] font-bold opacity-60 uppercase tracking-tighter">
+                                            PRD-{order.id}{order.production_plan_number ? ` · ${order.production_plan_number}` : ''}{order.sales_order_number ? ` · ${order.sales_order_number}` : ''}
+                                          </span>
                                         </div>
                                         <Badge variant="glass" className="h-5 px-2 text-[9px] font-bold border-none bg-white/20 shrink-0">
                                           {order.quantity.toLocaleString()} U
@@ -683,6 +788,146 @@ export default function Production() {
                   </div>
                 </div>
               </div>
+            </motion.div>
+          )}
+
+          {activeTab === "plans" && (
+            <motion.div
+              key="plans-view"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              className="space-y-4"
+            >
+              <div className="flex justify-between items-center bg-white dark:bg-slate-900 p-4 rounded-2xl border border-blue-50 dark:border-blue-900/10 shadow-sm">
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white uppercase tracking-tight">Production Plan Orders</h3>
+                  <p className="text-xs text-muted-foreground">Formal planning bridge linking Customer Orders to Batch Production execution.</p>
+                </div>
+                <Badge variant="outline" className="text-xs font-mono px-3 py-1 bg-blue-50/50 dark:bg-blue-950/30 text-blue-600 border-blue-200">
+                  {productionPlans.length} Plans Active
+                </Badge>
+              </div>
+
+              <Card variant="glass" className="overflow-hidden border-none shadow-none">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50/50 dark:bg-slate-900/50 border-b border-blue-50 dark:border-blue-900/10">
+                        <th className="px-6 py-4 text-xs font-medium text-slate-400 uppercase tracking-wider">Plan Number</th>
+                        <th className="px-6 py-4 text-xs font-medium text-slate-400 uppercase tracking-wider">Customer Order</th>
+                        <th className="px-6 py-4 text-xs font-medium text-slate-400 uppercase tracking-wider">Customer</th>
+                        <th className="px-6 py-4 text-xs font-medium text-slate-400 uppercase tracking-wider">Product / Item</th>
+                        <th className="px-6 py-4 text-xs font-medium text-slate-400 uppercase tracking-wider">Planned Qty</th>
+                        <th className="px-6 py-4 text-xs font-medium text-slate-400 uppercase tracking-wider">Target Date</th>
+                        <th className="px-6 py-4 text-xs font-medium text-slate-400 uppercase tracking-wider">Status</th>
+                        <th className="px-6 py-4 text-xs font-medium text-slate-400 uppercase tracking-wider">Batch Reference</th>
+                        <th className="px-6 py-4 text-xs font-medium text-slate-400 text-right uppercase tracking-wider">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-blue-50 dark:divide-blue-900/10">
+                      {plansLoading ? (
+                        <tr>
+                          <td colSpan={9} className="py-12 text-center text-sm text-muted-foreground">
+                            <Loader2 className="h-6 w-6 animate-spin mx-auto mb-2 text-blue-600" />
+                            Loading Production Plans...
+                          </td>
+                        </tr>
+                      ) : productionPlans.length === 0 ? (
+                        <tr>
+                          <td colSpan={9} className="py-16 text-center text-sm text-slate-400">
+                            <ClipboardList className="h-10 w-10 mx-auto mb-3 text-slate-300 dark:text-slate-700" />
+                            <p className="font-semibold uppercase tracking-wider text-xs">No Production Plans Yet</p>
+                            <p className="text-xs text-muted-foreground mt-1">Generate plans from Customer Orders in the Sales module.</p>
+                          </td>
+                        </tr>
+                      ) : (
+                        productionPlans.map((plan: any) => (
+                          <tr key={plan.id} className="hover:bg-blue-50/20 dark:hover:bg-blue-900/10 transition-colors">
+                            <td className="px-6 py-4 font-mono font-bold text-xs text-blue-600">
+                              {plan.plan_number}
+                            </td>
+                            <td className="px-6 py-4 font-semibold text-xs text-slate-700 dark:text-slate-300">
+                              {plan.sales_order_number || `SO-${plan.sales_order}`}
+                            </td>
+                            <td className="px-6 py-4 text-xs font-medium text-slate-900 dark:text-white uppercase tracking-tight">
+                              {plan.customer_name || "—"}
+                            </td>
+                            <td className="px-6 py-4">
+                              <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase">{plan.item_name}</span>
+                            </td>
+                            <td className="px-6 py-4 text-xs font-semibold text-blue-600">
+                              {formatQty(plan.planned_quantity)} {plan.item_unit || 'units'}
+                              {plan.order_quantity !== plan.planned_quantity && (
+                                <span className="text-[10px] text-slate-400 ml-1">(of {formatQty(plan.order_quantity)})</span>
+                              )}
+                            </td>
+                            <td className="px-6 py-4 text-xs text-slate-500">
+                              {plan.target_date ? format(parseISO(plan.target_date), "MMM dd, yyyy") : "Flexible"}
+                            </td>
+                            <td className="px-6 py-4">
+                              <Badge
+                                variant={plan.status === 'converted' ? 'success' : plan.status === 'cancelled' ? 'destructive' : 'outline'}
+                                className={cn(
+                                  "text-[9px] h-5 px-2 font-bold uppercase tracking-wider",
+                                  plan.status === 'planned' && "bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950 dark:text-blue-300",
+                                  plan.status === 'converted' && "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300",
+                                  plan.status === 'draft' && "bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950 dark:text-amber-300",
+                                )}
+                              >
+                                {plan.status}
+                              </Badge>
+                            </td>
+                            <td className="px-6 py-4">
+                              {plan.production_orders && plan.production_orders.length > 0 ? (
+                                <div className="flex flex-wrap gap-1">
+                                  {plan.production_orders.map((po: any) => (
+                                    <Badge key={po.id} variant="secondary" className="text-[9px] font-mono h-5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                                      Batch #{po.id} ({po.status})
+                                    </Badge>
+                                  ))}
+                                </div>
+                              ) : (
+                                <span className="text-xs text-slate-400 italic">Not converted</span>
+                              )}
+                            </td>
+                            <td className="px-6 py-4 text-right">
+                              <div className="flex items-center justify-end gap-2">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-8 rounded-lg border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-400 font-semibold text-[9px] uppercase tracking-wider hover:bg-indigo-50 dark:hover:bg-indigo-950/40"
+                                  onClick={() => {
+                                    setSelectedMrpWarehouse("all");
+                                    openMrpModal(plan, "all");
+                                  }}
+                                >
+                                  <Layers className="h-3 w-3 mr-1" /> MRP / Materials
+                                </Button>
+                                {plan.status !== 'converted' && plan.status !== 'cancelled' && (
+                                  <Button
+                                    size="sm"
+                                    className="h-8 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[9px] uppercase tracking-widest"
+                                    disabled={convertingPlanId === plan.id}
+                                    onClick={() => convertPlanMutation.mutate(plan.id)}
+                                  >
+                                    {convertingPlanId === plan.id ? "Converting..." : "Convert to Batch"}
+                                  </Button>
+                                )}
+                                {plan.status === 'converted' && (
+                                  <Badge variant="outline" className="text-[9px] text-emerald-600 border-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/30 font-bold uppercase tracking-wider">
+                                    Converted
+                                  </Badge>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
             </motion.div>
           )}
 
@@ -1040,17 +1285,19 @@ export default function Production() {
               </div>
               <div className="p-8 space-y-5">
                 <div className="space-y-2">
-                  <Label className="text-sm font-medium text-foreground">Base Product (Finished Good)</Label>
+                  <Label className="text-sm font-medium text-foreground">Base Product (Finished Good or Semi-Finished)</Label>
                   <Select onValueChange={(v) => setNewRecipe({ ...newRecipe, product: v })}>
                     <SelectTrigger className="h-10 bg-background border-border text-foreground">
-                      <SelectValue placeholder="Select finished good..." />
+                      <SelectValue placeholder="Select product..." />
                     </SelectTrigger>
                     <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
                       {items.filter((i: any) => {
-                        if (i.category !== "finished_good") return false;
+                        if (i.category !== "finished_good" && i.category !== "semi_finished") return false;
                         return !recipes.some((r: any) => r.product === i.id);
                       }).map((item: any) => (
-                        <SelectItem key={item.id} value={item.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">{item.name}</SelectItem>
+                        <SelectItem key={item.id} value={item.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">
+                          {item.name} {item.category === "semi_finished" ? "(Semi-Finished)" : "(Finished Good)"}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -1084,7 +1331,11 @@ export default function Production() {
               <div className="px-8 py-6 border-b border-border flex items-center justify-between">
                 <div>
                   <h3 className="text-lg font-bold text-foreground">Reschedule Order</h3>
-                  <p className="text-sm text-muted-foreground mt-1">PRD-{selectedOrderToSchedule.id} · {selectedOrderToSchedule.recipe_name}</p>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    PRD-{selectedOrderToSchedule.id} · {selectedOrderToSchedule.recipe_name}
+                    {selectedOrderToSchedule.production_plan_number ? ` · Plan: ${selectedOrderToSchedule.production_plan_number}` : ''}
+                    {selectedOrderToSchedule.sales_order_number ? ` · Order: ${selectedOrderToSchedule.sales_order_number}` : ''}
+                  </p>
                 </div>
                 <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setSelectedOrderToSchedule(null)}>
                   <X className="h-4 w-4" />
@@ -1175,15 +1426,19 @@ export default function Production() {
               }}>
                 <div className="p-8 space-y-5">
                   <div className="space-y-2">
-                    <Label className="text-sm font-medium text-foreground">Raw Material</Label>
+                    <Label className="text-sm font-medium text-foreground">Component / Material</Label>
                     <Select name="item" required>
                       <SelectTrigger className="h-10 bg-background border-border text-foreground">
-                        <SelectValue placeholder="Select material..." />
+                        <SelectValue placeholder="Select component..." />
                       </SelectTrigger>
                       <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
-                        {items.filter((i: any) => i.category === 'raw_material').map((item: any) => (
-                          <SelectItem key={item.id} value={item.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">{item.name}</SelectItem>
-                        ))}
+                        {items
+                          .filter((i: any) => (i.category === 'raw_material' || i.category === 'semi_finished') && (!selectedRecipe || i.id !== selectedRecipe.product))
+                          .map((item: any) => (
+                            <SelectItem key={item.id} value={item.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">
+                              {item.name} {item.category === 'semi_finished' ? '(Semi-Finished)' : '(Raw Material)'}
+                            </SelectItem>
+                          ))}
                       </SelectContent>
                     </Select>
                   </div>
@@ -1276,6 +1531,436 @@ export default function Production() {
                   {createLineMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
                   Create Line
                 </Button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+
+        {/* ── MODAL: Material Requirements Planning (MRP) ── */}
+        {selectedPlanForMrp && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 overflow-y-auto">
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="w-full max-w-4xl bg-white dark:bg-card border border-border rounded-2xl shadow-2xl overflow-hidden my-8"
+            >
+              {/* Header */}
+              <div className="px-8 py-6 border-b border-border flex items-center justify-between bg-slate-50/50 dark:bg-slate-900/50">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-xl bg-indigo-600/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                    <Layers className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-base font-bold text-foreground">Material Requirements Planning (MRP)</h3>
+                      <Badge variant="outline" className="font-mono text-[10px] text-indigo-600 border-indigo-300 bg-indigo-50/50 dark:bg-indigo-950/30">
+                        {selectedPlanForMrp.plan_number}
+                      </Badge>
+                      {mrpData?.bom?.version && (
+                        <Badge variant="secondary" className="text-[10px] font-mono">
+                          BOM v{mrpData.bom.version}
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Exploding multi-level BOM for <span className="font-semibold text-foreground uppercase">{selectedPlanForMrp.item_name}</span> ({formatQty(selectedPlanForMrp.planned_quantity)} {selectedPlanForMrp.item_unit || 'units'})
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 rounded-lg text-xs"
+                    disabled={mrpLoading}
+                    onClick={() => openMrpModal(selectedPlanForMrp, selectedMrpWarehouse)}
+                  >
+                    <RefreshCw className={cn("h-3.5 w-3.5 mr-1.5", mrpLoading && "animate-spin")} />
+                    Recalculate
+                  </Button>
+                  <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg" onClick={() => setSelectedPlanForMrp(null)}>
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+
+              {/* Body */}
+              <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
+                {mrpLoading ? (
+                  <div className="py-20 text-center">
+                    <Loader2 className="h-8 w-8 animate-spin mx-auto text-indigo-600 mb-3" />
+                    <p className="text-sm font-semibold text-foreground">Running MRP Explosion Engine...</p>
+                    <p className="text-xs text-muted-foreground mt-1">Traversing multi-level BOMs & analyzing live inventory balances</p>
+                  </div>
+                ) : !mrpData ? (
+                  <div className="py-12 text-center text-sm text-muted-foreground">
+                    No MRP data returned.
+                  </div>
+                ) : (
+                  <>
+                    {/* Status & KPI Cards */}
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+                      <div className="p-4 rounded-xl border border-border bg-slate-50/50 dark:bg-slate-900/30">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Planned Output</span>
+                        <div className="text-lg font-bold text-foreground mt-1">
+                          {formatQty(mrpData.planned_quantity)} <span className="text-xs font-normal text-muted-foreground">{mrpData.product?.unit || 'units'}</span>
+                        </div>
+                        <span className="text-[10px] text-muted-foreground uppercase">{mrpData.product?.category?.replace('_', ' ')}</span>
+                      </div>
+
+                      <div className="p-4 rounded-xl border border-border bg-slate-50/50 dark:bg-slate-900/30">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Semi-Finished</span>
+                        <div className="text-lg font-bold text-foreground mt-1">
+                          {mrpData.semi_finished?.length || 0} <span className="text-xs font-normal text-muted-foreground">sub-assemblies</span>
+                        </div>
+                        <span className="text-[10px] text-muted-foreground">
+                          {mrpData.semi_finished?.filter((s: any) => s.shortage_quantity > 0).length || 0} with shortage
+                        </span>
+                      </div>
+
+                      <div className="p-4 rounded-xl border border-border bg-slate-50/50 dark:bg-slate-900/30">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Raw Materials</span>
+                        <div className="text-lg font-bold text-foreground mt-1">
+                          {mrpData.raw_materials?.length || 0} <span className="text-xs font-normal text-muted-foreground">items</span>
+                        </div>
+                        <span className="text-[10px] text-muted-foreground">
+                          {mrpData.raw_materials?.filter((r: any) => r.shortage_quantity > 0).length || 0} with shortage
+                        </span>
+                      </div>
+
+                      <div className={cn(
+                        "p-4 rounded-xl border",
+                        mrpData.has_shortage
+                          ? "border-red-200 dark:border-red-900/50 bg-red-50/50 dark:bg-red-950/20"
+                          : "border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/50 dark:bg-emerald-950/20"
+                      )}>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Availability Verdict</span>
+                        <div className="mt-1 flex items-center gap-1.5">
+                          {mrpData.has_shortage ? (
+                            <>
+                              <AlertTriangle className="h-4 w-4 text-red-600" />
+                              <span className="text-sm font-bold text-red-600 uppercase">Shortage Detected</span>
+                            </>
+                          ) : (
+                            <>
+                              <CheckCircle className="h-4 w-4 text-emerald-600" />
+                              <span className="text-sm font-bold text-emerald-600 uppercase">All Available</span>
+                            </>
+                          )}
+                        </div>
+                        <span className="text-[10px] text-muted-foreground">
+                          {mrpData.has_shortage ? "Procurement required" : "Ready for batch scheduling"}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* View Switcher & Warehouse Selector */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border">
+                      <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-900 p-1 rounded-xl">
+                        <button
+                          onClick={() => setMrpViewMode("consolidated")}
+                          className={cn(
+                            "px-4 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5",
+                            mrpViewMode === "consolidated"
+                              ? "bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm"
+                              : "text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          <Boxes className="h-3.5 w-3.5" /> Material Requirements
+                        </button>
+                        <button
+                          onClick={() => setMrpViewMode("tree")}
+                          className={cn(
+                            "px-4 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5",
+                            mrpViewMode === "tree"
+                              ? "bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-sm"
+                              : "text-muted-foreground hover:text-foreground"
+                          )}
+                        >
+                          <GitBranch className="h-3.5 w-3.5" /> BOM Hierarchy Tree
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <Label className="text-xs text-muted-foreground">Stock Warehouse:</Label>
+                        <Select
+                          value={selectedMrpWarehouse}
+                          onValueChange={(val) => {
+                            setSelectedMrpWarehouse(val);
+                            openMrpModal(selectedPlanForMrp, val);
+                          }}
+                        >
+                          <SelectTrigger className="h-8 w-44 text-xs bg-background">
+                            <SelectValue placeholder="All Warehouses" />
+                          </SelectTrigger>
+                          <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[210]">
+                            <SelectItem value="all" className="text-xs">All Company Warehouses</SelectItem>
+                            {warehouses.map((wh: any) => (
+                              <SelectItem key={wh.id} value={wh.id.toString()} className="text-xs">
+                                {wh.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+
+                    {/* Consolidated View */}
+                    {mrpViewMode === "consolidated" && (
+                      <div className="space-y-6">
+                        {/* Semi-Finished Section */}
+                        {mrpData.semi_finished?.length > 0 && (
+                          <div className="space-y-3">
+                            <div className="flex items-center gap-2">
+                              <Badge className="bg-purple-100 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 border-purple-200 text-[10px] uppercase font-bold">
+                                Level 1 — Semi-Finished Requirements
+                              </Badge>
+                              <span className="text-xs text-muted-foreground">Sub-assemblies to be manufactured or drawn from inventory</span>
+                            </div>
+                            <div className="rounded-xl border border-border overflow-hidden">
+                              <table className="w-full text-left text-xs border-collapse">
+                                <thead>
+                                  <tr className="bg-slate-50 dark:bg-slate-900 border-b border-border">
+                                    <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Component Item</th>
+                                    <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Gross Required</th>
+                                    <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Available In Stock</th>
+                                    <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Net Requirement</th>
+                                    <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Shortage</th>
+                                    <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Status</th>
+                                    <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Used By</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-border">
+                                  {mrpData.semi_finished.map((item: any) => (
+                                    <tr key={item.item_id} className="hover:bg-muted/50 transition-colors">
+                                      <td className="px-4 py-2.5 font-semibold text-foreground">
+                                        {item.item_name}
+                                        {item.sku && <span className="text-[10px] text-muted-foreground ml-1">({item.sku})</span>}
+                                      </td>
+                                      <td className="px-4 py-2.5 font-mono">{formatQty(item.required_quantity)} {item.unit}</td>
+                                      <td className="px-4 py-2.5 font-mono text-muted-foreground">{formatQty(item.available_quantity)} {item.unit}</td>
+                                      <td className="px-4 py-2.5 font-mono font-semibold text-indigo-600">{formatQty(item.net_requirement)} {item.unit}</td>
+                                      <td className="px-4 py-2.5 font-mono font-bold text-red-600">
+                                        {item.shortage_quantity > 0 ? `${formatQty(item.shortage_quantity)} ${item.unit}` : "0"}
+                                      </td>
+                                      <td className="px-4 py-2.5">
+                                        <Badge
+                                          variant="outline"
+                                          className={cn(
+                                            "text-[9px] uppercase font-bold",
+                                            item.status === 'shortage'
+                                              ? "bg-red-50 text-red-700 border-red-300 dark:bg-red-950 dark:text-red-300"
+                                              : "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300"
+                                          )}
+                                        >
+                                          {item.status}
+                                        </Badge>
+                                      </td>
+                                      <td className="px-4 py-2.5 text-muted-foreground text-[10px]">
+                                        {item.used_by?.join(", ") || "—"}
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Raw Materials Section */}
+                        <div className="space-y-3">
+                          <div className="flex items-center gap-2">
+                            <Badge className="bg-blue-100 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200 text-[10px] uppercase font-bold">
+                              Raw Material Requirements (Total Exploded)
+                            </Badge>
+                            <span className="text-xs text-muted-foreground">Consolidated raw ingredients aggregated across all BOM levels</span>
+                          </div>
+                          <div className="rounded-xl border border-border overflow-hidden">
+                            <table className="w-full text-left text-xs border-collapse">
+                              <thead>
+                                <tr className="bg-slate-50 dark:bg-slate-900 border-b border-border">
+                                  <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Raw Material</th>
+                                  <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Gross Required</th>
+                                  <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Available In Stock</th>
+                                  <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Net Requirement</th>
+                                  <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Shortage</th>
+                                  <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Status</th>
+                                  <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">BOM Parent(s)</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-border">
+                                {mrpData.raw_materials?.map((item: any) => (
+                                  <tr key={item.item_id} className="hover:bg-muted/50 transition-colors">
+                                    <td className="px-4 py-2.5 font-semibold text-foreground">
+                                      {item.item_name}
+                                      {item.sku && <span className="text-[10px] text-muted-foreground ml-1">({item.sku})</span>}
+                                    </td>
+                                    <td className="px-4 py-2.5 font-mono">{formatQty(item.required_quantity)} {item.unit}</td>
+                                    <td className="px-4 py-2.5 font-mono text-muted-foreground">{formatQty(item.available_quantity)} {item.unit}</td>
+                                    <td className="px-4 py-2.5 font-mono font-semibold text-indigo-600">{formatQty(item.net_requirement)} {item.unit}</td>
+                                    <td className="px-4 py-2.5 font-mono font-bold text-red-600">
+                                      {item.shortage_quantity > 0 ? `${formatQty(item.shortage_quantity)} ${item.unit}` : "0"}
+                                    </td>
+                                    <td className="px-4 py-2.5">
+                                      <Badge
+                                        variant="outline"
+                                        className={cn(
+                                          "text-[9px] uppercase font-bold",
+                                          item.status === 'shortage'
+                                            ? "bg-red-50 text-red-700 border-red-300 dark:bg-red-950 dark:text-red-300"
+                                            : "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300"
+                                        )}
+                                      >
+                                        {item.status}
+                                      </Badge>
+                                    </td>
+                                    <td className="px-4 py-2.5 text-muted-foreground text-[10px]">
+                                      {item.used_by?.join(", ") || "—"}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Tree View */}
+                    {mrpViewMode === "tree" && (
+                      <div className="space-y-4">
+                        <div className="p-4 rounded-xl border border-border bg-slate-50/50 dark:bg-slate-900/30">
+                          <div className="flex items-center gap-2 mb-3">
+                            <span className="font-bold text-sm text-foreground uppercase">{mrpData.tree?.item_name}</span>
+                            <Badge variant="outline" className="text-[10px] bg-blue-50 text-blue-700 border-blue-300 font-bold uppercase">
+                              Level 0 (Finished Product)
+                            </Badge>
+                            <span className="text-xs font-mono font-bold text-indigo-600 ml-auto">
+                              Total Planned: {formatQty(mrpData.tree?.required_quantity)} {mrpData.tree?.unit}
+                            </span>
+                          </div>
+
+                          {/* Components list */}
+                          <div className="space-y-3 pl-4 border-l-2 border-indigo-200 dark:border-indigo-900">
+                            {mrpData.tree?.components?.map((c: any) => (
+                              <div key={c.bom_line_id} className="p-3 rounded-lg border border-border bg-white dark:bg-card space-y-2">
+                                <div className="flex items-center justify-between">
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-semibold text-xs text-foreground uppercase">{c.item_name}</span>
+                                    <Badge
+                                      variant="secondary"
+                                      className={cn(
+                                        "text-[9px] font-bold uppercase",
+                                        c.category === 'semi_finished' ? "bg-purple-100 text-purple-700" : "bg-blue-100 text-blue-700"
+                                      )}
+                                    >
+                                      Level {c.level} — {c.category?.replace('_', ' ')}
+                                    </Badge>
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-xs font-mono font-semibold">
+                                      Required: {formatQty(c.required_quantity)} {c.unit}
+                                    </span>
+                                    <Badge
+                                      variant="outline"
+                                      className={cn(
+                                        "text-[8px] uppercase font-bold",
+                                        c.status === 'shortage' ? "bg-red-50 text-red-700 border-red-300" : "bg-emerald-50 text-emerald-700 border-emerald-300"
+                                      )}
+                                    >
+                                      {c.status}
+                                    </Badge>
+                                  </div>
+                                </div>
+                                <div className="text-[11px] text-muted-foreground flex gap-4">
+                                  <span>Per Parent Unit: <strong className="text-foreground">{c.quantity_per_parent} {c.unit}</strong></span>
+                                  <span>Stock Available: <strong className="text-foreground">{formatQty(c.available_quantity)} {c.unit}</strong></span>
+                                  {c.shortage_quantity > 0 && (
+                                    <span className="text-red-600 font-bold">Shortage: {formatQty(c.shortage_quantity)} {c.unit}</span>
+                                  )}
+                                </div>
+
+                                {/* Sub-components if semi-finished */}
+                                {c.sub_components && c.sub_components.length > 0 && (
+                                  <div className="mt-2 pl-4 border-l-2 border-purple-300 dark:border-purple-800 space-y-2">
+                                    <span className="text-[10px] font-bold uppercase text-purple-600 tracking-wider">
+                                      Exploded Components for {c.item_name}:
+                                    </span>
+                                    {c.sub_components.map((sub: any) => (
+                                      <div key={sub.bom_line_id} className="p-2 rounded bg-slate-50 dark:bg-slate-900 border border-border flex items-center justify-between text-xs">
+                                        <div>
+                                          <span className="font-medium text-foreground">{sub.item_name}</span>
+                                          <span className="text-[10px] text-muted-foreground ml-2">({sub.quantity_per_parent} {sub.unit} / unit)</span>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                          <span className="font-mono text-xs font-semibold">{formatQty(sub.required_quantity)} {sub.unit}</span>
+                                          <Badge
+                                            variant="outline"
+                                            className={cn(
+                                              "text-[8px] uppercase font-bold",
+                                              sub.status === 'shortage' ? "bg-red-50 text-red-700 border-red-300" : "bg-emerald-50 text-emerald-700 border-emerald-300"
+                                            )}
+                                          >
+                                            {sub.status}
+                                          </Badge>
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+
+              {/* Footer */}
+              <div className="px-8 py-4 border-t border-border flex flex-wrap items-center justify-between gap-3 bg-slate-50/50 dark:bg-slate-900/50">
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] text-muted-foreground italic">
+                    MRP identifies material shortages. Use the button to generate a Purchase Requisition for procurement.
+                  </span>
+                  {createdRequisition && (
+                    <Badge variant="outline" className="font-mono text-xs bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300">
+                      Requisition: {createdRequisition.requisition_number} ({createdRequisition.status})
+                    </Badge>
+                  )}
+                </div>
+                <div className="flex items-center gap-2.5">
+                  {mrpData?.has_shortage && (
+                    <Button
+                      variant="default"
+                      className="bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs h-9 px-4 gap-1.5 font-semibold shadow-sm"
+                      disabled={creatingRequisition || (createdRequisition && createdRequisition.id)}
+                      onClick={handleGenerateRequisition}
+                    >
+                      {creatingRequisition ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Generating Requisition...
+                        </>
+                      ) : createdRequisition ? (
+                        <>
+                          <CheckCircle className="h-3.5 w-3.5" />
+                          Requisition Created
+                        </>
+                      ) : (
+                        <>
+                          <ShoppingCart className="h-3.5 w-3.5" />
+                          Generate Purchase Requisition
+                        </>
+                      )}
+                    </Button>
+                  )}
+                  <Button variant="outline" className="rounded-xl text-xs h-9 px-5" onClick={() => setSelectedPlanForMrp(null)}>
+                    Close MRP View
+                  </Button>
+                </div>
               </div>
             </motion.div>
           </div>

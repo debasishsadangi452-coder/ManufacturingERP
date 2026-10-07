@@ -165,6 +165,8 @@ export const addBOMLine = (bomId: number, data: { raw_material_id: number; quant
     api.post(`/api/inventory/bom/${bomId}/add_line/`, data);
 export const removeBOMLine = (bomId: number, lineId: number) =>
     api.delete(`/api/inventory/bom/${bomId}/remove_line/`, { params: { line_id: lineId } });
+export const explodeBOM = (bomId: number, params?: { quantity?: number }) =>
+    api.get(`/api/inventory/bom/${bomId}/explode/`, { params });
 
 // Production
 export const getRecipes = () => api.get('/api/production/recipes/');
@@ -185,6 +187,20 @@ export const getProductionLines = () => api.get('/api/production/lines/');
 export const createProductionLine = (data: { name: string; location?: string; capacity?: number }) =>
     api.post('/api/production/lines/', data);
 export const getProjectionDashboard = () => api.get('/api/production/projection/');
+
+// Production Plans (Make-to-Order Planning Bridge)
+export const getProductionPlans = (params?: any) => api.get('/api/production/production-plans/', { params });
+export const getProductionPlan = (id: number) => api.get(`/api/production/production-plans/${id}/`);
+export const createProductionPlan = (data: any) => api.post('/api/production/production-plans/', data);
+export const updateProductionPlan = (id: number, data: any) => api.patch(`/api/production/production-plans/${id}/`, data);
+export const deleteProductionPlan = (id: number) => api.delete(`/api/production/production-plans/${id}/`);
+export const convertProductionPlan = (id: number, data?: { warehouse?: number; line?: number; start_time?: string; end_time?: string }) =>
+    api.post(`/api/production/production-plans/${id}/convert/`, data || {});
+export const changeProductionPlanStatus = (id: number, status: string) =>
+    api.post(`/api/production/production-plans/${id}/change_status/`, { status });
+export const getProductionPlanMRP = (id: number, params?: { warehouse?: number }) =>
+    api.get(`/api/production/production-plans/${id}/mrp/`, { params });
+
 
 // Procurement
 export const getVendors = () => api.get('/api/procurement/vendors/');
@@ -224,11 +240,24 @@ export const createVendorPrice = (data: any) => api.post('/api/procurement/vendo
 export const updateVendorPrice = (id: number, data: any) => api.patch(`/api/procurement/vendor-prices/${id}/`, data);
 export const deleteVendorPrice = (id: number) => api.delete(`/api/procurement/vendor-prices/${id}/`);
 
+// Purchase Requisitions (Phase 3)
+export const getPurchaseRequisitions = (params?: any) => api.get('/api/procurement/requisitions/', { params });
+export const getPurchaseRequisition = (id: number) => api.get(`/api/procurement/requisitions/${id}/`);
+export const createPurchaseRequisitionFromMRP = (data: any) => api.post('/api/procurement/requisitions/create_from_mrp/', data);
+export const approvePurchaseRequisition = (id: number) => api.post(`/api/procurement/requisitions/${id}/approve/`);
+export const convertRequisitionToPO = (id: number, data?: any) => api.post(`/api/procurement/requisitions/${id}/convert_to_po/`, data || {});
+
 // Quality
 export const getQualityChecks = () => api.get('/api/quality/quality-checks/');
 export const createQualityCheck = (data: any) => api.post('/api/quality/quality-checks/', data);
 export const approveQualityCheck = (id: number) => api.post(`/api/quality/quality-checks/${id}/approve/`);
 export const rejectQualityCheck = (id: number) => api.post(`/api/quality/quality-checks/${id}/reject/`);
+
+// Incoming Raw Material Quality Control (Phase 3 Quarantine Gate)
+export const getIncomingQualityChecks = (params?: any) => api.get('/api/quality/incoming/', { params });
+export const passIncomingQualityCheck = (id: number, data?: { quantity?: number; remarks?: string }) => api.post(`/api/quality/incoming/${id}/pass/`, data || {});
+export const failIncomingQualityCheck = (id: number, data?: { remarks?: string }) => api.post(`/api/quality/incoming/${id}/fail/`, data || {});
+export const holdIncomingQualityCheck = (id: number, data?: { remarks?: string }) => api.post(`/api/quality/incoming/${id}/hold/`, data || {});
 
 // Sales & Shipments
 export const getCustomers = () => api.get('/api/sales/customers/');
@@ -252,7 +281,10 @@ export const updateSalesShipmentStatus = (id: number, status: string) => api.pat
 export const getAvailableInventory = () => api.get('/api/sales/sales-orders/available_inventory/');
 export const updateSalesOrderStatus = (id: number, status: string) => api.patch(`/api/sales/sales-orders/${id}/`, { status });
 export const markOrderReadyForProduction = (id: number) => api.post(`/api/sales/sales-orders/${id}/mark_ready_for_production/`);
+export const createSalesOrderProductionPlan = (orderId: number, data?: { item_id?: number; planned_quantity?: number; target_date?: string; notes?: string }) =>
+    api.post(`/api/sales/sales-orders/${orderId}/create_production_plan/`, data || {});
 export const fulfillOrder = (id: number) => api.post(`/api/sales/sales-orders/${id}/fulfill_order/`);
+
 // Orders Inventory has sent to Production — feed for Production's Requests tab
 export const getProductionRequests = () => api.get('/api/sales/sales-orders/production_requests/');
 export const partialFulfillOrder = (id: number, items: { order_item_id: number; ship_qty: number }[]) =>
