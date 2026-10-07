@@ -24,6 +24,9 @@ import {
   Ruler,
   GitBranch,
   BookOpen,
+  Route,
+  PackageCheck,
+  LineChart,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
@@ -49,16 +52,19 @@ const navGroups: NavGroup[] = [
   {
     items: [
       { title: "Dashboard", icon: LayoutDashboard, path: "/" },
+      { title: "Management", icon: LineChart, path: "/executive", roles: ["admin", "finance"] },
     ]
   },
   {
     label: "Operations",
     items: [
       { title: "Production", icon: Factory, path: "/production", badge: "Live", roles: ["admin", "production"] },
+      { title: "Shop Floor", icon: Wrench, path: "/shop-floor", roles: ["admin", "production"] },
       { title: "Inventory", icon: Package, path: "/inventory", roles: ["admin", "store", "production"] },
       { title: "Procurement", icon: ShoppingCart, path: "/procurement", roles: ["admin", "store"] },
       { title: "Quality Control", icon: ClipboardCheck, path: "/quality", roles: ["admin", "quality"] },
       { title: "Traceability", icon: GitBranch, path: "/traceability", roles: ["admin", "quality", "store", "production"] },
+      { title: "Order Trace", icon: Route, path: "/order-trace", roles: ["admin", "sales", "store", "production", "quality", "finance"] },
       { title: "Maintenance", icon: Wrench, path: "/maintenance", roles: ["admin", "production", "quality"] },
       { title: "Demand Projection", icon: TrendingUp, path: "/projection", roles: ["admin", "production", "quality"] },
     ]
@@ -68,6 +74,7 @@ const navGroups: NavGroup[] = [
     items: [
       { title: "Sales", icon: BarChart3, path: "/sales", roles: ["admin", "sales", "store", "production"] },
       { title: "Orders from Email", icon: Mail, path: "/orders-from-email", roles: ["admin", "sales", "store"] },
+      { title: "Fulfilment", icon: PackageCheck, path: "/fulfilment", roles: ["admin", "sales", "store"] },
       { title: "Logistics", icon: Truck, path: "/logistics", roles: ["admin", "sales", "store", "quality"] },
     ]
   },

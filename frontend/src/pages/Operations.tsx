@@ -1,3 +1,5 @@
+import { Printer } from "lucide-react";
+import { openDocument } from "@/lib/trackB";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -203,6 +205,14 @@ function Transfers() {
                   <span className="tabular-nums font-medium">{t.quantity}×</span>
                   <span className="flex-1 truncate">{t.item_name}</span>
                   <span className="text-xs text-muted-foreground">{t.source_name} → {t.dest_name}</span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    title="Print stock transfer voucher"
+                    onClick={() => openDocument("stock_transfer", t.id).catch(() => toast.error("Could not open voucher"))}
+                  >
+                    <Printer className="h-4 w-4" />
+                  </Button>
                 </div>
               ))}
             </div>

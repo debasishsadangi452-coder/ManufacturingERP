@@ -60,7 +60,12 @@ const statusConfig = {
   pending: { label: "Pending", color: "bg-amber-500/10 text-amber-500 border-amber-500/20", icon: Clock },
 };
 
+import QaDecisionDialog from "@/components/quality/QaDecisionDialog";
+import QaLotsPanel from "@/components/quality/QaLotsPanel";
+import { openDocument } from "@/lib/trackB";
+
 export default function Quality() {
+  const [decidingCheck, setDecidingCheck] = useState<any | null>(null);
   const { user } = useAuth();
   const isQualityOrAdmin = user?.role === "admin" || user?.role === "quality";
   const queryClient = useQueryClient();
@@ -236,6 +241,7 @@ export default function Quality() {
               <div className="flex bg-slate-100 dark:bg-slate-950 p-1 rounded-xl">
                 {[
                   { id: "tests", label: "Inspections", icon: Beaker },
+                  { id: "lots", label: "QA Lots", icon: AlertTriangle },
                   { id: "compliance", label: "Compliance", icon: ShieldCheck },
                   { id: "maintenance", label: "Approvals", icon: Wrench },
                 ].map((tab) => (
@@ -275,6 +281,7 @@ export default function Quality() {
         </div>
 
         {/* Content Area */}
+        {activeTab === "lots" && <QaLotsPanel canAct={!!isQualityOrAdmin} />}
         <AnimatePresence mode="wait">
           {activeTab === "tests" && (
             <motion.div 
@@ -300,6 +307,9 @@ export default function Quality() {
                       <tbody className="divide-y divide-blue-50 dark:divide-blue-900/10">
                         {qualityChecks.filter((q: any) => 
                           q.production_order?.toString().includes(searchQuery) ||
+                          q.order_number?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          q.product_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          q.lot_code?.toLowerCase().includes(searchQuery.toLowerCase()) ||
                           q.parameter?.toLowerCase().includes(searchQuery.toLowerCase()) ||
                           q.remarks?.toLowerCase().includes(searchQuery.toLowerCase())
                         ).map((test: any) => {
@@ -308,20 +318,31 @@ export default function Quality() {
                           const StatusIcon = config.icon;
                           
                           const linkedPO = productionOrders.find((po: any) => po.id === test.production_order);
-                          const poCompleted = linkedPO?.status === 'completed';
+                          // Track B: each reported output (and incoming material) is decidable on its own.
+                          const poCompleted = linkedPO?.status === 'completed' || !!test.output || test.inspection_type === 'incoming';
 
                           return (
                             <motion.tr key={test.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="hover:bg-blue-50/20 dark:hover:bg-blue-900/10 transition-colors group">
                                <td className="px-6 py-5">
                                   <div className="flex flex-col">
-                                    <span className="text-sm font-semibold text-slate-900 dark:text-white uppercase tracking-tight">PO-{test.production_order || 'N/A'}</span>
-                                    <span className="text-[9px] font-bold text-blue-600/60 uppercase tracking-widest">ID: QTC-{test.id}</span>
+                                    <span className="text-sm font-semibold text-slate-900 dark:text-white uppercase tracking-tight">
+                                      {test.inspection_type === 'incoming'
+                                        ? `GRN #${test.goods_receipt} · ${test.vendor_name || 'Supplier'}`
+                                        : (test.order_number || `PO-${test.production_order || 'N/A'}`)}
+                                    </span>
+                                    <span className="text-[9px] font-bold text-blue-600/60 uppercase tracking-widest">
+                                      ID: QTC-{test.id}{test.customer_order ? ` · ${test.customer_order}` : ''}{test.lot_code ? ` · ${test.lot_code}` : ''}
+                                    </span>
                                   </div>
                                </td>
                                <td className="px-6 py-5">
                                   <div className="flex flex-col">
-                                    <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">System Check</span>
-                                    <span className="text-[9px] font-semibold text-slate-400 uppercase tracking-widest">General Inspection</span>
+                                    <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">{test.product_name || 'System Check'}</span>
+                                    <span className="text-[9px] font-semibold text-slate-400 uppercase tracking-widest">
+                                      {test.inspection_type === 'incoming' ? 'Incoming Inspection' : (test.test_type || 'General Inspection')}
+                                      {test.inspected_quantity != null ? ` · ${test.inspected_quantity} inspected` : ''}
+                                      {test.accepted_quantity != null ? ` · ${test.accepted_quantity} accepted` : ''}
+                                    </span>
                                   </div>
                                </td>
                                <td className="px-6 py-5 text-center">
@@ -375,7 +396,23 @@ export default function Quality() {
                                          >
                                            Flag
                                          </Button>
+                                         <Button
+                                          variant="ghost"
+                                          size="sm"
+                                          title="Pass part, reject, quarantine or send to rework"
+                                          className="h-8 rounded-lg text-blue-600 hover:bg-blue-50 font-semibold text-[9px] uppercase tracking-widest disabled:opacity-40 disabled:cursor-not-allowed"
+                                          disabled={!poCompleted || !isQualityOrAdmin}
+                                          onClick={() => setDecidingCheck(test)}
+                                         >
+                                           Decide
+                                         </Button>
                                        </div>
+                                     )}
+                                     {test.status === 'approved' && test.accepted_quantity > 0 && (
+                                       <Button variant="ghost" size="sm" className="h-7 text-[9px] uppercase tracking-widest"
+                                         onClick={() => openDocument('qa_certificate', Number(test.id)).catch(() => toast.error('Could not open certificate'))}>
+                                         Certificate
+                                       </Button>
                                      )}
                                      {test.status === 'pending' && !poCompleted && (
                                        <span className="text-[9px] text-amber-500 font-semibold uppercase tracking-wider">Awaiting PO completion</span>
@@ -661,6 +698,7 @@ export default function Quality() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <QaDecisionDialog check={decidingCheck} onClose={() => setDecidingCheck(null)} />
     </MainLayout>
   );
 }

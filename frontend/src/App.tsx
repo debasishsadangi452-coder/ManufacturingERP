@@ -39,6 +39,10 @@ import QuickBooksOnboarding from "./pages/QuickBooksOnboarding";
 import OrdersFromEmail from "./pages/OrdersFromEmail";
 import UnitSetup from "./pages/UnitSetup";
 import Traceability from "./pages/Traceability";
+import ShopFloor from "./pages/ShopFloor";
+import Fulfilment from "./pages/Fulfilment";
+import OrderTrace from "./pages/OrderTrace";
+import Executive from "./pages/Executive";
 import Operations from "./pages/Operations";
 import Accounting from "./pages/Accounting";
 
@@ -251,6 +255,10 @@ const AuthWrapper = () => {
         <Route path="/orders-from-email" element={<ProtectedRoute roles={["admin", "sales", "store"]}><OrdersFromEmail /></ProtectedRoute>} />
         <Route path="/unit-setup" element={<ProtectedRoute roles={["admin", "store", "production"]}><UnitSetup /></ProtectedRoute>} />
         <Route path="/traceability" element={<ProtectedRoute roles={["admin", "quality", "store", "production"]}><Traceability /></ProtectedRoute>} />
+        <Route path="/shop-floor" element={<ProtectedRoute roles={["admin", "production"]}><ShopFloor /></ProtectedRoute>} />
+        <Route path="/fulfilment" element={<ProtectedRoute roles={["admin", "sales", "store"]}><Fulfilment /></ProtectedRoute>} />
+        <Route path="/order-trace" element={<ProtectedRoute roles={["admin", "sales", "store", "production", "quality", "finance"]}><OrderTrace /></ProtectedRoute>} />
+        <Route path="/executive" element={<ProtectedRoute roles={["admin", "finance"]}><Executive /></ProtectedRoute>} />
         <Route path="/operations" element={<ProtectedRoute roles={["admin", "store", "production"]}><Operations /></ProtectedRoute>} />
         <Route path="/logistics" element={<ProtectedRoute roles={["admin", "sales", "store"]}><Logistics /></ProtectedRoute>} />
         <Route path="/workforce" element={<ProtectedRoute><Workforce /></ProtectedRoute>} />
