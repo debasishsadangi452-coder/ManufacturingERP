@@ -49,6 +49,7 @@ import {
   createCustomer,
   fulfillOrder,
   markOrderReadyForProduction,
+  createSalesOrderProductionPlan,
   partialFulfillOrder,
   updateSalesShipment,
   getInvoices,
@@ -75,6 +76,9 @@ const Sales = () => {
   // Form State for Sales Order
   const [newOrder, setNewOrder] = useState({
     customer: "",
+    source: "manual",
+    customer_order_reference: "",
+    required_delivery_date: "",
     items: [{ item: "", quantity: 0 }]
   });
 
@@ -153,7 +157,7 @@ const Sales = () => {
       queryClient.invalidateQueries({ queryKey: ['sales-orders'] });
       toast.success("Operational Order Authorized", { description: "Inventory and Production have been notified." });
       setShowCreateOrder(false);
-      setNewOrder({ customer: "", items: [{ item: "", quantity: 0 }] });
+      setNewOrder({ customer: "", source: "manual", customer_order_reference: "", required_delivery_date: "", items: [{ item: "", quantity: 0 }] });
       setActiveTab('orders');
     },
     onError: (e: any) => {
@@ -228,6 +232,22 @@ const Sales = () => {
       toast.error("Cannot initialize delivery", { description: msg });
     },
     onSettled: () => { setFulfillingOrderId(null); },
+  });
+
+  const [planningOrderId, setPlanningOrderId] = useState<number | null>(null);
+
+  const createPlanMutation = useMutation({
+    mutationFn: (id: number) => createSalesOrderProductionPlan(id),
+    onMutate: (id: number) => { setPlanningOrderId(id); },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['sales-orders'] });
+      toast.success("Production Plan Created", { description: "Production Plan Order raised. Check Production Plans tab." });
+    },
+    onError: (e: any) => {
+      const msg = e?.response?.data?.error || "Could not create production plan.";
+      toast.error("Plan creation failed", { description: msg });
+    },
+    onSettled: () => { setPlanningOrderId(null); },
   });
 
   const generateInvoiceMutation = useMutation({
@@ -460,9 +480,26 @@ const Sales = () => {
                       <tbody className="divide-y divide-blue-50 dark:divide-blue-900/10">
                         {salesOrders.map((o: any) => (
                           <tr key={o.id} className="hover:bg-blue-50/20 dark:hover:bg-blue-900/10 transition-colors">
-                            <td className="px-6 py-5 font-semibold text-xs text-blue-600">SO-{o.id}</td>
                             <td className="px-6 py-5">
-                               <span className="text-sm font-semibold text-foreground uppercase tracking-tight">{o.customer_name}</span>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-semibold text-xs text-blue-600">SO-{o.id}</span>
+                                {o.source && (
+                                  <Badge variant="outline" className="text-[8px] h-4 px-1.5 uppercase font-mono tracking-tight text-slate-500 border-slate-300 dark:border-slate-700">
+                                    {o.source}
+                                  </Badge>
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-6 py-5">
+                               <div className="space-y-0.5">
+                                 <span className="text-sm font-semibold text-foreground uppercase tracking-tight block">{o.customer_name}</span>
+                                 {o.customer_order_reference && (
+                                   <p className="text-[10px] text-muted-foreground font-mono">Ref: {o.customer_order_reference}</p>
+                                 )}
+                                 {o.required_delivery_date && (
+                                   <p className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">Due: {o.required_delivery_date}</p>
+                                 )}
+                               </div>
                             </td>
                             <td className="px-6 py-5">
                                <div className="space-y-1">
@@ -471,6 +508,19 @@ const Sales = () => {
                                        {item.item_name} <span className="text-blue-600">×{item.quantity}</span>
                                     </p>
                                   ))}
+                                  {o.production_plans && o.production_plans.length > 0 && (
+                                    <div className="flex flex-wrap gap-1 pt-1">
+                                      {o.production_plans.map((p: any) => (
+                                        <Badge
+                                          key={p.id}
+                                          variant="outline"
+                                          className="text-[8px] h-4 px-1.5 font-mono uppercase bg-blue-50/70 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800"
+                                        >
+                                          Plan: {p.plan_number} ({p.status})
+                                        </Badge>
+                                      ))}
+                                    </div>
+                                  )}
                                </div>
                             </td>
                             <td className="px-6 py-5">
@@ -481,7 +531,18 @@ const Sales = () => {
                                   {o.status}
                                </Badge>
                             </td>
-                            <td className="px-6 py-5 text-right">
+                            <td className="px-6 py-5 text-right space-x-2">
+                               {o.status !== 'cancelled' && o.status !== 'delivered' && (!o.production_plans || o.production_plans.length === 0) && (
+                                 <Button
+                                   size="sm"
+                                   variant="outline"
+                                   className="h-8 rounded-lg border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 font-semibold text-[9px] uppercase tracking-wider mr-2"
+                                   disabled={planningOrderId === o.id}
+                                   onClick={() => createPlanMutation.mutate(o.id)}
+                                 >
+                                   {planningOrderId === o.id ? "Planning..." : "Create Plan"}
+                                 </Button>
+                               )}
                                {o.status === 'pending' && (
                                  <Button size="sm" className="h-8 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[9px] uppercase tracking-widest"
                                    disabled={fulfillingOrderId === o.id}
@@ -868,6 +929,41 @@ const Sales = () => {
                               </SelectContent>
                            </Select>
                         </div>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                           <div className="space-y-1.5">
+                              <Label className="text-xs font-medium text-foreground">Order Channel / Source</Label>
+                              <Select value={newOrder.source} onValueChange={(v) => setNewOrder({...newOrder, source: v})}>
+                                 <SelectTrigger className="h-10 bg-background border-border text-foreground">
+                                    <SelectValue placeholder="Source" />
+                                 </SelectTrigger>
+                                 <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
+                                    <SelectItem value="manual">Manual Entry</SelectItem>
+                                    <SelectItem value="email">Email</SelectItem>
+                                    <SelectItem value="phone">Phone</SelectItem>
+                                    <SelectItem value="other">Other External</SelectItem>
+                                 </SelectContent>
+                              </Select>
+                           </div>
+                           <div className="space-y-1.5">
+                              <Label className="text-xs font-medium text-foreground">Customer Ref / PO#</Label>
+                              <Input
+                                 type="text"
+                                 placeholder="e.g. PO-89211"
+                                 className="h-10 bg-background border-border text-foreground"
+                                 value={newOrder.customer_order_reference}
+                                 onChange={(e) => setNewOrder({...newOrder, customer_order_reference: e.target.value})}
+                              />
+                           </div>
+                           <div className="space-y-1.5">
+                              <Label className="text-xs font-medium text-foreground">Required Delivery</Label>
+                              <Input
+                                 type="date"
+                                 className="h-10 bg-background border-border text-foreground"
+                                 value={newOrder.required_delivery_date}
+                                 onChange={(e) => setNewOrder({...newOrder, required_delivery_date: e.target.value})}
+                              />
+                           </div>
+                        </div>
                         <div className="space-y-3">
                            <div className="flex justify-between items-center">
                               <Label className="text-sm font-medium text-foreground">Order Items</Label>
@@ -956,7 +1052,13 @@ const Sales = () => {
                      )}
                      <div className="px-8 py-5 border-t border-border flex gap-3">
                         <Button variant="outline" className="flex-1 h-10 rounded-xl" onClick={() => setShowCreateOrder(false)}>Cancel</Button>
-                        <Button className="flex-1 h-10 rounded-xl bg-primary hover:bg-primary/90 text-white" onClick={() => createOrderMutation.mutate({ customer: parseInt(newOrder.customer), items: newOrder.items.filter(i => i.item && i.quantity > 0).map(i => ({ item: parseInt(i.item), quantity: i.quantity })) })}>
+                        <Button className="flex-1 h-10 rounded-xl bg-primary hover:bg-primary/90 text-white" onClick={() => createOrderMutation.mutate({
+                           customer: parseInt(newOrder.customer),
+                           source: newOrder.source || 'manual',
+                           customer_order_reference: newOrder.customer_order_reference || '',
+                           required_delivery_date: newOrder.required_delivery_date || null,
+                           items: newOrder.items.filter(i => i.item && i.quantity > 0).map(i => ({ item: parseInt(i.item), quantity: i.quantity }))
+                        })}>
                            Create Order
                         </Button>
                      </div>

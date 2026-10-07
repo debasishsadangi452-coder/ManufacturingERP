@@ -70,6 +70,7 @@ import { DatabaseArchitectureTab } from "@/components/accounting/DatabaseArchite
 import { APIArchitectureTab } from "@/components/accounting/APIArchitectureTab";
 import { UIArchitectureTab } from "@/components/accounting/UIArchitectureTab";
 import { RolesPermissionsTab } from "@/components/accounting/RolesPermissionsTab";
+import { ApprovalWorkflowTab } from "@/components/accounting/ApprovalWorkflowTab";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -169,7 +170,7 @@ import {
   getVendors,
 } from "@/lib/api";
 
-type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "payables" | "sales" | "purchases" | "inventory" | "manufacturing" | "expenses" | "banking" | "payments" | "taxes" | "reports" | "database_architecture" | "api_architecture" | "ui_architecture" | "roles_permissions" | "quickbooks" | "settings";
+type Tab = "overview" | "coa" | "types" | "years" | "periods" | "erp_context" | "journals" | "general_ledger" | "receivables" | "payables" | "sales" | "purchases" | "inventory" | "manufacturing" | "expenses" | "banking" | "payments" | "taxes" | "reports" | "database_architecture" | "api_architecture" | "ui_architecture" | "roles_permissions" | "quickbooks" | "approval_workflow" | "settings";
 
 const CATEGORY_COLORS: Record<string, string> = {
   asset: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
@@ -347,6 +348,13 @@ export const ACCOUNTING_MODULES: AccountingModuleItem[] = [
     category: "Integration",
     description: "Main books: connection, send everything, sync status, account mapping, failed records and import.",
     icon: Cloud,
+  },
+  {
+    id: "approval_workflow",
+    label: "Approval Workflow",
+    category: "Governance",
+    description: "Multi-tier approval thresholds, segregation of duties (4-eyes principle), and emergency overrides.",
+    icon: CheckCircle2,
   },
   {
     id: "settings",
@@ -7100,6 +7108,11 @@ export default function Accounting() {
         {/* TAB 23: ROLES & PERMISSIONS (BLUEPRINT SECTION #27) */}
         {activeTab === "roles_permissions" && (
           <RolesPermissionsTab onRefreshSummary={fetchData} />
+        )}
+
+        {/* TAB 24: APPROVAL WORKFLOW (BLUEPRINT SECTION #28) */}
+        {activeTab === "approval_workflow" && (
+          <ApprovalWorkflowTab onRefreshSummary={fetchData} />
         )}
 
 
