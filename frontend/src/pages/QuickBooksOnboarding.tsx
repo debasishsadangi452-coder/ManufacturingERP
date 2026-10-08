@@ -222,7 +222,7 @@ export default function QuickBooksOnboarding() {
           (error?.response?.data?.detail || error.message || "Unknown error")
       ),
   });
-
+ 
   // Optional one-time backfill of existing QuickBooks orders. Sales orders
   // arrive as Estimates and purchase orders as PurchaseOrders, so this runs
   // both pulls and reports the combined totals.

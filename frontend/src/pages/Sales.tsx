@@ -28,6 +28,7 @@ import {
   Briefcase,
   Filter,
   Download,
+  FileText,
 } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -40,10 +41,12 @@ import { Progress } from '@/components/ui/progress';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "react-router-dom";
 import {
   getCustomers,
   getSalesOrders,
   createSalesOrder,
+  confirmSalesOrder,
   getAvailableInventory,
   getSalesShipments,
   createCustomer,
@@ -58,9 +61,92 @@ import {
   getPriceList,
   updateSellingPrice
 } from "@/lib/api";
+import { openDocument, traceChain } from "@/lib/trackB";
 import { useAuth } from '@/contexts/AuthContext';
 
+type SalesOrderBookItem = {
+  id: number;
+  item: number;
+  item_name: string;
+  quantity: number;
+};
+
+type SalesOrderBookProductionOrder = {
+  id: number;
+  order_number: string;
+  product_id: number;
+  product_name: string;
+  quantity: number;
+  produced_quantity: number;
+  status: string;
+  qa_status: string;
+  current_operation: string | null;
+};
+
+type SalesOrderBookPlan = {
+  id: number;
+  plan_number: string;
+  status: string;
+};
+
+type SalesOrderBookRequisition = {
+  id: number;
+  requisition_number: string;
+  status: string;
+  purchase_orders: Array<{ id: number; status: string }>;
+};
+
+type SalesOrderBookFulfillment = {
+  order_item_id: number;
+  ordered: number;
+  allocated: number;
+  picked: number;
+  dispatched: number;
+  invoiced: number;
+};
+
+type SalesOrderBookRow = {
+  id: number;
+  customer: number;
+  customer_name: string;
+  status: string;
+  source: string;
+  created_at: string;
+  customer_order_reference?: string;
+  required_delivery_date?: string | null;
+  priority?: string;
+  total_amount: string;
+  production_status?: string;
+  items: SalesOrderBookItem[];
+  production_plans: SalesOrderBookPlan[];
+  production_orders: SalesOrderBookProductionOrder[];
+  purchase_requisitions: SalesOrderBookRequisition[];
+  fulfillment: SalesOrderBookFulfillment[];
+};
+
+type SalesOrderTraceRecord = {
+  label: string;
+  status?: string;
+  shortage?: number;
+  unit?: string;
+};
+
+type SalesOrderTraceStage = {
+  key: string;
+  label: string;
+  complete: boolean;
+  records: SalesOrderTraceRecord[];
+};
+
+type SalesOrderTraceResponse = {
+  results: Array<{
+    customer_order: { id: number } | null;
+    stages: SalesOrderTraceStage[];
+  }>;
+};
+
 const Sales = () => {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<'inventory' | 'orders' | 'billing' | 'crm' | 'logistics' | 'pricing'>('inventory');
@@ -69,6 +155,8 @@ const Sales = () => {
   const [showCreateOrder, setShowCreateOrder] = useState(false);
   const [showAddCustomer, setShowAddCustomer] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [orderBookFilter, setOrderBookFilter] = useState("all");
+  const [expandedOrderId, setExpandedOrderId] = useState<number | null>(null);
   const [fulfillingOrderId, setFulfillingOrderId] = useState<number | null>(null);
   const [payingInvoice, setPayingInvoice] = useState<any>(null);
   const [payment, setPayment] = useState({ amount: "", method: "bank_transfer", reference: "" });
@@ -79,7 +167,10 @@ const Sales = () => {
     source: "manual",
     customer_order_reference: "",
     required_delivery_date: "",
-    items: [{ item: "", quantity: 0 }]
+    priority: "normal",
+    custom_specifications: "",
+    delivery_requirements: "",
+    items: [{ item: "", quantity: "" }]
   });
 
   const emptyCustomer = { name: "", email: "", phone: "", address: "", payment_terms: "" };
@@ -94,7 +185,7 @@ const Sales = () => {
     queryFn: async () => (await getCustomers()).data
   });
 
-  const { data: salesOrders = [], isLoading: ordersLoading } = useQuery({
+  const { data: salesOrders = [], isLoading: ordersLoading } = useQuery<SalesOrderBookRow[]>({
     queryKey: ['sales-orders'],
     queryFn: async () => (await getSalesOrders()).data
   });
@@ -119,6 +210,16 @@ const Sales = () => {
     queryFn: async () => (await getPriceList()).data
   });
 
+  const {
+    data: expandedOrderTrace,
+    isFetching: expandedTraceLoading,
+    error: expandedTraceError,
+  } = useQuery<SalesOrderTraceResponse>({
+    queryKey: ["sales-order-trace", expandedOrderId],
+    queryFn: async () => (await traceChain("sales_order", String(expandedOrderId))).data,
+    enabled: expandedOrderId !== null,
+  });
+
   const updatePriceMutation = useMutation({
     mutationFn: ({ id, price }: { id: number; price: number }) => updateSellingPrice(id, price),
     onSuccess: (res: any, vars) => {
@@ -137,8 +238,8 @@ const Sales = () => {
   // Store users can raise orders and see prices; only Sales, Finance and Admin set them.
   const canSetPrice = ["admin", "sales", "finance"].includes(user?.role || "");
   const missingPriceCount = priceList.filter((p: any) => !(parseFloat(p.selling_price) > 0)).length;
-  const orderLines = newOrder.items.filter((i) => i.item && i.quantity > 0);
-  const orderTotal = orderLines.reduce((sum, i) => sum + basePrice(i.item) * i.quantity, 0);
+  const orderLines = newOrder.items.filter((i) => i.item && Number(i.quantity) > 0);
+  const orderTotal = orderLines.reduce((sum, i) => sum + basePrice(i.item) * Number(i.quantity), 0);
   const orderMissingPrice = orderLines.some((i) => !(basePrice(i.item) > 0));
 
   const savePrice = (id: number) => {
@@ -157,7 +258,7 @@ const Sales = () => {
       queryClient.invalidateQueries({ queryKey: ['sales-orders'] });
       toast.success("Operational Order Authorized", { description: "Inventory and Production have been notified." });
       setShowCreateOrder(false);
-      setNewOrder({ customer: "", source: "manual", customer_order_reference: "", required_delivery_date: "", items: [{ item: "", quantity: 0 }] });
+      setNewOrder({ customer: "", source: "manual", customer_order_reference: "", required_delivery_date: "", priority: "normal", custom_specifications: "", delivery_requirements: "", items: [{ item: "", quantity: "" }] });
       setActiveTab('orders');
     },
     onError: (e: any) => {
@@ -183,6 +284,15 @@ const Sales = () => {
         .map((f) => `${f.replace("_", " ")}: ${[].concat(d[f]).join(" ")}`);
       toast.error("Could not add client", { description: fieldErrors.join(" · ") || d.detail || d.error || e.message });
     }
+  });
+
+  const confirmOrderMutation = useMutation({
+    mutationFn: confirmSalesOrder,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["sales-orders"] });
+      toast.success("Customer order confirmed", { description: "The order is available for production planning." });
+    },
+    onError: (e: any) => toast.error("Could not confirm order", { description: e?.response?.data?.error || e.message }),
   });
 
   const openAddCustomer = (forOrder: boolean) => {
@@ -239,9 +349,11 @@ const Sales = () => {
   const createPlanMutation = useMutation({
     mutationFn: (id: number) => createSalesOrderProductionPlan(id),
     onMutate: (id: number) => { setPlanningOrderId(id); },
-    onSuccess: () => {
+    onSuccess: (response, orderId) => {
       queryClient.invalidateQueries({ queryKey: ['sales-orders'] });
-      toast.success("Production Plan Created", { description: "Production Plan Order raised. Check Production Plans tab." });
+      const plan = response.data?.plans?.[0];
+      toast.success("Production Plan Created", { description: "Opening the read-only planning and material review." });
+      navigate(`/production?tab=plans&orderId=${orderId}${plan?.id ? `&planId=${plan.id}` : ""}`);
     },
     onError: (e: any) => {
       const msg = e?.response?.data?.error || "Could not create production plan.";
@@ -291,14 +403,6 @@ const Sales = () => {
     cancelled: "bg-rose-500/10 text-rose-500 border-rose-500/20",
   };
 
-  const statusColors: any = {
-    pending: "bg-amber-500/10 text-amber-500 border-amber-500/20",
-    confirmed: "bg-blue-500/10 text-blue-500 border-blue-500/20",
-    shipped: "bg-indigo-500/10 text-indigo-500 border-indigo-500/20",
-    delivered: "bg-emerald-500/10 text-emerald-500 border-emerald-500/20",
-    cancelled: "bg-rose-500/10 text-rose-500 border-rose-500/20",
-  };
-
   const stats = {
     // Revenue = fulfilled orders (shipped/delivered); pipeline = still open
     totalRevenue: salesOrders.filter((o: any) => ["shipped", "delivered"].includes(o.status))
@@ -308,6 +412,45 @@ const Sales = () => {
     activeOrders: salesOrders.filter((o: any) => o.status !== 'delivered' && o.status !== 'cancelled').length,
     vesselsAvailable: inventory.filter((i: any) => i.available_for_sales > 0).length,
     customersCount: customers.length,
+  };
+  const orderStage = (order: SalesOrderBookRow) => {
+    if (order.status === "cancelled") return "Cancelled";
+    if (order.status === "delivered") return "Completed";
+    if (order.status === "shipped") return "Dispatched";
+    if (order.production_orders?.some((p: any) => p.qa_status === "pending" || p.qa_status === "partial")) return "Quality Check";
+    if (order.production_status === "in_production") return "In Production";
+    if (order.production_status === "produced") return "Ready to Dispatch";
+    if (order.purchase_requisitions?.some((requisition) =>
+      requisition.purchase_orders.some((purchaseOrder) => purchaseOrder.status !== "received" && purchaseOrder.status !== "cancelled")
+      || ["draft", "submitted", "approved"].includes(requisition.status)
+    )) return "Purchasing";
+    if (order.production_plans?.length) return "Planning";
+    if (order.status === "confirmed") return "Planning";
+    return "Order Review";
+  };
+  const filteredOrders = salesOrders.filter((order) => {
+    const query = searchQuery.trim().toLowerCase();
+    const matchesSearch = !query || [
+      `so-${order.id}`, order.customer_name, order.customer_order_reference,
+      ...order.items.map((line) => line.item_name),
+    ].some((value) => String(value || "").toLowerCase().includes(query));
+    const stage = orderStage(order);
+    const matchesFilter = orderBookFilter === "all"
+      || (orderBookFilter === "planning" && stage === "Planning")
+      || (orderBookFilter === "purchasing" && stage === "Purchasing")
+      || (orderBookFilter === "production" && stage === "In Production")
+      || (orderBookFilter === "quality" && stage === "Quality Check")
+      || (orderBookFilter === "ready" && stage === "Ready to Dispatch")
+      || (orderBookFilter === "completed" && ["Dispatched", "Completed"].includes(stage));
+    return matchesSearch && matchesFilter;
+  });
+  const orderMetrics = {
+    active: salesOrders.filter((order) => !["delivered", "cancelled"].includes(order.status)).length,
+    planning: salesOrders.filter((order) => orderStage(order) === "Planning").length,
+    production: salesOrders.filter((order) => orderStage(order) === "In Production").length,
+    overdue: salesOrders.filter((order) => order.required_delivery_date
+      && new Date(`${order.required_delivery_date}T00:00:00`) < new Date(new Date().toDateString())
+      && !["delivered", "shipped", "cancelled"].includes(order.status)).length,
   };
 
   return (
@@ -392,7 +535,7 @@ const Sales = () => {
                <div className="relative">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
                   <Input 
-                    placeholder="Universal ID Search..." 
+                    placeholder="Search SO, customer, product..."
                     value={searchQuery} 
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="pl-9 h-9 w-48 text-[10px] font-bold bg-slate-100 dark:bg-slate-950 border-none rounded-lg" 
@@ -463,122 +606,252 @@ const Sales = () => {
           )}
 
           {activeTab === 'orders' && (
-            <motion.div key="orders" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-               <Card variant="glass" className="overflow-hidden border-none shadow-none">
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse">
-                      <thead>
-                        <tr className="bg-slate-50/50 dark:bg-slate-900/50 border-b border-blue-50 dark:border-blue-900/10">
-                          <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400">Order ID</th>
-                          <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400">Consignee</th>
-                          <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400">Manifest</th>
-                          <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400">Commitment</th>
-                          <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400">Cycle State</th>
-                          <th className="px-6 py-4 text-xs font-medium text-muted-foreground text-slate-400 text-right">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-blue-50 dark:divide-blue-900/10">
-                        {salesOrders.map((o: any) => (
-                          <tr key={o.id} className="hover:bg-blue-50/20 dark:hover:bg-blue-900/10 transition-colors">
-                            <td className="px-6 py-5">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="font-semibold text-xs text-blue-600">SO-{o.id}</span>
-                                {o.source && (
-                                  <Badge variant="outline" className="text-[8px] h-4 px-1.5 uppercase font-mono tracking-tight text-slate-500 border-slate-300 dark:border-slate-700">
-                                    {o.source}
-                                  </Badge>
+            <motion.div key="orders" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-5">
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                {[
+                  { label: "Active orders", value: orderMetrics.active, icon: ShoppingCart, tone: "text-blue-600 bg-blue-600/10" },
+                  { label: "Needs planning", value: orderMetrics.planning, icon: Activity, tone: "text-violet-600 bg-violet-600/10" },
+                  { label: "In production", value: orderMetrics.production, icon: Package, tone: "text-amber-600 bg-amber-600/10" },
+                  { label: "Past delivery date", value: orderMetrics.overdue, icon: AlertTriangle, tone: "text-rose-600 bg-rose-600/10" },
+                ].map((metric) => (
+                  <Card key={metric.label} variant="glass" className="border-border/70">
+                    <CardContent className="flex items-center justify-between p-4">
+                      <div>
+                        <p className="text-xs text-muted-foreground">{metric.label}</p>
+                        <p className="mt-1 text-2xl font-semibold text-foreground">{metric.value}</p>
+                      </div>
+                      <span className={cn("flex h-10 w-10 items-center justify-center rounded-xl", metric.tone)}>
+                        <metric.icon className="h-5 w-5" />
+                      </span>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+
+              <Card variant="glass" className="overflow-hidden border-border/70 shadow-sm">
+                <div className="flex flex-col gap-4 border-b border-border p-5 lg:flex-row lg:items-center lg:justify-between">
+                  <div>
+                    <h2 className="text-lg font-semibold text-foreground">Customer Order Book</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">Track each confirmed order through planning, production, and fulfillment.</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {[
+                      ["all", "All orders"],
+                      ["planning", "Planning"],
+                      ["purchasing", "Purchasing"],
+                      ["production", "In production"],
+                      ["quality", "Quality check"],
+                      ["ready", "Ready to dispatch"],
+                      ["completed", "Dispatched / completed"],
+                    ].map(([value, label]) => (
+                      <Button key={value} size="sm" variant={orderBookFilter === value ? "default" : "outline"}
+                        className="h-8 rounded-full px-3 text-xs"
+                        onClick={() => setOrderBookFilter(value)}>
+                        {label}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[950px] text-left">
+                    <thead>
+                      <tr className="border-b border-border bg-muted/40">
+                        {["Order / source", "Customer", "Product & production", "Delivery", "Current stage", "Actions"].map((label) => (
+                          <th key={label} className="px-5 py-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {ordersLoading ? (
+                        <tr><td colSpan={6} className="px-5 py-12 text-center text-sm text-muted-foreground"><Loader2 className="mr-2 inline h-4 w-4 animate-spin" />Loading customer orders…</td></tr>
+                      ) : filteredOrders.length === 0 ? (
+                        <tr><td colSpan={6} className="px-5 py-12 text-center text-sm text-muted-foreground">No customer orders match this search or stage.</td></tr>
+                      ) : filteredOrders.map((o) => {
+                        const stage = orderStage(o);
+                        const orderTrace = expandedOrderId === o.id
+                          ? expandedOrderTrace?.results.find((result) => result.customer_order?.id === o.id)
+                          : undefined;
+                        const traceStages = orderTrace?.stages || [];
+                        const mrpRecords = traceStages.find((traceStage) => traceStage.key === "mrp")?.records || [];
+                        const shortageRecords = mrpRecords.filter((record) => record.status === "short");
+                        const overdue = o.required_delivery_date
+                          && new Date(`${o.required_delivery_date}T00:00:00`) < new Date(new Date().toDateString())
+                          && !["delivered", "shipped", "cancelled"].includes(o.status);
+                        const stageTone = stage === "In Production" ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                          : stage === "Quality Check" ? "bg-violet-500/10 text-violet-700 dark:text-violet-300"
+                          : ["Completed", "Dispatched", "Ready to Dispatch"].includes(stage) ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                          : stage === "Cancelled" ? "bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                          : "bg-blue-500/10 text-blue-700 dark:text-blue-300";
+                        return (
+                          <React.Fragment key={o.id}>
+                            <tr className="transition-colors hover:bg-muted/30">
+                              <td className="px-5 py-4 align-top">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-semibold text-sm text-primary">SO-{o.id}</span>
+                                  <Badge variant="outline" className="h-5 text-[9px] uppercase">{o.source || "manual"}</Badge>
+                                </div>
+                                {o.customer_order_reference && <p className="mt-1 text-xs text-muted-foreground">Ref: {o.customer_order_reference}</p>}
+                              </td>
+                              <td className="px-5 py-4 align-top">
+                                <p className="text-sm font-medium text-foreground">{o.customer_name}</p>
+                                <p className="mt-1 text-xs text-muted-foreground">{o.items?.length || 0} product line(s)</p>
+                              </td>
+                              <td className="px-5 py-4 align-top">
+                                <div className="space-y-3">
+                                  {o.items.map((line) => {
+                                    const jobs = o.production_orders.filter((job) => job.product_id === line.item);
+                                    const planned = jobs.reduce((sum, job) => sum + Number(job.quantity || 0), 0);
+                                    const produced = jobs.reduce((sum, job) => sum + Number(job.produced_quantity || 0), 0);
+                                    const percent = planned > 0 ? Math.min(Math.round(produced / planned * 100), 100) : 0;
+                                    return (
+                                      <div key={line.id} className="min-w-[190px]">
+                                        <div className="flex items-baseline justify-between gap-3">
+                                          <span className="max-w-[190px] truncate text-xs font-medium text-foreground">{line.item_name}</span>
+                                          <span className="whitespace-nowrap text-[11px] text-muted-foreground">Order {Number(line.quantity).toLocaleString()}</span>
+                                        </div>
+                                        {jobs.length > 0 ? (
+                                          <div className="mt-1.5">
+                                            <div className="mb-1 flex justify-between text-[10px] text-muted-foreground">
+                                              <span>{jobs.find((job) => job.current_operation)?.current_operation || "Production progress"}</span>
+                                              <span>{Number(produced).toLocaleString()} / {Number(planned).toLocaleString()}</span>
+                                            </div>
+                                            <Progress value={percent} className="h-1.5" />
+                                          </div>
+                                        ) : (
+                                          <p className="mt-1 text-[10px] text-muted-foreground">{o.production_status === "produced" ? "Covered by available stock" : "Production not started"}</p>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                  {o.production_plans.length > 0 && (
+                                    <p className="text-[10px] text-muted-foreground">{o.production_plans.length} production plan(s): {o.production_plans.map((plan) => plan.plan_number).join(", ")}</p>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="px-5 py-4 align-top">
+                                <p className={cn("text-sm", overdue ? "font-semibold text-rose-600" : "text-foreground")}>
+                                  {o.required_delivery_date || "Not specified"}
+                                </p>
+                                {overdue ? (
+                                  <p className="mt-1 flex items-center gap-1 text-[10px] font-medium text-rose-600"><AlertTriangle className="h-3 w-3" />Delivery date passed</p>
+                                ) : (
+                                  <p className="mt-1 text-[10px] text-muted-foreground">{o.priority || "normal"} priority</p>
                                 )}
-                              </div>
-                            </td>
-                            <td className="px-6 py-5">
-                               <div className="space-y-0.5">
-                                 <span className="text-sm font-semibold text-foreground uppercase tracking-tight block">{o.customer_name}</span>
-                                 {o.customer_order_reference && (
-                                   <p className="text-[10px] text-muted-foreground font-mono">Ref: {o.customer_order_reference}</p>
-                                 )}
-                                 {o.required_delivery_date && (
-                                   <p className="text-[10px] text-amber-600 dark:text-amber-400 font-medium">Due: {o.required_delivery_date}</p>
-                                 )}
-                               </div>
-                            </td>
-                            <td className="px-6 py-5">
-                               <div className="space-y-1">
-                                  {o.items?.map((item: any) => (
-                                    <p key={item.id} className="text-[10px] font-bold text-slate-500 uppercase">
-                                       {item.item_name} <span className="text-blue-600">×{item.quantity}</span>
-                                    </p>
-                                  ))}
-                                  {o.production_plans && o.production_plans.length > 0 && (
-                                    <div className="flex flex-wrap gap-1 pt-1">
-                                      {o.production_plans.map((p: any) => (
-                                        <Badge
-                                          key={p.id}
-                                          variant="outline"
-                                          className="text-[8px] h-4 px-1.5 font-mono uppercase bg-blue-50/70 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800"
-                                        >
-                                          Plan: {p.plan_number} ({p.status})
-                                        </Badge>
+                              </td>
+                              <td className="px-5 py-4 align-top">
+                                <Badge className={cn("whitespace-nowrap border-0 text-[10px]", stageTone)}>{stage}</Badge>
+                                <p className="mt-1 text-[10px] text-muted-foreground">Order: {o.status}</p>
+                              </td>
+                              <td className="px-5 py-4 text-right align-top">
+                                <div className="flex flex-wrap justify-end gap-1.5">
+                                  <Button size="sm" variant="ghost" className="h-8 text-xs"
+                                    onClick={() => setExpandedOrderId(expandedOrderId === o.id ? null : o.id)}>
+                                    {expandedOrderId === o.id ? "Close" : "Overview"}
+                                  </Button>
+                                  <Button size="icon" variant="ghost" className="h-8 w-8" title="Print customer order confirmation"
+                                    onClick={() => openDocument("customer_order_confirmation", o.id).catch((e) => toast.error("Could not open confirmation", { description: e?.message }))}>
+                                    <FileText className="h-4 w-4" />
+                                  </Button>
+                                  {["pending", "pending_approval", "draft"].includes(o.status) && (
+                                    <Button size="sm" variant="outline" className="h-8 text-xs" disabled={confirmOrderMutation.isPending} onClick={() => confirmOrderMutation.mutate(o.id)}>Confirm</Button>
+                                  )}
+                                  {o.status === "confirmed" && !o.production_plans.length && (
+                                    <Button size="sm" variant="outline" className="h-8 text-xs" disabled={planningOrderId === o.id} onClick={() => createPlanMutation.mutate(o.id)}>
+                                      {planningOrderId === o.id ? "Planning…" : "Create plan"}
+                                    </Button>
+                                  )}
+                                  {o.status === "pending" && (
+                                    <Button size="sm" className="h-8 text-xs" disabled={fulfillingOrderId === o.id} onClick={() => initializeDeliveryMutation.mutate(o.id)}>
+                                      {fulfillingOrderId === o.id ? "Processing…" : "Initialize delivery"}
+                                    </Button>
+                                  )}
+                                  {o.status === "confirmed" && (
+                                    <Button size="sm" className="h-8 text-xs" disabled={fulfillingOrderId === o.id} onClick={() => fulfillOrderMutation.mutate(o.id)}>
+                                      {fulfillingOrderId === o.id ? "Shipping…" : "Ship"}
+                                    </Button>
+                                  )}
+                                  {o.status === "delivered" && (() => {
+                                    const invoice = invoices.find((entry: any) => entry.sales_order === o.id && entry.status !== "cancelled");
+                                    return invoice ? (
+                                      <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setActiveTab("billing")}>INV-{invoice.id} · {invoice.status}</Button>
+                                    ) : (
+                                      <Button size="sm" className="h-8 text-xs" disabled={generateInvoiceMutation.isPending} onClick={() => generateInvoiceMutation.mutate(o.id)}>Invoice</Button>
+                                    );
+                                  })()}
+                                </div>
+                              </td>
+                            </tr>
+                            {expandedOrderId === o.id && (
+                              <tr className="bg-primary/[0.025]">
+                                <td colSpan={6} className="px-5 py-4">
+                                  <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+                                    <div className="grid flex-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                                      <div><p className="text-[10px] font-semibold uppercase text-muted-foreground">Order value</p><p className="mt-1 text-sm font-semibold">${Number(o.total_amount || 0).toLocaleString()}</p></div>
+                                      <div>
+                                        <p className="text-[10px] font-semibold uppercase text-muted-foreground">Material / MRP</p>
+                                        {expandedTraceLoading ? (
+                                          <p className="mt-1 text-sm text-muted-foreground">Checking requirements…</p>
+                                        ) : expandedTraceError ? (
+                                          <p className="mt-1 text-sm text-rose-600">Could not load MRP status</p>
+                                        ) : mrpRecords.length ? (
+                                          <>
+                                            <p className={cn("mt-1 text-sm font-medium", shortageRecords.length ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300")}>
+                                              {shortageRecords.length ? `${shortageRecords.length} material shortage(s)` : "Materials covered"}
+                                            </p>
+                                            {shortageRecords.slice(0, 3).map((record) => (
+                                              <p key={record.label} className="mt-1 text-[10px] text-muted-foreground">
+                                                {record.label}: {Number(record.shortage || 0).toLocaleString()} {record.unit || ""}
+                                              </p>
+                                            ))}
+                                          </>
+                                        ) : (
+                                          <p className="mt-1 text-sm text-muted-foreground">No MRP requirements recorded</p>
+                                        )}
+                                      </div>
+                                      <div><p className="text-[10px] font-semibold uppercase text-muted-foreground">Fulfillment</p><p className="mt-1 text-sm">{o.fulfillment.map((line) => `${line.dispatched} / ${line.ordered} dispatched`).join(" · ") || "No fulfillment activity"}</p></div>
+                                      <div><p className="text-[10px] font-semibold uppercase text-muted-foreground">Work orders</p><p className="mt-1 text-sm">{o.production_orders.length ? o.production_orders.map((job) => `${job.order_number}: ${job.status}${job.qa_status !== "not_started" ? ` · QA ${job.qa_status}` : ""}`).join(" · ") : "No production order yet"}</p></div>
+                                      <div>
+                                        <p className="text-[10px] font-semibold uppercase text-muted-foreground">Purchasing</p>
+                                        <p className="mt-1 text-sm">
+                                          {o.purchase_requisitions.length
+                                            ? o.purchase_requisitions.map((requisition) =>
+                                              `${requisition.requisition_number}: ${requisition.purchase_orders.length
+                                                ? requisition.purchase_orders.map((purchaseOrder) => purchaseOrder.status).join(", ")
+                                                : requisition.status}`
+                                            ).join(" · ")
+                                            : "No purchase requisition"}
+                                        </p>
+                                      </div>
+                                    </div>
+                                  </div>
+                                  {traceStages.length > 0 && (
+                                    <div className="mt-4 flex gap-2 overflow-x-auto border-t border-border pt-4">
+                                      {traceStages.filter((traceStage) => [
+                                        "customer_order", "production_plan", "mrp", "purchasing", "production_order",
+                                        "wip", "qa", "fg", "dispatch", "invoice",
+                                      ].includes(traceStage.key)).map((traceStage) => (
+                                        <div key={traceStage.key} className="flex min-w-fit items-center gap-2 rounded-full border border-border bg-background px-3 py-1.5">
+                                          <span className={cn("h-2 w-2 rounded-full", traceStage.complete ? "bg-emerald-500" : "bg-muted-foreground/40")} />
+                                          <span className="text-[10px] font-medium text-foreground">{traceStage.label}</span>
+                                        </div>
                                       ))}
                                     </div>
                                   )}
-                               </div>
-                            </td>
-                            <td className="px-6 py-5">
-                               <span className="text-sm font-semibold text-foreground">${parseFloat(o.total_amount).toLocaleString()}</span>
-                            </td>
-                            <td className="px-6 py-5">
-                               <Badge className={cn("text-[9px] h-5 font-semibold uppercase", statusColors[o.status])}>
-                                  {o.status}
-                               </Badge>
-                            </td>
-                            <td className="px-6 py-5 text-right space-x-2">
-                               {o.status !== 'cancelled' && o.status !== 'delivered' && (!o.production_plans || o.production_plans.length === 0) && (
-                                 <Button
-                                   size="sm"
-                                   variant="outline"
-                                   className="h-8 rounded-lg border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 font-semibold text-[9px] uppercase tracking-wider mr-2"
-                                   disabled={planningOrderId === o.id}
-                                   onClick={() => createPlanMutation.mutate(o.id)}
-                                 >
-                                   {planningOrderId === o.id ? "Planning..." : "Create Plan"}
-                                 </Button>
-                               )}
-                               {o.status === 'pending' && (
-                                 <Button size="sm" className="h-8 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[9px] uppercase tracking-widest"
-                                   disabled={fulfillingOrderId === o.id}
-                                   onClick={() => initializeDeliveryMutation.mutate(o.id)}>
-                                   {fulfillingOrderId === o.id ? "Processing..." : "Initialize Delivery"}
-                                 </Button>
-                               )}
-                               {o.status === 'confirmed' && (
-                                 <Button size="sm" className="h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[9px] uppercase tracking-widest"
-                                   disabled={fulfillingOrderId === o.id}
-                                   onClick={() => fulfillOrderMutation.mutate(o.id)}>
-                                   {fulfillingOrderId === o.id ? "Shipping..." : "Initialize Shipment"}
-                                 </Button>
-                               )}
-                               {o.status === 'delivered' && (() => {
-                                 const inv = invoices.find((i: any) => i.sales_order === o.id && i.status !== 'cancelled');
-                                 return inv ? (
-                                   <button type="button" onClick={() => setActiveTab('billing')} title="Open in Invoices"
-                                     className="inline-flex items-center rounded-md border border-emerald-500/30 bg-emerald-500/5 px-2 py-1 text-[10px] font-semibold uppercase text-emerald-600 hover:bg-emerald-500/10">
-                                     INV-{inv.id} · {inv.status}{inv.status !== 'paid' && inv.balance_due != null ? ` · $${Number(inv.balance_due).toLocaleString()} due` : ""}
-                                   </button>
-                                 ) : (
-                                   <Button size="sm" className="h-8 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-[9px] uppercase tracking-widest"
-                                     disabled={generateInvoiceMutation.isPending}
-                                     onClick={() => generateInvoiceMutation.mutate(o.id)}>
-                                     Generate Invoice
-                                   </Button>
-                                 );
-                               })()}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-               </Card>
+                                  <div className="mt-4 flex justify-end border-t border-border pt-3">
+                                    <Link to={`/order-trace?type=sales_order&value=${o.id}`} className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90">
+                                      Full order trace <ArrowRight className="h-3.5 w-3.5" />
+                                    </Link>
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </React.Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
             </motion.div>
           )}
 
@@ -963,11 +1236,39 @@ const Sales = () => {
                                  onChange={(e) => setNewOrder({...newOrder, required_delivery_date: e.target.value})}
                               />
                            </div>
+                           <div className="space-y-1.5">
+                              <Label className="text-xs font-medium text-foreground">Priority</Label>
+                              <Select value={newOrder.priority} onValueChange={(v) => setNewOrder({...newOrder, priority: v})}>
+                                 <SelectTrigger className="h-10 bg-background border-border text-foreground"><SelectValue /></SelectTrigger>
+                                 <SelectContent>
+                                    <SelectItem value="low">Low</SelectItem>
+                                    <SelectItem value="normal">Normal</SelectItem>
+                                    <SelectItem value="high">High</SelectItem>
+                                    <SelectItem value="urgent">Urgent</SelectItem>
+                                 </SelectContent>
+                              </Select>
+                           </div>
+                           <div className="space-y-1.5 md:col-span-2">
+                              <Label className="text-xs font-medium text-foreground">Custom Specifications</Label>
+                              <textarea
+                                 className="min-h-20 w-full rounded-md border border-border bg-background p-2 text-sm text-foreground"
+                                 value={newOrder.custom_specifications}
+                                 onChange={(e) => setNewOrder({...newOrder, custom_specifications: e.target.value})}
+                              />
+                           </div>
+                           <div className="space-y-1.5 md:col-span-2">
+                              <Label className="text-xs font-medium text-foreground">Delivery Requirements</Label>
+                              <textarea
+                                 className="min-h-20 w-full rounded-md border border-border bg-background p-2 text-sm text-foreground"
+                                 value={newOrder.delivery_requirements}
+                                 onChange={(e) => setNewOrder({...newOrder, delivery_requirements: e.target.value})}
+                              />
+                           </div>
                         </div>
                         <div className="space-y-3">
                            <div className="flex justify-between items-center">
                               <Label className="text-sm font-medium text-foreground">Order Items</Label>
-                              <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setNewOrder({ ...newOrder, items: [...newOrder.items, { item: "", quantity: 0 }] })}>
+                              <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setNewOrder({ ...newOrder, items: [...newOrder.items, { item: "", quantity: "" }] })}>
                                  <Plus className="h-3.5 w-3.5 mr-1.5" /> Add Item
                               </Button>
                            </div>
@@ -989,7 +1290,7 @@ const Sales = () => {
                                     </div>
                                     <div className="col-span-4 space-y-1.5">
                                        <Label className="text-xs font-medium text-muted-foreground">Qty</Label>
-                                       <Input type="number" className="h-10 bg-background border-border text-foreground text-center" value={item.quantity} onChange={(e) => { const list = [...newOrder.items]; list[idx].quantity = parseFloat(e.target.value); setNewOrder({...newOrder, items: list}); }} />
+                                       <Input type="number" min="0" step="any" className="h-10 bg-background border-border text-foreground text-center" value={item.quantity} onChange={(e) => { const list = [...newOrder.items]; list[idx].quantity = e.target.value; setNewOrder({...newOrder, items: list}); }} />
                                     </div>
                                     <div className="col-span-1">
                                        <Button variant="ghost" size="icon" className="text-destructive hover:bg-destructive/10 h-10 w-10" onClick={() => setNewOrder({...newOrder, items: newOrder.items.filter((_, i) => i !== idx)})}>
@@ -1031,8 +1332,8 @@ const Sales = () => {
                                                    Change base price
                                                 </button>
                                              ) : null}
-                                             {price > 0 && item.quantity > 0 && (
-                                                <span className="ml-auto font-semibold tabular-nums text-foreground">${(price * item.quantity).toFixed(2)}</span>
+                                             {price > 0 && Number(item.quantity) > 0 && (
+                                                <span className="ml-auto font-semibold tabular-nums text-foreground">${(price * Number(item.quantity)).toFixed(2)}</span>
                                              )}
                                           </div>
                                        );
@@ -1057,7 +1358,10 @@ const Sales = () => {
                            source: newOrder.source || 'manual',
                            customer_order_reference: newOrder.customer_order_reference || '',
                            required_delivery_date: newOrder.required_delivery_date || null,
-                           items: newOrder.items.filter(i => i.item && i.quantity > 0).map(i => ({ item: parseInt(i.item), quantity: i.quantity }))
+                           priority: newOrder.priority,
+                           custom_specifications: newOrder.custom_specifications,
+                           delivery_requirements: newOrder.delivery_requirements,
+                           items: orderLines.map(i => ({ item: parseInt(i.item, 10), quantity: Number(i.quantity) }))
                         })}>
                            Create Order
                         </Button>

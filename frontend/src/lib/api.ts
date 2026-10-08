@@ -292,6 +292,7 @@ export const bulkDeleteInboundOrders = (payload: { ids?: number[]; all_unconfirm
 
 export const getSalesOrders = () => api.get('/api/sales/sales-orders/');
 export const createSalesOrder = (data: any) => api.post('/api/sales/sales-orders/', data);
+export const confirmSalesOrder = (id: number) => api.post(`/api/sales/sales-orders/${id}/confirm_order/`);
 export const getSalesOrderItems = () => api.get('/api/sales/sales-order-items/');
 export const createSalesOrderItem = (data: any) => api.post('/api/sales/sales-order-items/', data);
 export const getSalesShipments = () => api.get('/api/sales/shipments/');

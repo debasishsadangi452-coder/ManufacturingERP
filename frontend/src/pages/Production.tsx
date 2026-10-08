@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -64,14 +64,18 @@ import {
   getSalesOrders,
   getStock,
   getProductionRequests,
+  getInventoryRequests,
   updateRecipe,
   getRecipeMaterialCheck,
   getProductionPlans,
   convertProductionPlan,
   getProductionPlanMRP,
   createPurchaseRequisitionFromMRP,
+  getPurchaseRequisitions,
 } from "@/lib/api";
 import { format, addHours, startOfDay, parseISO, isSameDay, addDays, subDays } from "date-fns";
+import { ShopFloorContent } from "./ShopFloor";
+import { Wrench } from "lucide-react";
 
 // Recipe quantities come off the API as raw floats (unit conversion leaves
 // values like 9071.847398400001). Trim to at most one decimal and group
@@ -82,18 +86,37 @@ const formatQty = (value: number | string | null | undefined) => {
   return n.toLocaleString(undefined, { maximumFractionDigits: 1 });
 };
 
+const getInventoryRequestProgress = (request: any) => {
+  if (request.status === "supplied" || request.purchase_order_status === "received") {
+    return { label: "Received", className: "bg-emerald-50 text-emerald-700 border-emerald-300" };
+  }
+  if (request.status === "cancelled") {
+    return { label: "Cancelled", className: "bg-slate-100 text-slate-600 border-slate-300" };
+  }
+  if (request.purchase_order_status === "ordered") {
+    return { label: "Ordered", className: "bg-indigo-50 text-indigo-700 border-indigo-300" };
+  }
+  if (request.status === "procuring") {
+    return { label: "Processed", className: "bg-amber-50 text-amber-700 border-amber-300" };
+  }
+  return { label: "Requested", className: "bg-blue-50 text-blue-700 border-blue-300" };
+};
+
 export default function Production() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
   const canModify = user?.role === 'admin' || user?.role === 'production';
+  const canViewPlans = canModify || user?.role === 'sales' || user?.role === 'store';
+  const canViewMaterialRequests = canModify || user?.role === 'store';
 
   const [showAddRecipeModal, setShowAddRecipeModal] = useState(false);
   const [showAddOrderModal, setShowAddOrderModal] = useState(false);
   const [showAddIngredientModal, setShowAddIngredientModal] = useState(false);
   const [selectedRecipe, setSelectedRecipe] = useState<any>(null);
   const [selectedDate, setSelectedDate] = useState(new Date());
-  const [activeTab, setActiveTab] = useState("schedule");
+  const [activeTab, setActiveTab] = useState(canModify ? "schedule" : "plans");
   const [showCompletedOrders, setShowCompletedOrders] = useState(false);
 
   const [newOrder, setNewOrder] = useState({
@@ -117,15 +140,18 @@ export default function Production() {
 
   const [selectedPlanForMrp, setSelectedPlanForMrp] = useState<any>(null);
   const [mrpData, setMrpData] = useState<any>(null);
+  const [mrpError, setMrpError] = useState<string | null>(null);
   const [mrpLoading, setMrpLoading] = useState<boolean>(false);
   const [mrpViewMode, setMrpViewMode] = useState<"consolidated" | "tree">("consolidated");
   const [selectedMrpWarehouse, setSelectedMrpWarehouse] = useState<string>("all");
   const [creatingRequisition, setCreatingRequisition] = useState<boolean>(false);
   const [createdRequisition, setCreatedRequisition] = useState<any>(null);
+  const autoOpenedPlanId = useRef<string | null>(null);
 
   const openMrpModal = async (plan: any, warehouseId?: string) => {
     setSelectedPlanForMrp(plan);
     setMrpData(null);
+    setMrpError(null);
     setCreatedRequisition(null);
     setCreatingRequisition(false);
     setMrpLoading(true);
@@ -134,8 +160,12 @@ export default function Production() {
       const params = whParam && whParam !== "all" ? { warehouse: parseInt(whParam) } : undefined;
       const res = await getProductionPlanMRP(plan.id, params);
       setMrpData(res.data);
+      if (canViewMaterialRequests) {
+        queryClient.invalidateQueries({ queryKey: ['inventory-requests'] });
+      }
     } catch (err: any) {
-      toast.error(err.response?.data?.error || "Failed to calculate MRP for plan");
+      const error = err.response?.data?.error;
+      setMrpError(Array.isArray(error) ? error.join(" ") : error || "Failed to calculate MRP for plan.");
     } finally {
       setMrpLoading(false);
     }
@@ -170,6 +200,8 @@ export default function Production() {
       const res = await createPurchaseRequisitionFromMRP(payload);
       const reqData = res.data;
       setCreatedRequisition(reqData.requisition);
+      queryClient.invalidateQueries({ queryKey: ['sales-orders'] });
+      queryClient.invalidateQueries({ queryKey: ['production-plans'] });
       if (reqData.created === false) {
         toast.info(reqData.message || `Purchase Requisition ${reqData.requisition?.requisition_number} already exists for this plan.`);
       } else {
@@ -261,26 +293,75 @@ export default function Production() {
     onSettled: () => setConvertingPlanId(null),
   });
 
-  const [searchParams] = useSearchParams();
   const orderId = searchParams.get('orderId');
   const selectedOrderId = orderId ? Number(orderId) : undefined;
+  const planId = searchParams.get('planId');
+
+  const visiblePlans = productionPlans.filter((plan: any) =>
+    (!selectedOrderId || Number(plan.sales_order) === selectedOrderId)
+    && (!planId || Number(plan.id) === Number(planId))
+  );
 
   useEffect(() => {
     const tab = searchParams.get('tab');
-    if (tab) setActiveTab(tab);
-    // future: handle orderId to highlight specific requests
-  }, [searchParams]);
+    if (canModify) {
+      if (tab) setActiveTab(tab);
+    } else {
+      setActiveTab('plans');
+    }
+  }, [canModify, searchParams]);
+
+  useEffect(() => {
+    if (!canViewPlans || !planId || !productionPlans.length) return;
+    if (autoOpenedPlanId.current === planId) return;
+    const selectedPlan = productionPlans.find((plan: any) => Number(plan.id) === Number(planId));
+    if (!selectedPlan || (selectedOrderId && Number(selectedPlan.sales_order) !== selectedOrderId)) return;
+    autoOpenedPlanId.current = planId;
+    setSelectedMrpWarehouse("all");
+    void openMrpModal(selectedPlan, "all");
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('planId');
+    setSearchParams(nextParams, { replace: true });
+  }, [canViewPlans, planId, productionPlans, selectedOrderId, searchParams, setSearchParams]);
 
   // Requests tab shows sales orders Inventory sent over for production.
   const { data: productionRequests = [], isLoading: requestsLoading } = useQuery({
     queryKey: ['production-requests'],
     queryFn: async () => (await getProductionRequests()).data,
+    enabled: canModify,
+  });
+
+  const { data: inventoryRequests = [], isLoading: inventoryRequestsLoading } = useQuery({
+    queryKey: ['inventory-requests'],
+    queryFn: async () => (await getInventoryRequests()).data,
+    enabled: canViewMaterialRequests,
+    refetchInterval: (activeTab === 'requests' || selectedPlanForMrp) && canViewMaterialRequests ? 10000 : false,
   });
 
   // Deep-link from Inventory (?orderId=45) narrows the list to that order.
   const visibleRequests = productionRequests.filter((r: any) =>
     !selectedOrderId || Number(r.sales_order_id) === selectedOrderId
   );
+  const visibleInventoryRequests = inventoryRequests.filter((request: any) =>
+    !selectedOrderId || Number(request.sales_order_id) === selectedOrderId
+  );
+  const planInventoryRequests = selectedPlanForMrp
+    ? inventoryRequests.filter(
+      (request: any) => Number(request.production_plan_id) === Number(selectedPlanForMrp.id)
+    )
+    : [];
+
+  const { data: purchaseRequisitions = [] } = useQuery({
+    queryKey: ['purchase-requisitions'],
+    queryFn: async () => (await getPurchaseRequisitions()).data,
+    enabled: canViewMaterialRequests,
+  });
+
+  const planPurchaseRequisitions = selectedPlanForMrp
+    ? purchaseRequisitions.filter(
+      (req: any) => Number(req.production_plan) === Number(selectedPlanForMrp.id)
+    )
+    : [];
 
   const startProductionMutation = useMutation({
     mutationFn: (id: number) => startProductionOrder(id),
@@ -445,7 +526,7 @@ export default function Production() {
   };
 
   // If not authorized, show access denied
-  if (!canModify) {
+  if (!canModify && !canViewPlans) {
     return (
       <MainLayout title="Production" subtitle="Batch scheduling, work orders, and line performance">
         <div className="flex flex-col items-center justify-center py-32 gap-4">
@@ -466,7 +547,7 @@ export default function Production() {
       <div className="space-y-8 pb-20">
 
         {/* Operational Health Metrics */}
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        {canModify && <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {[
             { label: "OEE Efficiency", value: "88.4%", icon: Activity, trend: "+2.4%", trendUp: true, color: "text-blue-500" },
             { label: "Active Work Orders", value: activeOrders.toString(), icon: Factory, sub: "Running across lines" },
@@ -501,10 +582,19 @@ export default function Production() {
               </Card>
             </motion.div>
           ))}
-        </div>
+        </div>}
+
+        {!canModify && (
+          <div className="rounded-2xl border border-blue-100 bg-blue-50/60 p-5 dark:border-blue-900/30 dark:bg-blue-950/20">
+            <h2 className="font-semibold">Production Planning handoff</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Review order-specific material requirements here. Sales can view availability; Inventory/Store owns purchase requisitions. Production scheduling and production-order conversion remain with Production.
+            </p>
+          </div>
+        )}
 
         {/* Timeline Controls */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 bg-white dark:bg-slate-900/50 p-6 rounded-2xl border border-blue-50 dark:border-blue-900/20 backdrop-blur-sm">
+        {canModify && <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 bg-white dark:bg-slate-900/50 p-6 rounded-2xl border border-blue-50 dark:border-blue-900/20 backdrop-blur-sm">
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex items-center gap-2 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl">
               <Button variant="ghost" size="icon" onClick={() => setSelectedDate(prev => subDays(prev, 1))} className="h-9 w-9 rounded-lg text-slate-500">
@@ -530,6 +620,7 @@ export default function Production() {
                 { id: 'schedule', label: 'Timeline', icon: Calendar },
                 { id: 'plans', label: 'Production Plans', icon: ClipboardList },
                 { id: 'recipes', label: 'Formulas', icon: FlaskConical },
+                { id: 'shop-floor', label: 'Shop Floor Execution', icon: Wrench },
                 { id: 'requests', label: 'Requests', icon: ClipboardList },
                 { id: 'lines', label: 'Capacity', icon: Factory },
               ].map((tab) => (
@@ -567,10 +658,22 @@ export default function Production() {
                 <Plus className="mr-2 h-4 w-4" /> New Batch
               </Button>
             )}
-            
+            {activeTab === 'recipes' && (
+              <Button
+                variant="premium"
+                className="h-10 px-6 rounded-xl font-black text-[9px] uppercase tracking-[0.2em] shadow-xl shadow-blue-600/30"
+                onClick={() => setShowAddRecipeModal(true)}
+              >
+                <Plus className="mr-2 h-4 w-4" /> New Formula
+              </Button>
+            )}
+          </div>
+        </div>}
+
           {activeTab === 'requests' && (
-            <motion.div key="requests" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="relative rounded-2xl border border-blue-50 dark:border-blue-900/10 bg-white dark:bg-slate-950 overflow-hidden shadow-sm">
-              <div className="p-6">
+            <motion.div key="requests" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="space-y-5">
+              <div className="relative rounded-2xl border border-blue-50 dark:border-blue-900/10 bg-white dark:bg-slate-950 overflow-hidden shadow-sm">
+                <div className="p-6">
                 <div className="mb-4 flex items-center justify-between">
                   <div>
                     <h3 className="text-lg font-semibold">Production Requests</h3>
@@ -624,20 +727,78 @@ export default function Production() {
                     ))}
                   </div>
                 )}
+                </div>
+              </div>
+
+              <div className="relative rounded-2xl border border-blue-50 dark:border-blue-900/10 bg-white dark:bg-slate-950 overflow-hidden shadow-sm">
+                <div className="p-6">
+                  <div className="mb-4">
+                    <h3 className="text-lg font-semibold">Material Procurement Tracking</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Raw-material shortages are requested automatically when a Production Order is created. Planning can continue while Inventory procures them.
+                    </p>
+                  </div>
+                  {inventoryRequestsLoading ? (
+                    <div className="py-8 text-center text-muted-foreground">Loading material requests...</div>
+                  ) : visibleInventoryRequests.length === 0 ? (
+                    <div className="py-10 text-center text-sm text-muted-foreground">
+                      No material requests for the selected order.
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto rounded-lg border">
+                      <table className="w-full text-left text-sm">
+                        <thead className="bg-slate-50 dark:bg-slate-900">
+                          <tr>
+                            <th className="px-4 py-3 font-medium text-muted-foreground">Material</th>
+                            <th className="px-4 py-3 font-medium text-muted-foreground">For</th>
+                            <th className="px-4 py-3 font-medium text-muted-foreground">Required</th>
+                            <th className="px-4 py-3 font-medium text-muted-foreground">Warehouse</th>
+                            <th className="px-4 py-3 font-medium text-muted-foreground">Purchase Order</th>
+                            <th className="px-4 py-3 font-medium text-muted-foreground">Progress</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y">
+                          {visibleInventoryRequests.map((request: any) => {
+                            const progress = getInventoryRequestProgress(request);
+                            return (
+                              <tr key={request.id}>
+                                <td className="px-4 py-3 font-medium">{request.item_name}</td>
+                                <td className="px-4 py-3 text-muted-foreground">
+                                  {request.sales_order_id
+                                    ? `SO #${request.sales_order_id}${request.customer_name ? ` · ${request.customer_name}` : ''}`
+                                    : request.origin_label}
+                                  {request.production_plan_number && (
+                                    <div className="text-xs">Plan {request.production_plan_number}</div>
+                                  )}
+                                  {request.production_order && (
+                                    <div className="text-xs">Production Order #{request.production_order}</div>
+                                  )}
+                                </td>
+                                <td className="px-4 py-3 font-mono">
+                                  {formatQty(request.quantity)} {request.item_unit || ''}
+                                </td>
+                                <td className="px-4 py-3 text-muted-foreground">{request.warehouse_name}</td>
+                                <td className="px-4 py-3 text-muted-foreground">
+                                  {request.purchase_order
+                                    ? `PO #${request.purchase_order} · ${request.purchase_order_status || 'Pending'}`
+                                    : 'Not created'}
+                                </td>
+                                <td className="px-4 py-3">
+                                  <Badge variant="outline" className={cn("font-semibold", progress.className)}>
+                                    {progress.label}
+                                  </Badge>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
               </div>
             </motion.div>
           )}
-{activeTab === 'recipes' && (
-              <Button
-                variant="premium"
-                className="h-10 px-6 rounded-xl font-black text-[9px] uppercase tracking-[0.2em] shadow-xl shadow-blue-600/30"
-                onClick={() => setShowAddRecipeModal(true)}
-              >
-                <Plus className="mr-2 h-4 w-4" /> New Formula
-              </Button>
-            )}
-          </div>
-        </div>
 
         {/* Content Area */}
         <AnimatePresence mode="wait">
@@ -832,7 +993,7 @@ export default function Production() {
                   <p className="text-xs text-muted-foreground">Formal planning bridge linking Customer Orders to Batch Production execution.</p>
                 </div>
                 <Badge variant="outline" className="text-xs font-mono px-3 py-1 bg-blue-50/50 dark:bg-blue-950/30 text-blue-600 border-blue-200">
-                  {productionPlans.length} Plans Active
+                  {visiblePlans.length} Plans Active
                 </Badge>
               </div>
 
@@ -860,7 +1021,7 @@ export default function Production() {
                             Loading Production Plans...
                           </td>
                         </tr>
-                      ) : productionPlans.length === 0 ? (
+                      ) : visiblePlans.length === 0 ? (
                         <tr>
                           <td colSpan={9} className="py-16 text-center text-sm text-slate-400">
                             <ClipboardList className="h-10 w-10 mx-auto mb-3 text-slate-300 dark:text-slate-700" />
@@ -869,7 +1030,7 @@ export default function Production() {
                           </td>
                         </tr>
                       ) : (
-                        productionPlans.map((plan: any) => (
+                        visiblePlans.map((plan: any) => (
                           <tr key={plan.id} className="hover:bg-blue-50/20 dark:hover:bg-blue-900/10 transition-colors">
                             <td className="px-6 py-4 font-mono font-bold text-xs text-blue-600">
                               {plan.plan_number}
@@ -931,7 +1092,7 @@ export default function Production() {
                                 >
                                   <Layers className="h-3 w-3 mr-1" /> MRP / Materials
                                 </Button>
-                                {plan.status !== 'converted' && plan.status !== 'cancelled' && (
+                                {canModify && plan.status !== 'converted' && plan.status !== 'cancelled' && (
                                   <Button
                                     size="sm"
                                     className="h-8 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[9px] uppercase tracking-widest"
@@ -941,7 +1102,7 @@ export default function Production() {
                                     {convertingPlanId === plan.id ? "Converting..." : "Convert to Batch"}
                                   </Button>
                                 )}
-                                {plan.status === 'converted' && (
+                                {canModify && plan.status === 'converted' && (
                                   <Badge variant="outline" className="text-[9px] text-emerald-600 border-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/30 font-bold uppercase tracking-wider">
                                     Converted
                                   </Badge>
@@ -1342,6 +1503,14 @@ export default function Production() {
           </div>
         )}
 
+        {activeTab === 'shop-floor' && (
+          <motion.div key="shop-floor" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+            <div className="relative rounded-2xl border border-blue-50 dark:border-blue-900/10 bg-white dark:bg-slate-950 overflow-hidden shadow-sm p-6">
+              <ShopFloorContent />
+            </div>
+          </motion.div>
+        )}
+
         {/* New Recipe/Formula */}
         {showAddRecipeModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
@@ -1639,6 +1808,11 @@ export default function Production() {
                           BOM v{mrpData.bom.version}
                         </Badge>
                       )}
+                      {mrpData?.source === "formula" && (
+                        <Badge variant="secondary" className="text-[10px] font-mono">
+                          Formula v{mrpData.formula?.version}
+                        </Badge>
+                      )}
                     </div>
                     <p className="text-xs text-muted-foreground mt-0.5">
                       Exploding multi-level BOM for <span className="font-semibold text-foreground uppercase">{selectedPlanForMrp.item_name}</span> ({formatQty(selectedPlanForMrp.planned_quantity)} {selectedPlanForMrp.item_unit || 'units'})
@@ -1672,10 +1846,30 @@ export default function Production() {
                   </div>
                 ) : !mrpData ? (
                   <div className="py-12 text-center text-sm text-muted-foreground">
-                    No MRP data returned.
+                    {mrpError ? (
+                      <div className="mx-auto max-w-xl space-y-3">
+                        <p className="font-semibold text-amber-700 dark:text-amber-300">Material availability cannot be calculated</p>
+                        <p role="alert">{mrpError}</p>
+                        <p>
+                          Ask a Store or Admin user to create and activate a BOM for {selectedPlanForMrp.item_name} in Inventory → Bills of Materials. MRP will remain unavailable until its components are configured.
+                        </p>
+                        {(user?.role === 'store' || user?.role === 'admin') && (
+                          <Button variant="outline" onClick={() => navigate("/inventory?view=boms")}>
+                            Open BOM Setup
+                          </Button>
+                        )}
+                      </div>
+                    ) : (
+                      "No MRP data returned."
+                    )}
                   </div>
                 ) : (
                   <>
+                    {mrpData.source === "formula" && (
+                      <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-3 text-sm text-blue-900 dark:border-blue-900/40 dark:bg-blue-950/30 dark:text-blue-100">
+                        Material requirements are calculated from the existing production formula. Configure a BOM in Inventory to enable multi-level BOM explosion for this product.
+                      </div>
+                    )}
                     {/* Status & KPI Cards */}
                     <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                       <div className="p-4 rounded-xl border border-border bg-slate-50/50 dark:bg-slate-900/30">
@@ -1710,6 +1904,8 @@ export default function Production() {
                         "p-4 rounded-xl border",
                         mrpData.has_shortage
                           ? "border-red-200 dark:border-red-900/50 bg-red-50/50 dark:bg-red-950/20"
+                          : mrpData.consolidated?.some((c: any) => c.status === 'incoming')
+                          ? "border-blue-200 dark:border-blue-900/50 bg-blue-50/50 dark:bg-blue-950/20"
                           : "border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/50 dark:bg-emerald-950/20"
                       )}>
                         <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Availability Verdict</span>
@@ -1719,6 +1915,11 @@ export default function Production() {
                               <AlertTriangle className="h-4 w-4 text-red-600" />
                               <span className="text-sm font-bold text-red-600 uppercase">Shortage Detected</span>
                             </>
+                          ) : mrpData.consolidated?.some((c: any) => c.status === 'incoming') ? (
+                            <>
+                              <CheckCircle className="h-4 w-4 text-blue-600" />
+                              <span className="text-sm font-bold text-blue-600 uppercase">Materials Incoming</span>
+                            </>
                           ) : (
                             <>
                               <CheckCircle className="h-4 w-4 text-emerald-600" />
@@ -1727,7 +1928,11 @@ export default function Production() {
                           )}
                         </div>
                         <span className="text-[10px] text-muted-foreground">
-                          {mrpData.has_shortage ? "Procurement required" : "Ready for batch scheduling"}
+                          {mrpData.has_shortage 
+                            ? "Procurement required" 
+                            : mrpData.consolidated?.some((c: any) => c.status === 'incoming')
+                            ? "Pending Goods Receipt before shop-floor tasks"
+                            : "Ready for shop-floor scheduling"}
                         </span>
                       </div>
                     </div>
@@ -1802,6 +2007,7 @@ export default function Production() {
                                     <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Component Item</th>
                                     <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Gross Required</th>
                                     <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Available In Stock</th>
+                                    <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Incoming (PO)</th>
                                     <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Net Requirement</th>
                                     <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Shortage</th>
                                     <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Status</th>
@@ -1817,6 +2023,7 @@ export default function Production() {
                                       </td>
                                       <td className="px-4 py-2.5 font-mono">{formatQty(item.required_quantity)} {item.unit}</td>
                                       <td className="px-4 py-2.5 font-mono text-muted-foreground">{formatQty(item.available_quantity)} {item.unit}</td>
+                                      <td className="px-4 py-2.5 font-mono text-blue-600 font-medium">{formatQty(item.on_order_quantity)} {item.unit}</td>
                                       <td className="px-4 py-2.5 font-mono font-semibold text-indigo-600">{formatQty(item.net_requirement)} {item.unit}</td>
                                       <td className="px-4 py-2.5 font-mono font-bold text-red-600">
                                         {item.shortage_quantity > 0 ? `${formatQty(item.shortage_quantity)} ${item.unit}` : "0"}
@@ -1828,6 +2035,8 @@ export default function Production() {
                                             "text-[9px] uppercase font-bold",
                                             item.status === 'shortage'
                                               ? "bg-red-50 text-red-700 border-red-300 dark:bg-red-950 dark:text-red-300"
+                                              : item.status === 'incoming'
+                                              ? "bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950 dark:text-blue-300"
                                               : "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300"
                                           )}
                                         >
@@ -1860,6 +2069,7 @@ export default function Production() {
                                   <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Raw Material</th>
                                   <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Gross Required</th>
                                   <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Available In Stock</th>
+                                  <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Incoming (PO)</th>
                                   <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Net Requirement</th>
                                   <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Shortage</th>
                                   <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Status</th>
@@ -1875,6 +2085,7 @@ export default function Production() {
                                     </td>
                                     <td className="px-4 py-2.5 font-mono">{formatQty(item.required_quantity)} {item.unit}</td>
                                     <td className="px-4 py-2.5 font-mono text-muted-foreground">{formatQty(item.available_quantity)} {item.unit}</td>
+                                    <td className="px-4 py-2.5 font-mono text-blue-600 font-medium">{formatQty(item.on_order_quantity)} {item.unit}</td>
                                     <td className="px-4 py-2.5 font-mono font-semibold text-indigo-600">{formatQty(item.net_requirement)} {item.unit}</td>
                                     <td className="px-4 py-2.5 font-mono font-bold text-red-600">
                                       {item.shortage_quantity > 0 ? `${formatQty(item.shortage_quantity)} ${item.unit}` : "0"}
@@ -1886,6 +2097,8 @@ export default function Production() {
                                           "text-[9px] uppercase font-bold",
                                           item.status === 'shortage'
                                             ? "bg-red-50 text-red-700 border-red-300 dark:bg-red-950 dark:text-red-300"
+                                            : item.status === 'incoming'
+                                            ? "bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950 dark:text-blue-300"
                                             : "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300"
                                         )}
                                       >
@@ -1992,6 +2205,69 @@ export default function Production() {
                         </div>
                       </div>
                     )}
+
+                    {canViewMaterialRequests && (
+                      <div className="rounded-xl border border-border bg-background p-4 space-y-3">
+                        <div>
+                          <h3 className="text-sm font-semibold">Inventory Request Progress</h3>
+                          <p className="text-xs text-muted-foreground">
+                            Raw-material requests are created in Inventory when this plan converts to a Production Order. Planning can continue while procurement is in progress.
+                          </p>
+                        </div>
+                        {inventoryRequestsLoading ? (
+                          <p className="text-xs text-muted-foreground">Loading request statuses...</p>
+                        ) : planInventoryRequests.length === 0 ? (
+                          <div className="space-y-2">
+                            <p className="text-xs text-muted-foreground">
+                              No Inventory Requests have been raised for this plan yet.
+                            </p>
+                            {planPurchaseRequisitions.map((req: any) => (
+                              <div key={req.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 bg-slate-50 dark:bg-slate-900/50">
+                                <div className="min-w-0">
+                                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Purchase Requisition: {req.requisition_number}</span>
+                                  <span className="ml-2 text-[10px] text-muted-foreground">
+                                    {req.items?.length || 0} items requested
+                                  </span>
+                                </div>
+                                <Badge variant="outline" className={cn(
+                                  "font-semibold",
+                                  req.status === 'approved' ? "bg-blue-50 text-blue-700 border-blue-300" :
+                                  req.status === 'converted' ? "bg-indigo-50 text-indigo-700 border-indigo-300" :
+                                  "bg-emerald-50 text-emerald-700 border-emerald-300"
+                                )}>
+                                  {req.status === 'approved' ? 'Approved (Pending PO)' : 
+                                   req.status === 'converted' ? 'Ordered' :
+                                   req.status === 'draft' ? 'Draft' : req.status}
+                                </Badge>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="space-y-2">
+                            {planInventoryRequests.map((request: any) => {
+                              const progress = getInventoryRequestProgress(request);
+                              return (
+                                <div key={request.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2">
+                                  <div className="min-w-0">
+                                    <span className="text-xs font-semibold">{request.item_name}</span>
+                                    <span className="ml-2 text-xs text-muted-foreground">
+                                      {formatQty(request.quantity)} {request.item_unit}
+                                    </span>
+                                    <span className="ml-2 text-[10px] text-muted-foreground">
+                                      Request #{request.id}
+                                      {request.purchase_order ? ` · PO #${request.purchase_order}` : ''}
+                                    </span>
+                                  </div>
+                                  <Badge variant="outline" className={cn("font-semibold", progress.className)}>
+                                    {progress.label}
+                                  </Badge>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </>
                 )}
               </div>
@@ -2000,20 +2276,31 @@ export default function Production() {
               <div className="px-8 py-4 border-t border-border flex flex-wrap items-center justify-between gap-3 bg-slate-50/50 dark:bg-slate-900/50">
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] text-muted-foreground italic">
-                    MRP identifies material shortages. Use the button to generate a Purchase Requisition for procurement.
+                    {user?.role === 'sales'
+                      ? "MRP identifies material shortages. Inventory/Store handles purchase requisitions."
+                      : "Converting this plan creates Inventory Requests for raw-material shortages. The Purchase Requisition action below is a separate procurement record."}
                   </span>
-                  {createdRequisition && (
-                    <Badge variant="outline" className="font-mono text-xs bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300">
-                      Requisition: {createdRequisition.requisition_number} ({createdRequisition.status})
-                    </Badge>
+                  {(createdRequisition || planPurchaseRequisitions.length > 0) && (
+                    <div className="flex flex-wrap gap-2">
+                      {(createdRequisition ? [createdRequisition] : planPurchaseRequisitions).map((req: any) => (
+                        <Badge key={req.id} variant="outline" className={cn(
+                          "font-mono text-xs",
+                          req.status === 'approved' ? "bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950 dark:text-blue-300" :
+                          req.status === 'converted' ? "bg-indigo-50 text-indigo-700 border-indigo-300 dark:bg-indigo-950 dark:text-indigo-300" :
+                          "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300"
+                        )}>
+                          Requisition: {req.requisition_number} ({req.status === 'approved' ? 'Approved - Pending PO' : req.status})
+                        </Badge>
+                      ))}
+                    </div>
                   )}
                 </div>
                 <div className="flex items-center gap-2.5">
-                  {mrpData?.has_shortage && (
+                  {(canModify || user?.role === 'store') && mrpData?.has_shortage && (
                     <Button
                       variant="default"
                       className="bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs h-9 px-4 gap-1.5 font-semibold shadow-sm"
-                      disabled={creatingRequisition || (createdRequisition && createdRequisition.id)}
+                      disabled={creatingRequisition || (createdRequisition && createdRequisition.id) || planPurchaseRequisitions.length > 0}
                       onClick={handleGenerateRequisition}
                     >
                       {creatingRequisition ? (

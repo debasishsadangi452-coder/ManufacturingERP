@@ -14,14 +14,18 @@ import { apiError, openDocument, traceChain, type DocumentType } from "@/lib/tra
 const SEARCH_TYPES = [
   ["sales_order", "Customer order"], ["production_plan", "Production plan"], ["production_order", "Production order"],
   ["product", "Product"], ["lot", "Batch / lot"], ["dispatch", "Dispatch"], ["invoice", "Invoice"],
+  ["purchase_order", "Purchase order"], ["goods_receipt", "Goods receipt"],
 ];
 
 // Records that can be re-traced from (drill-down) and the document each one prints.
 const RETRACE: Record<string, string> = {
   production_order: "production_order", lot: "lot", dispatch: "dispatch", invoice: "invoice", production_plan: "production_plan",
+  purchase_order: "purchase_order", goods_receipt: "goods_receipt",
 };
 const DOCS: Record<string, DocumentType> = {
-  production_order: "traveler", quality_check: "qa_inspection", dispatch: "delivery_note", invoice: "invoice",
+  production_plan: "production_plan", production_order: "traveler", purchase_order: "purchase_order",
+  goods_receipt: "goods_receipt", dispatch_pick: "dispatch_pick_list",
+  quality_check: "qa_inspection", dispatch: "delivery_note", invoice: "invoice",
 };
 const HIDDEN = new Set(["link", "label", "status"]);
 
@@ -49,7 +53,7 @@ export default function OrderTrace() {
   const drill = (link: any) => {
     const t = RETRACE[link.type];
     if (!t) return;
-    const v = link.type === "production_plan" ? link.id : String(link.id);
+    const v = String(link.id);
     setType(t);
     setValue(v);
     setQuery({ type: t, value: link.type === "production_order" || link.type === "dispatch" ? `#${v}` : v });

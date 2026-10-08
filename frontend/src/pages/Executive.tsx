@@ -69,6 +69,14 @@ export default function Executive() {
           <div><Label className="text-xs">From</Label><Input type="date" value={range.start} onChange={(e) => e.target.value && setRange({ ...range, start: e.target.value })} /></div>
           <div><Label className="text-xs">To</Label><Input type="date" value={range.end} onChange={(e) => e.target.value && setRange({ ...range, end: e.target.value })} /></div>
         </div>
+        {!data.business_rules?.confirmed && (
+          <Card className="border-amber-500/50">
+            <CardContent className="py-3 text-sm text-amber-700 dark:text-amber-300">
+              Manufacturing policies are awaiting client sign-off. Current configured rules: incoming QC {data.business_rules?.incoming_qc_required ? "required" : "not required"}, overhead {data.business_rules?.overhead_method} at {money(data.business_rules?.overhead_rate)}, open POs {data.business_rules?.include_open_purchase_orders_in_mrp ? "included" : "excluded"} in MRP, safety stock {data.business_rules?.protect_safety_stock_in_mrp ? "protected" : "not protected"}, partial fulfillment {data.business_rules?.allow_partial_production_and_dispatch ? "allowed" : "disabled"}.
+              {data.business_rules?.notes ? ` Notes: ${data.business_rules.notes}` : ""}
+            </CardContent>
+          </Card>
+        )}
 
         <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm">Order pipeline (units)</CardTitle></CardHeader>

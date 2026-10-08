@@ -1,5 +1,5 @@
-import { useState, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, useMemo, useEffect } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
@@ -85,7 +85,7 @@ interface Item {
   id: number;
   name: string;
   unit: string;
-  category: "raw_material" | "intermediate" | "semi_finished" | "finished_good";
+  category: "raw_material" | "packaging" | "intermediate" | "semi_finished" | "finished_good";
   quickbooks_id?: string;
   quickbooks_last_synced_at?: string | null;
   quickbooks_item_type?: string;
@@ -94,6 +94,10 @@ interface Item {
   purchase_cost?: string | number;
   selling_price?: string | number;
   reorder_point?: number | null;
+  default_warehouse?: number | null;
+  safety_stock?: number;
+  minimum_order_quantity?: number;
+  lead_time_days?: number;
   erp_classification?: string | null;
 }
 
@@ -101,6 +105,8 @@ interface Warehouse {
   id: number;
   name: string;
   location: string;
+  warehouse_type?: string;
+  is_virtual?: boolean;
   items?: Array<{
     item_id: number;
     item_name: string;
@@ -125,11 +131,17 @@ const statusConfig = {
 
 export default function Inventory() {
   const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
   const { user } = useAuth();
   const canModifyInventory = user?.role === 'admin' || user?.role === 'store';
   const canAccessProduction = user?.role === 'admin' || user?.role === 'production';
 
   const [activeView, setActiveView] = useState<"items" | "warehouses" | "boms" | "requests" | "fulfillment">("items");
+  useEffect(() => {
+    if (searchParams.get("view") === "boms" && canModifyInventory) {
+      setActiveView("boms");
+    }
+  }, [canModifyInventory, searchParams]);
   // BOM management states
   const [bomSearchQuery, setBomSearchQuery] = useState("");
   const [bomClassificationFilter, setBomClassificationFilter] = useState<"all" | "semi_finished" | "finished_good">("all");
@@ -164,9 +176,17 @@ export default function Inventory() {
     sku: "",
     purchase_cost: "",
     selling_price: "",
+    default_warehouse: "",
+    costing_rule: "purchase_cost",
+    reorder_point: "",
+    safety_stock: "0",
+    minimum_order_quantity: "0",
+    lead_time_days: "0",
   };
   const [newItem, setNewItem] = useState(emptyItemForm);
-  const [newWarehouse, setNewWarehouse] = useState({ name: "", location: "", capacity: "" });
+  const [newWarehouse, setNewWarehouse] = useState({
+    name: "", location: "", capacity: "", warehouse_type: "general", is_virtual: false,
+  });
   const [procuringId, setProcuringId] = useState<number | null>(null);
   const [procuringAll, setProcuringAll] = useState(false);
   // Bulk selection on the requests table
@@ -248,7 +268,7 @@ export default function Inventory() {
       queryClient.invalidateQueries({ queryKey: ['warehouses'] });
       toast.success("Facility Created", { description: "New warehouse location is active" });
       setShowAddWarehouseModal(false);
-      setNewWarehouse({ name: "", location: "", capacity: "" });
+      setNewWarehouse({ name: "", location: "", capacity: "", warehouse_type: "general", is_virtual: false });
     },
     onError: (err: any) => {
       const data = err?.response?.data;
@@ -1639,6 +1659,7 @@ export default function Inventory() {
                         </SelectTrigger>
                         <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
                           <SelectItem value="raw_material" className="text-xs font-bold uppercase text-foreground hover:bg-muted focus:bg-muted">Raw Material</SelectItem>
+                          <SelectItem value="packaging" className="text-xs font-bold uppercase text-foreground hover:bg-muted focus:bg-muted">Packaging / Other Material</SelectItem>
                           <SelectItem value="semi_finished" className="text-xs font-bold uppercase text-foreground hover:bg-muted focus:bg-muted">Semi-Finished</SelectItem>
                           <SelectItem value="intermediate" className="text-xs font-bold uppercase text-foreground hover:bg-muted focus:bg-muted">Intermediate (Legacy)</SelectItem>
                           <SelectItem value="finished_good" className="text-xs font-bold uppercase text-foreground hover:bg-muted focus:bg-muted">Finished Good</SelectItem>
@@ -1667,7 +1688,7 @@ export default function Inventory() {
                     </div>
                     {newItem.category !== "intermediate" && newItem.category !== "semi_finished" && <div className="space-y-2">
                       <Label className="text-xs font-medium text-muted-foreground text-slate-500">
-                        {newItem.category === "raw_material" ? "Purchase Cost" : "Selling Price"}
+                        {newItem.category === "finished_good" ? "Selling Price" : "Purchase Cost"}
                       </Label>
                       <Input
                         type="number"
@@ -1675,21 +1696,62 @@ export default function Inventory() {
                         step="0.01"
                         className="h-12 bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 rounded-xl font-bold"
                         placeholder="0.00"
-                        value={newItem.category === "raw_material" ? newItem.purchase_cost : newItem.selling_price}
+                        value={newItem.category === "finished_good" ? newItem.selling_price : newItem.purchase_cost}
                         onChange={(e) =>
                           setNewItem({
                             ...newItem,
-                            [newItem.category === "raw_material" ? "purchase_cost" : "selling_price"]: e.target.value,
+                            [newItem.category === "finished_good" ? "selling_price" : "purchase_cost"]: e.target.value,
                           })
                         }
                       />
                     </div>}
                   </div>
 
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label className="text-xs font-medium text-muted-foreground text-slate-500">Default Warehouse</Label>
+                      <Select value={newItem.default_warehouse || "none"} onValueChange={(v) => setNewItem({ ...newItem, default_warehouse: v === "none" ? "" : v })}>
+                        <SelectTrigger><SelectValue placeholder="No default" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">No default warehouse</SelectItem>
+                          {warehouses.map((warehouse: Warehouse) => <SelectItem key={warehouse.id} value={String(warehouse.id)}>{warehouse.name}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-xs font-medium text-muted-foreground text-slate-500">Costing Rule</Label>
+                      <Select value={newItem.costing_rule} onValueChange={(v) => setNewItem({ ...newItem, costing_rule: v })}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="purchase_cost">Item purchase cost</SelectItem>
+                          <SelectItem value="latest_po">Latest purchase price</SelectItem>
+                          <SelectItem value="weighted_average">Weighted average</SelectItem>
+                          <SelectItem value="standard">Standard cost</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-xs font-medium text-muted-foreground text-slate-500">Reorder Point</Label>
+                      <Input type="number" min="0" step="0.01" value={newItem.reorder_point} onChange={(e) => setNewItem({ ...newItem, reorder_point: e.target.value })} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-xs font-medium text-muted-foreground text-slate-500">Safety Stock</Label>
+                      <Input type="number" min="0" step="0.01" value={newItem.safety_stock} onChange={(e) => setNewItem({ ...newItem, safety_stock: e.target.value })} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-xs font-medium text-muted-foreground text-slate-500">Minimum Order Qty (purchase UOM)</Label>
+                      <Input type="number" min="0" step="0.01" value={newItem.minimum_order_quantity} onChange={(e) => setNewItem({ ...newItem, minimum_order_quantity: e.target.value })} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-xs font-medium text-muted-foreground text-slate-500">Lead Time (days)</Label>
+                      <Input type="number" min="0" step="1" value={newItem.lead_time_days} onChange={(e) => setNewItem({ ...newItem, lead_time_days: e.target.value })} />
+                    </div>
+                  </div>
+
                   <div className="rounded-xl border border-blue-100 dark:border-blue-900/40 bg-blue-50/60 dark:bg-blue-900/10 px-4 py-3">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300">
-                      {newItem.category === "raw_material"
-                        ? "Raw materials sync to QuickBooks as Inventory items and are purchase-only through vendors."
+                      {newItem.category === "raw_material" || newItem.category === "packaging"
+                        ? "Materials sync to QuickBooks as Inventory items and are procured through vendors."
                         : newItem.category === "intermediate" || newItem.category === "semi_finished"
                         ? "Semi-finished items are made by one recipe and used by another. They are neither bought nor sold; their cost comes from their recipe."
                         : "Finished goods are sales items and cannot be added to vendor purchase orders."}
@@ -1706,8 +1768,14 @@ export default function Inventory() {
                         category: newItem.category,
                         unit: newItem.unit,
                         sku: newItem.sku.trim(),
-                        purchase_cost: newItem.category === "raw_material" ? Number(newItem.purchase_cost || 0) : 0,
+                        purchase_cost: newItem.category !== "finished_good" ? Number(newItem.purchase_cost || 0) : 0,
                         selling_price: newItem.category === "finished_good" ? Number(newItem.selling_price || 0) : 0,
+                        default_warehouse: newItem.default_warehouse ? Number(newItem.default_warehouse) : null,
+                        costing_rule: newItem.costing_rule,
+                        reorder_point: newItem.reorder_point ? Number(newItem.reorder_point) : null,
+                        safety_stock: Number(newItem.safety_stock || 0),
+                        minimum_order_quantity: Number(newItem.minimum_order_quantity || 0),
+                        lead_time_days: Number(newItem.lead_time_days || 0),
                       })}
                     >
                       {addItemMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
@@ -1850,13 +1918,36 @@ export default function Inventory() {
                     onChange={(e) => setNewWarehouse({ ...newWarehouse, capacity: e.target.value })}
                   />
                 </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium">Warehouse Role</Label>
+                  <Select value={newWarehouse.warehouse_type} onValueChange={(v) => setNewWarehouse({
+                    ...newWarehouse, warehouse_type: v, is_virtual: v === "virtual" ? true : newWarehouse.is_virtual,
+                  })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="general">General</SelectItem>
+                      <SelectItem value="raw_material">Raw Material / Purchasing</SelectItem>
+                      <SelectItem value="production">Production / Shop Floor</SelectItem>
+                      <SelectItem value="finished_goods">Finished Goods</SelectItem>
+                      <SelectItem value="virtual">Virtual</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <label className="flex items-center gap-2 text-xs">
+                  <input type="checkbox" checked={newWarehouse.is_virtual} onChange={(e) => setNewWarehouse({ ...newWarehouse, is_virtual: e.target.checked })} />
+                  Logical / virtual location
+                </label>
               </div>
               <div className="flex gap-2 px-6 py-4 border-t border-border">
                 <Button variant="outline" className="flex-1" onClick={() => setShowAddWarehouseModal(false)}>Cancel</Button>
                 <Button
                   className="flex-1"
                   disabled={!newWarehouse.name.trim() || addWarehouseMutation.isPending}
-                  onClick={() => addWarehouseMutation.mutate({ name: newWarehouse.name.trim(), location: newWarehouse.location, capacity: parseInt(newWarehouse.capacity) || 0 })}
+                  onClick={() => addWarehouseMutation.mutate({
+                    name: newWarehouse.name.trim(), location: newWarehouse.location,
+                    capacity: parseInt(newWarehouse.capacity) || 0,
+                    warehouse_type: newWarehouse.warehouse_type, is_virtual: newWarehouse.is_virtual,
+                  })}
                 >
                   {addWarehouseMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
                   Create Facility

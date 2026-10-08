@@ -204,6 +204,7 @@ export default function Procurement() {
       toast.success(res.data?.message || "Requisition converted to Purchase Order successfully!");
       refetchRequisitions();
       queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
+      queryClient.invalidateQueries({ queryKey: ["sales-orders"] });
       setSelectedReqForModal(null);
       setConvertingReqId(null);
     },
@@ -426,6 +427,7 @@ export default function Procurement() {
     }
 
     queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
+    queryClient.invalidateQueries({ queryKey: ["sales-orders"] });
     queryClient.invalidateQueries({ queryKey: ["stock"] });
     queryClient.invalidateQueries({ queryKey: ["procurement-budget"] });
     setBulkBusy(null);
@@ -459,6 +461,7 @@ export default function Procurement() {
         old.map((o) => o.id === id ? { ...o, status: "ordered" } : o)
       );
       queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
+      queryClient.invalidateQueries({ queryKey: ["sales-orders"] });
       // Placing a single order is its own ordering action and drafts its own
       // email, so the Mail Center list needs refreshing too.
       queryClient.invalidateQueries({ queryKey: ["vendor-emails"] });
@@ -479,6 +482,7 @@ export default function Procurement() {
       const { ordered = [], rejected = [], emails_created = [] } = res.data ?? {};
 
       queryClient.invalidateQueries({ queryKey: ["purchase-orders"] });
+      queryClient.invalidateQueries({ queryKey: ["sales-orders"] });
       queryClient.invalidateQueries({ queryKey: ["vendor-emails"] });
       setSelectedOrderIds([]);
 

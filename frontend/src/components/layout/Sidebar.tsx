@@ -59,7 +59,6 @@ const navGroups: NavGroup[] = [
     label: "Operations",
     items: [
       { title: "Production", icon: Factory, path: "/production", badge: "Live", roles: ["admin", "production"] },
-      { title: "Shop Floor", icon: Wrench, path: "/shop-floor", roles: ["admin", "production"] },
       { title: "Inventory", icon: Package, path: "/inventory", roles: ["admin", "store", "production"] },
       { title: "Procurement", icon: ShoppingCart, path: "/procurement", roles: ["admin", "store"] },
       { title: "Quality Control", icon: ClipboardCheck, path: "/quality", roles: ["admin", "quality"] },

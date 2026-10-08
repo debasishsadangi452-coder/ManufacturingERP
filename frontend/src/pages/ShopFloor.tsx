@@ -590,13 +590,12 @@ function Routing() {
   );
 }
 
-export default function ShopFloor() {
+export function ShopFloorContent() {
   const [open, setOpen] = useState<any | null>(null);
   return (
-    <MainLayout title="Shop Floor" subtitle="WIP, operations, resources and capacity">
-    <div className="mx-auto w-full max-w-6xl space-y-6 p-6">
+    <div className="w-full space-y-6">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-semibold"><Wrench className="h-6 w-6 text-primary" /> Shop Floor</h1>
+        <h1 className="flex items-center gap-2 text-2xl font-semibold"><Wrench className="h-6 w-6 text-primary" /> Shop Floor Execution</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Where every production order sits, operation by operation. Finished output goes to QA; only QA-approved units become sellable stock.
         </p>
@@ -618,6 +617,15 @@ export default function ShopFloor() {
       <OrderSheet row={open} onClose={() => setOpen(null)} />
       <p className="flex items-center gap-1 text-xs text-muted-foreground"><FileText className="h-3 w-3" /> Documents open in a new tab, ready to print or save as PDF.</p>
     </div>
+  );
+}
+
+export default function ShopFloor() {
+  return (
+    <MainLayout title="Shop Floor" subtitle="WIP, operations, resources and capacity">
+      <div className="mx-auto w-full max-w-6xl p-6">
+        <ShopFloorContent />
+      </div>
     </MainLayout>
   );
 }

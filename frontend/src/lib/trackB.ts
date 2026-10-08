@@ -75,7 +75,8 @@ export const getAccountingMapping = () => api.get("/api/insights/accounting-mapp
 
 // --- Documents (TB-12 / 13) ------------------------------------------------------
 export type DocumentType =
-  | "production_order" | "traveler" | "pick_list" | "material_requisition"
+  | "customer_order_confirmation" | "production_plan" | "production_order" | "traveler" | "pick_list" | "material_requisition"
+  | "purchase_order" | "goods_receipt" | "dispatch_pick_list"
   | "qa_inspection" | "qa_certificate" | "delivery_note" | "dispatch_note"
   | "invoice" | "stock_transfer";
 
