@@ -409,7 +409,7 @@ export const en = {
     },
     {
       id: 'sales',
-      name: 'AI Sales Assistant',
+      name: 'Orderbook',
       tagline: 'Never lose a customer silently — spot who stopped ordering',
       role: 'Finds dormant customers, tracks open orders and books new sales in seconds.',
       prompts: ["Which customers have not ordered in 90 days?"],

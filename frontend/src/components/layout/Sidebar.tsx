@@ -107,7 +107,7 @@ const AI_NAV: Record<string, { title: string; agent?: string }> = {
   "/quality": { title: "AI Quality", agent: "quality" },
   "/maintenance": { title: "AI Maintenance", agent: "maintenance" },
   "/projection": { title: "AI Demand Projection", agent: "production-planner" },
-  "/sales": { title: "AI Sales Assistant", agent: "sales" },
+  "/sales": { title: "Orderbook", agent: "sales" },
   "/logistics": { title: "AI Logistics" },
   "/workforce": { title: "AI Workforce" },
   "/finance": { title: "AI Finance", agent: "finance" },
