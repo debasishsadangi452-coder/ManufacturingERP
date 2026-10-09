@@ -349,11 +349,16 @@ const Sales = () => {
   const createPlanMutation = useMutation({
     mutationFn: (id: number) => createSalesOrderProductionPlan(id),
     onMutate: (id: number) => { setPlanningOrderId(id); },
-    onSuccess: (response, orderId) => {
+    onSuccess: (response) => {
+      // Sales only hands the order over; the production team picks it up from
+      // Production → Production Plan Orders. No redirect for the sales user.
       queryClient.invalidateQueries({ queryKey: ['sales-orders'] });
       const plan = response.data?.plans?.[0];
-      toast.success("Production Plan Created", { description: "Opening the read-only planning and material review." });
-      navigate(`/production?tab=plans&orderId=${orderId}${plan?.id ? `&planId=${plan.id}` : ""}`);
+      toast.success("Sent to Production", {
+        description: plan?.plan_number
+          ? `Plan ${plan.plan_number} is now waiting in the production team's Production Plan Orders.`
+          : "The production team will pick it up from Production Plan Orders.",
+      });
     },
     onError: (e: any) => {
       const msg = e?.response?.data?.error || "Could not create production plan.";
@@ -756,9 +761,15 @@ const Sales = () => {
                                     <Button size="sm" variant="outline" className="h-8 text-xs" disabled={confirmOrderMutation.isPending} onClick={() => confirmOrderMutation.mutate(o.id)}>Confirm</Button>
                                   )}
                                   {o.status === "confirmed" && !o.production_plans.length && (
-                                    <Button size="sm" variant="outline" className="h-8 text-xs" disabled={planningOrderId === o.id} onClick={() => createPlanMutation.mutate(o.id)}>
-                                      {planningOrderId === o.id ? "Planning…" : "Create plan"}
+                                    <Button size="sm" variant="outline" className="h-8 text-xs" disabled={planningOrderId === o.id} onClick={() => createPlanMutation.mutate(o.id)}
+                                      title="Send this order to the production team for planning">
+                                      {planningOrderId === o.id ? "Sending…" : "Send to Production"}
                                     </Button>
+                                  )}
+                                  {o.status === "confirmed" && o.production_plans.length > 0 && (
+                                    <span className="inline-flex h-8 items-center rounded-md bg-emerald-50 px-2 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                      Sent to Production
+                                    </span>
                                   )}
                                   {o.status === "pending" && (
                                     <Button size="sm" className="h-8 text-xs" disabled={fulfillingOrderId === o.id} onClick={() => initializeDeliveryMutation.mutate(o.id)}>

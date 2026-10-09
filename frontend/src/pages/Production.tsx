@@ -118,7 +118,9 @@ export default function Production() {
   const [showAddIngredientModal, setShowAddIngredientModal] = useState(false);
   const [selectedRecipe, setSelectedRecipe] = useState<any>(null);
   const [selectedDate, setSelectedDate] = useState(new Date());
-  const [activeTab, setActiveTab] = useState(canModify ? "schedule" : "plans");
+  // Production users land on Production Plan Orders — the inbox where plans sent
+  // from Sales arrive for them to pick up.
+  const [activeTab, setActiveTab] = useState("plans");
   const [showCompletedOrders, setShowCompletedOrders] = useState(false);
 
   const [newOrder, setNewOrder] = useState({
@@ -288,13 +290,14 @@ export default function Production() {
     onSuccess: (res: any) => {
       queryClient.invalidateQueries({ queryKey: ['production-plans'] });
       queryClient.invalidateQueries({ queryKey: ['production-orders'] });
-      toast.success("Converted to Production Order", {
-        description: res?.data?.message || "Batch order scheduled from plan."
+      toast.success("Work Order created", {
+        description: res?.data?.message || "The plan is now a work order on the Shop Floor."
       });
-      setActiveTab('schedule');
+      setSelectedPlanForMrp(null);
+      setActiveTab('shop-floor');
     },
     onError: (e: any) => {
-      const msg = e?.response?.data?.error || "Failed to convert plan to batch order.";
+      const msg = e?.response?.data?.error || "Failed to convert the plan into a work order.";
       toast.error("Conversion Failed", { description: msg });
     },
     onSettled: () => setConvertingPlanId(null),
@@ -316,7 +319,7 @@ export default function Production() {
       const orderNo = res?.data?.production_order?.order_number
         || (res?.data?.production_order_id ? `WO #${res.data.production_order_id}` : "Work order");
       setStartedSfg((prev) => ({ ...prev, [variables.item]: orderNo }));
-      toast.success("Semi-Finished Production Started", {
+      toast.success("Sub-product work order created — find it on the Shop Floor under Sub-Products", {
         description: res?.data?.message || "Semi-finished work order scheduled.",
       });
     },
@@ -340,7 +343,8 @@ export default function Production() {
   useEffect(() => {
     const tab = searchParams.get('tab');
     if (canModify) {
-      if (tab) setActiveTab(tab);
+      // BOM and Routing are one tab now; old links to "recipes" land on it.
+      if (tab) setActiveTab(tab === 'recipes' ? 'bom' : tab);
     } else {
       setActiveTab('plans');
     }
@@ -661,8 +665,7 @@ export default function Production() {
                 { id: 'schedule', label: 'Schedule', icon: Calendar },
                 { id: 'shop-floor', label: 'Shop Floor', icon: Wrench },
                 { id: 'requests', label: 'Material Requisitions', icon: ClipboardList },
-                { id: 'bom', label: 'Bill of Materials', icon: Layers },
-                { id: 'recipes', label: 'Routing', icon: FlaskConical },
+                { id: 'bom', label: 'BOM & Routing', icon: Layers },
                 { id: 'lines', label: 'Lines & Capacity', icon: Factory },
               ].map((tab) => (
                 <Button
@@ -697,15 +700,6 @@ export default function Production() {
                 onClick={() => setShowAddOrderModal(true)}
               >
                 <Plus className="mr-2 h-4 w-4" /> New Work Order
-              </Button>
-            )}
-            {activeTab === 'recipes' && (
-              <Button
-                variant="premium"
-                className="h-10 px-6 rounded-xl font-black text-[9px] uppercase tracking-[0.2em] shadow-xl shadow-blue-600/30"
-                onClick={() => setShowAddRecipeModal(true)}
-              >
-                <Plus className="mr-2 h-4 w-4" /> New Routing
               </Button>
             )}
           </div>
@@ -1031,11 +1025,20 @@ export default function Production() {
               <div className="flex justify-between items-center bg-white dark:bg-slate-900 p-4 rounded-2xl border border-blue-50 dark:border-blue-900/10 shadow-sm">
                 <div>
                   <h3 className="text-base font-bold text-slate-900 dark:text-white uppercase tracking-tight">Production Plan Orders</h3>
-                  <p className="text-xs text-muted-foreground">Formal planning bridge linking Customer Orders to Batch Production execution.</p>
+                  <p className="text-xs text-muted-foreground">
+                    Orders sent by Sales arrive here. Click a plan to see every material it needs (sub-products and raw materials), then create the work order.
+                  </p>
                 </div>
-                <Badge variant="outline" className="text-xs font-mono px-3 py-1 bg-blue-50/50 dark:bg-blue-950/30 text-blue-600 border-blue-200">
-                  {visiblePlans.length} Plans Active
-                </Badge>
+                <div className="flex items-center gap-2">
+                  {visiblePlans.filter((p: any) => !['converted', 'cancelled'].includes(p.status)).length > 0 && (
+                    <Badge className="text-xs px-3 py-1 bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300">
+                      {visiblePlans.filter((p: any) => !['converted', 'cancelled'].includes(p.status)).length} awaiting production
+                    </Badge>
+                  )}
+                  <Badge variant="outline" className="text-xs font-mono px-3 py-1 bg-blue-50/50 dark:bg-blue-950/30 text-blue-600 border-blue-200">
+                    {visiblePlans.length} total
+                  </Badge>
+                </div>
               </div>
 
               <Card variant="glass" className="overflow-hidden border-none shadow-none">
@@ -1050,7 +1053,7 @@ export default function Production() {
                         <th className="px-6 py-4 text-xs font-medium text-slate-400 uppercase tracking-wider">Planned Qty</th>
                         <th className="px-6 py-4 text-xs font-medium text-slate-400 uppercase tracking-wider">Target Date</th>
                         <th className="px-6 py-4 text-xs font-medium text-slate-400 uppercase tracking-wider">Status</th>
-                        <th className="px-6 py-4 text-xs font-medium text-slate-400 uppercase tracking-wider">Batch Reference</th>
+                        <th className="px-6 py-4 text-xs font-medium text-slate-400 uppercase tracking-wider">Work Order</th>
                         <th className="px-6 py-4 text-xs font-medium text-slate-400 text-right uppercase tracking-wider">Actions</th>
                       </tr>
                     </thead>
@@ -1067,14 +1070,22 @@ export default function Production() {
                           <td colSpan={9} className="py-16 text-center text-sm text-slate-400">
                             <ClipboardList className="h-10 w-10 mx-auto mb-3 text-slate-300 dark:text-slate-700" />
                             <p className="font-semibold uppercase tracking-wider text-xs">No Production Plans Yet</p>
-                            <p className="text-xs text-muted-foreground mt-1">Generate plans from Customer Orders in the Sales module.</p>
+                            <p className="text-xs text-muted-foreground mt-1">When Sales clicks "Send to Production" on a confirmed order, it appears here.</p>
                           </td>
                         </tr>
                       ) : (
                         visiblePlans.map((plan: any) => (
-                          <tr key={plan.id} className="hover:bg-blue-50/20 dark:hover:bg-blue-900/10 transition-colors">
+                          <tr
+                            key={plan.id}
+                            className="hover:bg-blue-50/40 dark:hover:bg-blue-900/10 transition-colors cursor-pointer"
+                            onClick={() => { setSelectedMrpWarehouse("all"); openMrpModal(plan, "all"); }}
+                            title="Open plan: all materials needed"
+                          >
                             <td className="px-6 py-4 font-mono font-bold text-xs text-blue-600">
                               {plan.plan_number}
+                              {!['converted', 'cancelled'].includes(plan.status) && (
+                                <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">New</span>
+                              )}
                             </td>
                             <td className="px-6 py-4 font-semibold text-xs text-slate-700 dark:text-slate-300">
                               {plan.sales_order_number || `SO-${plan.sales_order}`}
@@ -1112,15 +1123,15 @@ export default function Production() {
                                 <div className="flex flex-wrap gap-1">
                                   {plan.production_orders.map((po: any) => (
                                     <Badge key={po.id} variant="secondary" className="text-[9px] font-mono h-5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                                      Batch #{po.id} ({po.status})
+                                      WO #{po.id} ({po.status})
                                     </Badge>
                                   ))}
                                 </div>
                               ) : (
-                                <span className="text-xs text-slate-400 italic">Not converted</span>
+                                <span className="text-xs text-slate-400 italic">Not started</span>
                               )}
                             </td>
-                            <td className="px-6 py-4 text-right">
+                            <td className="px-6 py-4 text-right" onClick={(e) => e.stopPropagation()}>
                               <div className="flex items-center justify-end gap-2">
                                 <Button
                                   size="sm"
@@ -1131,7 +1142,7 @@ export default function Production() {
                                     openMrpModal(plan, "all");
                                   }}
                                 >
-                                  <Layers className="h-3 w-3 mr-1" /> MRP / Materials
+                                  <Layers className="h-3 w-3 mr-1" /> Open Plan
                                 </Button>
                                 {canModify && plan.status !== 'converted' && plan.status !== 'cancelled' && (
                                   <Button
@@ -1140,7 +1151,7 @@ export default function Production() {
                                     disabled={convertingPlanId === plan.id}
                                     onClick={() => convertPlanMutation.mutate(plan.id)}
                                   >
-                                    {convertingPlanId === plan.id ? "Converting..." : "Convert to Batch"}
+                                    {convertingPlanId === plan.id ? "Creating..." : "Create Work Order"}
                                   </Button>
                                 )}
                                 {canModify && plan.status === 'converted' && (
@@ -1160,85 +1171,6 @@ export default function Production() {
             </motion.div>
           )}
 
-          {activeTab === "recipes" && (
-            <motion.div
-              key="recipes-grid"
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="grid gap-6 md:grid-cols-2 xl:grid-cols-3"
-            >
-              {recipes.map((recipe: any) => {
-                const product = items.find((i: any) => i.id === recipe.product);
-                return (
-                  <Card key={recipe.id} variant="glass" className="group overflow-hidden hover:border-blue-500/30 transition-all duration-300">
-                    <CardHeader className="p-6 bg-white dark:bg-slate-900 border-b border-blue-50 dark:border-blue-900/10">
-                      <div className="flex items-center gap-4">
-                        <div className="h-12 w-12 rounded-2xl bg-blue-600/10 text-blue-600 flex items-center justify-center">
-                          <FlaskConical className="h-6 w-6" />
-                        </div>
-                        <div className="space-y-1">
-                          <CardTitle className="text-base font-semibold tracking-tight text-slate-900 dark:text-white uppercase">{recipe.product_name || product?.name || 'UNKNOWN'}</CardTitle>
-                          <CardDescription className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Routing: v{recipe.id}.0 · batch of {formatQty(recipe.batch_size ?? 1)}</CardDescription>
-                        </div>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="p-6">
-                      <div className="space-y-3">
-                        <h4 className="text-xs font-medium text-muted-foreground text-blue-600/60">Ingredients</h4>
-                        <div className="rounded-xl border border-blue-50 dark:border-blue-900/10 overflow-hidden divide-y divide-blue-50 dark:divide-blue-900/10">
-                          {recipe.ingredients?.length > 0 ? recipe.ingredients.map((ing: any) => (
-                            <div key={ing.id} className="flex justify-between items-center p-3 text-xs bg-slate-50/50 dark:bg-slate-950/50">
-                              <div className="flex items-center gap-2">
-                                <div className="h-1.5 w-1.5 rounded-full bg-blue-500" />
-                                <span className="font-bold text-slate-700 dark:text-slate-300">{ing.item_name}</span>
-                              </div>
-                              <span className="font-semibold text-blue-600 dark:text-blue-400">{formatQty(ing.quantity)} <span className="text-[10px] text-slate-400">/ BATCH</span></span>
-                            </div>
-                          )) : (
-                            <div className="p-4 text-center text-[10px] font-bold text-slate-400 uppercase tracking-widest italic">No ingredients yet</div>
-                          )}
-                        </div>
-                      </div>
-                      <div className="mt-4 space-y-1.5">
-                        <h4 className="text-xs font-medium text-muted-foreground">Default production line</h4>
-                        <Select
-                          value={recipe.default_line ? recipe.default_line.toString() : "none"}
-                          onValueChange={(v) => setDefaultLineMutation.mutate({ id: recipe.id, line: v === "none" ? null : parseInt(v) })}
-                        >
-                          <SelectTrigger className="h-9 bg-background border-border text-foreground text-xs">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
-                            <SelectItem value="none" className="text-xs text-foreground">None (choose per batch)</SelectItem>
-                            {lines.map((l: any) => (
-                              <SelectItem key={l.id} value={l.id.toString()} className="text-xs text-foreground">{l.name}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </CardContent>
-                    <CardFooter className="p-4 bg-slate-50/50 dark:bg-slate-900/50 border-t border-blue-50 dark:border-blue-900/10 gap-2">
-                      <Button
-                        className="flex-1 h-9 rounded-xl bg-blue-600/10 hover:bg-blue-600 text-blue-600 hover:text-white font-semibold text-[10px] uppercase tracking-widest transition-all"
-                        onClick={() => {
-                          setSelectedRecipe(recipe);
-                          setShowAddIngredientModal(true);
-                        }}
-                      >
-                        <Plus className="h-3.5 w-3.5 mr-2" /> Add Ingredient
-                      </Button>
-                    </CardFooter>
-                  </Card>
-                );
-              })}
-              {recipes.length === 0 && !recipesLoading && (
-                <div className="col-span-full py-20 text-center border-2 border-dashed border-blue-50 dark:border-blue-900/20 rounded-3xl">
-                  <FlaskConical className="h-10 w-10 mx-auto mb-4 text-slate-200 dark:text-slate-800" />
-                  <p className="text-xs font-bold uppercase tracking-widest text-slate-400">No formulas defined yet</p>
-                </div>
-              )}
-            </motion.div>
-          )}
 
           {activeTab === "lines" && (
             <motion.div
@@ -1852,7 +1784,7 @@ export default function Production() {
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="text-base font-bold text-foreground">Material Requirements Planning (MRP)</h3>
+                      <h3 className="text-base font-bold text-foreground">Production Plan · All Materials</h3>
                       <Badge variant="outline" className="font-mono text-[10px] text-indigo-600 border-indigo-300 bg-indigo-50/50 dark:bg-indigo-950/30">
                         {selectedPlanForMrp.plan_number}
                       </Badge>
@@ -1863,12 +1795,12 @@ export default function Production() {
                       )}
                       {mrpData?.source === "formula" && (
                         <Badge variant="secondary" className="text-[10px] font-mono">
-                          Formula v{mrpData.formula?.version}
+                          Legacy recipe v{mrpData.formula?.version}
                         </Badge>
                       )}
                     </div>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      Exploding multi-level BOM for <span className="font-semibold text-foreground uppercase">{selectedPlanForMrp.item_name}</span> ({formatQty(selectedPlanForMrp.planned_quantity)} {selectedPlanForMrp.item_unit || 'units'})
+                      Everything needed to make <span className="font-semibold text-foreground uppercase">{selectedPlanForMrp.item_name}</span> ({formatQty(selectedPlanForMrp.planned_quantity)} {selectedPlanForMrp.item_unit || 'units'}) — sub-products and raw materials, all levels at once.
                     </p>
                   </div>
                 </div>
@@ -2049,7 +1981,7 @@ export default function Production() {
                           <div className="space-y-3">
                             <div className="flex items-center gap-2">
                               <Badge className="bg-purple-100 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 border-purple-200 text-[10px] uppercase font-bold">
-                                Level 1 — Semi-Finished Requirements
+                                Sub-Products (Semi-Finished) — made in-house first
                               </Badge>
                               <span className="text-xs text-muted-foreground">Sub-assemblies to be manufactured or drawn from inventory</span>
                             </div>
@@ -2125,7 +2057,7 @@ export default function Production() {
                                             ) : (
                                               <Wrench className="h-3 w-3 mr-1" />
                                             )}
-                                            {startingSfgId === item.item_id ? "Starting…" : "Start SFG Production"}
+                                            {startingSfgId === item.item_id ? "Starting…" : "Make sub-product"}
                                           </Button>
                                         ) : (
                                           <span className="text-[10px] text-muted-foreground">In stock</span>
@@ -2143,7 +2075,7 @@ export default function Production() {
                         <div className="space-y-3">
                           <div className="flex items-center gap-2">
                             <Badge className="bg-blue-100 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200 text-[10px] uppercase font-bold">
-                              Raw Material Requirements (Total Exploded)
+                              Raw Materials — all levels combined
                             </Badge>
                             <span className="text-xs text-muted-foreground">Consolidated raw ingredients aggregated across all BOM levels</span>
                           </div>
@@ -2406,8 +2338,18 @@ export default function Production() {
                       )}
                     </Button>
                   )}
+                  {canModify && !['converted', 'cancelled'].includes(selectedPlanForMrp.status) && (
+                    <Button
+                      className="bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs h-9 px-4 font-semibold"
+                      disabled={convertingPlanId === selectedPlanForMrp.id}
+                      onClick={() => convertPlanMutation.mutate(selectedPlanForMrp.id)}
+                      title="Turn this plan into a work order on the Shop Floor"
+                    >
+                      {convertingPlanId === selectedPlanForMrp.id ? "Creating…" : "Create Work Order"}
+                    </Button>
+                  )}
                   <Button variant="outline" className="rounded-xl text-xs h-9 px-5" onClick={() => setSelectedPlanForMrp(null)}>
-                    Close MRP View
+                    Close
                   </Button>
                 </div>
               </div>
