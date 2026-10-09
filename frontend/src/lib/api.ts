@@ -199,6 +199,10 @@ export const updateProductionPlan = (id: number, data: any) => api.patch(`/api/p
 export const deleteProductionPlan = (id: number) => api.delete(`/api/production/production-plans/${id}/`);
 export const convertProductionPlan = (id: number, data?: { warehouse?: number; line?: number; start_time?: string; end_time?: string }) =>
     api.post(`/api/production/production-plans/${id}/convert/`, data || {});
+// Start an in-house Semi-Finished (intermediate) production run that this plan
+// is short of, before producing the finished good. `item` is the SFG item id.
+export const startSemiFinishedProduction = (id: number, data: { item: number; quantity?: number }) =>
+    api.post(`/api/production/production-plans/${id}/start_semi_finished/`, data);
 export const changeProductionPlanStatus = (id: number, status: string) =>
     api.post(`/api/production/production-plans/${id}/change_status/`, { status });
 export const getProductionPlanMRP = (id: number, params?: { warehouse?: number }) =>

@@ -69,6 +69,7 @@ import {
   getRecipeMaterialCheck,
   getProductionPlans,
   convertProductionPlan,
+  startSemiFinishedProduction,
   getProductionPlanMRP,
   createPurchaseRequisitionFromMRP,
   getPurchaseRequisitions,
@@ -291,6 +292,27 @@ export default function Production() {
       toast.error("Conversion Failed", { description: msg });
     },
     onSettled: () => setConvertingPlanId(null),
+  });
+
+  // Start an in-house Semi-Finished production run that the plan is short of.
+  const [startingSfgId, setStartingSfgId] = useState<number | null>(null);
+  const startSfgMutation = useMutation({
+    mutationFn: ({ planId, item, quantity }: { planId: number; item: number; quantity?: number }) =>
+      startSemiFinishedProduction(planId, { item, quantity }),
+    onMutate: ({ item }) => setStartingSfgId(item),
+    onSuccess: (res: any) => {
+      queryClient.invalidateQueries({ queryKey: ['production-plans'] });
+      queryClient.invalidateQueries({ queryKey: ['production-orders'] });
+      toast.success("Semi-Finished Production Started", {
+        description: res?.data?.message || "Semi-finished work order scheduled.",
+      });
+    },
+    onError: (e: any) => {
+      toast.error("Could not start semi-finished production", {
+        description: e?.response?.data?.error || "Please try again.",
+      });
+    },
+    onSettled: () => setStartingSfgId(null),
   });
 
   const orderId = searchParams.get('orderId');
@@ -528,7 +550,7 @@ export default function Production() {
   // If not authorized, show access denied
   if (!canModify && !canViewPlans) {
     return (
-      <MainLayout title="Production" subtitle="Batch scheduling, work orders, and line performance">
+      <MainLayout title="Production" subtitle="Production planning, work orders, and line performance">
         <div className="flex flex-col items-center justify-center py-32 gap-4">
           <ShieldCheck className="h-16 w-16 text-slate-200 dark:text-slate-800" />
           <p className="text-sm font-bold uppercase tracking-widest text-slate-400">Production access restricted</p>
@@ -543,7 +565,7 @@ export default function Production() {
   );
 
   return (
-    <MainLayout title="Production" subtitle="Batch scheduling, work orders, and line performance">
+    <MainLayout title="Production" subtitle="Production planning, work orders, and line performance">
       <div className="space-y-8 pb-20">
 
         {/* Operational Health Metrics */}
@@ -616,13 +638,18 @@ export default function Production() {
             </div>
 
             <div className="flex items-center bg-slate-100 dark:bg-slate-950 p-1 rounded-xl">
+              {/* Tabs follow the standard make-to-order flow left to right:
+                  plan the work -> schedule it -> execute on the shop floor ->
+                  raise material requisitions, with BOM/routing and capacity as
+                  the supporting master data. The `id`s are unchanged; only the
+                  labels and order are standardised. */}
               {[
-                { id: 'schedule', label: 'Timeline', icon: Calendar },
                 { id: 'plans', label: 'Production Plans', icon: ClipboardList },
-                { id: 'recipes', label: 'Formulas', icon: FlaskConical },
-                { id: 'shop-floor', label: 'Shop Floor Execution', icon: Wrench },
-                { id: 'requests', label: 'Requests', icon: ClipboardList },
-                { id: 'lines', label: 'Capacity', icon: Factory },
+                { id: 'schedule', label: 'Schedule', icon: Calendar },
+                { id: 'shop-floor', label: 'Shop Floor', icon: Wrench },
+                { id: 'requests', label: 'Material Requisitions', icon: ClipboardList },
+                { id: 'recipes', label: 'BOM & Routing', icon: FlaskConical },
+                { id: 'lines', label: 'Lines & Capacity', icon: Factory },
               ].map((tab) => (
                 <Button
                   key={tab.id}
@@ -655,7 +682,7 @@ export default function Production() {
                 className="h-10 px-6 rounded-xl font-black text-[9px] uppercase tracking-[0.2em] shadow-xl shadow-blue-600/30"
                 onClick={() => setShowAddOrderModal(true)}
               >
-                <Plus className="mr-2 h-4 w-4" /> New Batch
+                <Plus className="mr-2 h-4 w-4" /> New Work Order
               </Button>
             )}
             {activeTab === 'recipes' && (
@@ -719,7 +746,7 @@ export default function Production() {
                               key={b.id}
                               className="text-xs rounded-md border px-2 py-1 text-muted-foreground"
                             >
-                              Batch #{b.id} · {b.product} × {b.quantity} · {b.status}
+                              WO #{b.id} · {b.product} × {b.quantity} · {b.status}
                             </span>
                           ))}
                         </div>
@@ -1339,7 +1366,7 @@ export default function Production() {
                             onClick={() => startOrderMutation.mutate(order.id)}
                           >
                             {startingOrderId === order.id ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Zap className="h-3 w-3 mr-2" />}
-                            {startingOrderId === order.id ? "Starting..." : "Start Run"}
+                            {startingOrderId === order.id ? "Starting..." : "Start Work Order"}
                           </Button>
                         </>
                       )}
@@ -1350,12 +1377,17 @@ export default function Production() {
                           onClick={() => completeOrderMutation.mutate(order.id)}
                         >
                           {completingOrderId === order.id ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <CheckCircle className="h-3 w-3 mr-2" />}
-                          {completingOrderId === order.id ? "Completing..." : "Complete Batch"}
+                          {completingOrderId === order.id ? "Completing..." : "Complete Work Order"}
                         </Button>
+                      )}
+                      {order.status === 'running' && (
+                        <p className="w-full text-center text-[9px] text-muted-foreground mt-1">
+                          Reports the remaining quantity as output — finished goods go to QA before stock is released.
+                        </p>
                       )}
                       {order.status === 'completed' && (
                         <div className="flex items-center gap-1.5 w-full justify-center text-emerald-600 text-[10px] font-bold uppercase tracking-wider">
-                          <CheckCircle className="h-3.5 w-3.5" /> Batch Completed
+                          <CheckCircle className="h-3.5 w-3.5" /> Work Order Completed
                         </div>
                       )}
                     </CardFooter>
@@ -2012,6 +2044,7 @@ export default function Production() {
                                     <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Shortage</th>
                                     <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Status</th>
                                     <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Used By</th>
+                                    <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Action</th>
                                   </tr>
                                 </thead>
                                 <tbody className="divide-y divide-border">
@@ -2045,6 +2078,30 @@ export default function Production() {
                                       </td>
                                       <td className="px-4 py-2.5 text-muted-foreground text-[10px]">
                                         {item.used_by?.join(", ") || "—"}
+                                      </td>
+                                      <td className="px-4 py-2.5">
+                                        {item.shortage_quantity > 0 ? (
+                                          <Button
+                                            size="sm"
+                                            className="h-7 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[9px] font-bold uppercase tracking-wider"
+                                            disabled={startingSfgId === item.item_id || !selectedPlanForMrp}
+                                            onClick={() => selectedPlanForMrp && startSfgMutation.mutate({
+                                              planId: selectedPlanForMrp.id,
+                                              item: item.item_id,
+                                              quantity: item.shortage_quantity,
+                                            })}
+                                            title={`Create a work order to produce ${formatQty(item.shortage_quantity)} ${item.unit} of ${item.item_name} first`}
+                                          >
+                                            {startingSfgId === item.item_id ? (
+                                              <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                                            ) : (
+                                              <Wrench className="h-3 w-3 mr-1" />
+                                            )}
+                                            {startingSfgId === item.item_id ? "Starting…" : "Start SFG Production"}
+                                          </Button>
+                                        ) : (
+                                          <span className="text-[10px] text-muted-foreground">In stock</span>
+                                        )}
                                       </td>
                                     </tr>
                                   ))}
