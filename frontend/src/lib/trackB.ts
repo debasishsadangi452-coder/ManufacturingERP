@@ -16,6 +16,10 @@ export const startProductionOrder = (id: number) => api.post(`/api/production/pr
 export const reportOutput = (id: number, quantity: number) =>
   api.post(`/api/production/production-orders/${id}/report_output/`, { quantity });
 export const closeProductionOrder = (id: number) => api.post(`/api/production/production-orders/${id}/close/`);
+// Admin-only: auto-run every remaining operation to full quantity, then report
+// output to QA (a material shortage is reported, not treated as a failure).
+export const completeAllOperations = (id: number, data?: { report_output?: boolean }) =>
+  api.post(`/api/production/production-orders/${id}/complete_all_operations/`, data || {});
 export const cancelProductionOrder = (id: number, reason?: string) =>
   api.post(`/api/production/production-orders/${id}/cancel/`, { reason });
 export const recordScrap = (id: number, data: any) => api.post(`/api/production/production-orders/${id}/record_scrap/`, data);

@@ -22,9 +22,10 @@ import {
   apiError, closeProductionOrder, createResource, createRoutingStep, deleteResource, deleteRoutingStep,
   getCapacityPlan, getOrderCosting, getOrderMaterials, getOrderOperations, getResources, getRoutingSteps,
   getWipBoard, openDocument, pauseOperation, reportOperation, reportOutput, resumeOperation,
-  scheduleAll, scheduleOrder, startOperation, startProductionOrder, type DocumentType,
+  scheduleAll, scheduleOrder, startOperation, startProductionOrder, completeAllOperations, type DocumentType,
 } from "@/lib/trackB";
 import ManufacturingSettingsPanel from "@/components/shopfloor/ManufacturingSettingsPanel";
+import { useAuth } from "@/contexts/AuthContext";
 
 const STATUS_CLS: Record<string, string> = {
   material_pending: "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300",
@@ -149,6 +150,8 @@ function Stat({ label, value, icon: Icon, tone }: { label: string; value: any; i
 // ---------------------------------------------------------------------------
 function OrderSheet({ row, onClose }: { row: any | null; onClose: () => void }) {
   const qc = useQueryClient();
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
   const id = row?.id;
   const ops = useQuery({ queryKey: ["ops", id], queryFn: async () => (await getOrderOperations(id)).data, enabled: !!id });
   const mats = useQuery({ queryKey: ["mats", id], queryFn: async () => (await getOrderMaterials(id)).data, enabled: !!id });
@@ -205,7 +208,24 @@ function OrderSheet({ row, onClose }: { row: any | null; onClose: () => void }) 
             </div>
 
             <Card className="mt-4">
-              <CardHeader className="pb-2"><CardTitle className="text-sm">Operations</CardTitle></CardHeader>
+              <CardHeader className="pb-2 flex flex-row items-center justify-between gap-2">
+                <CardTitle className="text-sm">Operations</CardTitle>
+                {isAdmin && row?.status !== "completed" && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-xs border-indigo-300 text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300"
+                    title="Admin: run every remaining operation to full quantity in sequence, then report output to QA"
+                    onClick={() => {
+                      if (window.confirm("Auto-complete ALL remaining operations for this work order (admin)? Each operation is driven to its full planned quantity in sequence, then finished units are sent to QA.")) {
+                        run.mutate(() => completeAllOperations(id));
+                      }
+                    }}
+                  >
+                    Auto-complete all operations
+                  </Button>
+                )}
+              </CardHeader>
               <CardContent className="space-y-2">
                 {(ops.data || []).map((op: any) => (
                   <div key={op.id} className="rounded-md border border-border p-2 text-xs">

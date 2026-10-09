@@ -184,6 +184,10 @@ export const startProductionOrder = (id: number) =>
     api.post(`/api/production/production-orders/${id}/start_work/`);
 export const completeProductionOrder = (id: number) =>
     api.post(`/api/production/production-orders/${id}/complete/`);
+// Admin-only: auto-run every remaining operation to full quantity in sequence,
+// then (optionally) report finished output to QA.
+export const completeAllOperations = (id: number, data?: { report_output?: boolean }) =>
+    api.post(`/api/production/production-orders/${id}/complete_all_operations/`, data || {});
 export const updateProductionOrder = (id: number, data: any) =>
     api.patch(`/api/production/production-orders/${id}/`, data);
 export const getProductionLines = () => api.get('/api/production/lines/');
