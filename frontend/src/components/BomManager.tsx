@@ -15,7 +15,11 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { getItems, getBOMs, createBOM, addBOMLine, removeBOMLine, explodeBOM } from "@/lib/api";
+import {
+  getItems, getBOMs, createBOM, addBOMLine, removeBOMLine, explodeBOM,
+  getRecipes, createRecipe, updateRecipe, getProductionLines,
+} from "@/lib/api";
+import { getRoutingSteps, createRoutingStep, deleteRoutingStep, getResources } from "@/lib/trackB";
 
 // Semi-Finished goods are stored as "intermediate"; "semi_finished" is a legacy
 // alias for the same category. Treat both as semi-finished everywhere.
@@ -46,6 +50,161 @@ interface BOMItem {
 }
 
 /**
+ * Routing (manufacturing steps) for one product, shown inside its BOM card so a
+ * product's components and its steps live in one place. A product needs a
+ * Recipe record to hold steps; if it has none, offer to set one up.
+ */
+function RoutingSection({ productId, recipe, canModify, resources, lines }: {
+  productId: number; recipe: any | undefined; canModify: boolean; resources: any[]; lines: any[];
+}) {
+  const queryClient = useQueryClient();
+  const recipeId: number | undefined = recipe?.id;
+  const { data: steps = [], isLoading } = useQuery({
+    queryKey: ["routing-steps", recipeId],
+    queryFn: async () => (await getRoutingSteps(recipeId!)).data,
+    enabled: !!recipeId,
+  });
+  const [adding, setAdding] = useState(false);
+  const [form, setForm] = useState({ name: "", machine: "", manpower: "", setup_minutes: "", run_minutes_per_unit: "" });
+
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ["routing-steps", recipeId] });
+    queryClient.invalidateQueries({ queryKey: ["recipes"] });
+  };
+  const setupRouting = useMutation({
+    mutationFn: () => createRecipe({ product: productId }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["recipes"] }); toast.success("Routing set up — now add its steps."); },
+    onError: (e: any) => toast.error("Could not set up routing", { description: e?.response?.data?.error || String(e?.response?.data?.product || "") }),
+  });
+  const addStep = useMutation({
+    mutationFn: () => createRoutingStep({
+      recipe: recipeId,
+      sequence: (steps.reduce((m: number, s: any) => Math.max(m, s.sequence), 0) || 0) + 1,
+      name: form.name.trim(),
+      machine: form.machine ? Number(form.machine) : null,
+      manpower: form.manpower ? Number(form.manpower) : null,
+      setup_minutes: Number(form.setup_minutes || 0),
+      run_minutes_per_unit: Number(form.run_minutes_per_unit || 0),
+    }),
+    onSuccess: () => {
+      refresh();
+      setForm({ name: "", machine: "", manpower: "", setup_minutes: "", run_minutes_per_unit: "" });
+      setAdding(false);
+      toast.success("Step added");
+    },
+    onError: (e: any) => toast.error("Could not add step", { description: JSON.stringify(e?.response?.data || "") }),
+  });
+  const removeStep = useMutation({
+    mutationFn: (id: number) => deleteRoutingStep(id),
+    onSuccess: () => { refresh(); toast.success("Step removed"); },
+  });
+  const setLine = useMutation({
+    mutationFn: (line: number | null) => updateRecipe(recipeId!, { default_line: line }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["recipes"] }); toast.success("Default line saved"); },
+  });
+
+  const machines = resources.filter((r: any) => r.resource_type === "machine");
+  const people = resources.filter((r: any) => r.resource_type === "manpower");
+
+  return (
+    <div className="mt-5 border-t border-border pt-4">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h5 className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Routing — production steps</h5>
+        {canModify && recipeId && !adding && (
+          <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => setAdding(true)}>
+            <Plus className="h-3 w-3" /> Add step
+          </Button>
+        )}
+      </div>
+
+      {!recipeId ? (
+        <div className="rounded-xl border border-dashed border-border py-5 text-center">
+          <p className="text-xs text-muted-foreground">No routing yet — define the steps used to make this product.</p>
+          {canModify && (
+            <Button size="sm" variant="outline" className="mt-2 h-7 text-xs" disabled={setupRouting.isPending} onClick={() => setupRouting.mutate()}>
+              {setupRouting.isPending ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Plus className="mr-1 h-3 w-3" />} Set up routing
+            </Button>
+          )}
+        </div>
+      ) : isLoading ? (
+        <p className="py-3 text-center text-xs text-muted-foreground">Loading steps…</p>
+      ) : (
+        <>
+          {steps.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border py-4 text-center text-xs text-muted-foreground">
+              No steps yet. Without steps the work order runs as a single step.
+            </p>
+          ) : (
+            <ol className="space-y-1.5">
+              {[...steps].sort((a: any, b: any) => a.sequence - b.sequence).map((s: any) => (
+                <li key={s.id} className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs dark:bg-slate-900/60">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-600 text-[10px] font-bold text-white">{s.sequence}</span>
+                  <span className="font-semibold text-slate-900 dark:text-white">{s.name}</span>
+                  <span className="truncate text-muted-foreground">
+                    {[s.machine_name, s.manpower_name].filter(Boolean).join(" · ")}
+                    {(s.setup_minutes || s.run_minutes_per_unit) ? ` · ${s.setup_minutes || 0}m setup + ${s.run_minutes_per_unit || 0}m/unit` : ""}
+                  </span>
+                  <span className="flex-1" />
+                  {canModify && (
+                    <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400 hover:text-rose-600" title="Remove step"
+                      disabled={removeStep.isPending} onClick={() => removeStep.mutate(s.id)}>
+                      <Trash2 className="h-3 w-3" />
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+
+          {adding && (
+            <div className="mt-2 grid gap-2 rounded-xl border border-blue-200 bg-blue-50/50 p-3 dark:border-blue-900/40 dark:bg-blue-950/20 sm:grid-cols-2">
+              <Input placeholder="Step name (e.g. Mixing)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="h-8 text-xs sm:col-span-2" />
+              <Select value={form.machine || "none"} onValueChange={(v) => setForm({ ...form, machine: v === "none" ? "" : v })}>
+                <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Machine" /></SelectTrigger>
+                <SelectContent className="z-[200]">
+                  <SelectItem value="none" className="text-xs">No machine</SelectItem>
+                  {machines.map((m: any) => <SelectItem key={m.id} value={String(m.id)} className="text-xs">{m.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Select value={form.manpower || "none"} onValueChange={(v) => setForm({ ...form, manpower: v === "none" ? "" : v })}>
+                <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Operator" /></SelectTrigger>
+                <SelectContent className="z-[200]">
+                  <SelectItem value="none" className="text-xs">No operator</SelectItem>
+                  {people.map((m: any) => <SelectItem key={m.id} value={String(m.id)} className="text-xs">{m.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Input type="number" min="0" placeholder="Setup minutes" value={form.setup_minutes} onChange={(e) => setForm({ ...form, setup_minutes: e.target.value })} className="h-8 text-xs" />
+              <Input type="number" min="0" step="any" placeholder="Run minutes / unit" value={form.run_minutes_per_unit} onChange={(e) => setForm({ ...form, run_minutes_per_unit: e.target.value })} className="h-8 text-xs" />
+              <div className="flex gap-2 sm:col-span-2">
+                <Button size="sm" variant="ghost" className="h-8 flex-1 text-xs" onClick={() => setAdding(false)}>Cancel</Button>
+                <Button size="sm" className="h-8 flex-1 bg-blue-600 text-xs text-white hover:bg-blue-700" disabled={!form.name.trim() || addStep.isPending} onClick={() => addStep.mutate()}>
+                  {addStep.isPending ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null} Add step
+                </Button>
+              </div>
+            </div>
+          )}
+
+          <div className="mt-3 flex items-center gap-2 text-xs">
+            <span className="text-muted-foreground">Default line</span>
+            <Select
+              value={recipe?.default_line ? String(recipe.default_line) : "none"}
+              onValueChange={(v) => canModify && setLine.mutate(v === "none" ? null : Number(v))}
+              disabled={!canModify}
+            >
+              <SelectTrigger className="h-7 w-48 text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent className="z-[200]">
+                <SelectItem value="none" className="text-xs">None (choose per work order)</SelectItem>
+                {lines.map((l: any) => <SelectItem key={l.id} value={String(l.id)} className="text-xs">{l.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
  * BomManager — the single Bill of Materials editor for the whole ERP.
  *
  * BOM is the one source of truth for a product's components (Inventory, MRP,
@@ -64,6 +223,24 @@ export default function BomManager({ canModify = false }: { canModify?: boolean 
     queryKey: ["boms"],
     queryFn: async () => (await getBOMs()).data,
   });
+  // Routing data so each product card can show its steps next to its components.
+  const { data: recipes = [] } = useQuery({
+    queryKey: ["recipes"],
+    queryFn: async () => (await getRecipes()).data,
+  });
+  const { data: resources = [] } = useQuery({
+    queryKey: ["resources"],
+    queryFn: async () => (await getResources()).data,
+  });
+  const { data: lines = [] } = useQuery({
+    queryKey: ["lines"],
+    queryFn: async () => (await getProductionLines()).data,
+  });
+  const recipeByProduct = useMemo(() => {
+    const m = new Map<number, any>();
+    (recipes as any[]).forEach((r) => { if (!m.has(r.product)) m.set(r.product, r); });
+    return m;
+  }, [recipes]);
 
   const [bomSearchQuery, setBomSearchQuery] = useState("");
   const [bomClassificationFilter, setBomClassificationFilter] =
@@ -331,6 +508,7 @@ export default function BomManager({ canModify = false }: { canModify?: boolean 
                       </div>
                     </CardHeader>
                     <CardContent className="p-5">
+                      <h5 className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">Components — bill of materials</h5>
                       {bom.lines?.length === 0 ? (
                         <div className="text-center py-8 border border-dashed border-border rounded-xl">
                           <p className="text-xs text-muted-foreground">No components defined for this BOM yet.</p>
@@ -381,6 +559,13 @@ export default function BomManager({ canModify = false }: { canModify?: boolean 
                           </table>
                         </div>
                       )}
+                      <RoutingSection
+                        productId={bom.finished_good}
+                        recipe={recipeByProduct.get(bom.finished_good)}
+                        canModify={canModify}
+                        resources={resources as any[]}
+                        lines={lines as any[]}
+                      />
                     </CardContent>
                   </div>
                 </Card>

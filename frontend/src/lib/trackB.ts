@@ -26,6 +26,9 @@ export const recordScrap = (id: number, data: any) => api.post(`/api/production/
 
 export const startOperation = (id: number, data?: any) => api.post(`/api/production/operations/${id}/start/`, data || {});
 export const reportOperation = (id: number, data: any) => api.post(`/api/production/operations/${id}/report/`, data);
+// One-click finish of a step; on the last step it also reports the work order's
+// output (finished good -> QA, sub-product -> inventory).
+export const completeOperation = (id: number) => api.post(`/api/production/operations/${id}/complete/`, {});
 export const pauseOperation = (id: number) => api.post(`/api/production/operations/${id}/pause/`);
 export const resumeOperation = (id: number) => api.post(`/api/production/operations/${id}/resume/`);
 export const failOperation = (id: number, notes?: string) => api.post(`/api/production/operations/${id}/fail/`, { notes });
