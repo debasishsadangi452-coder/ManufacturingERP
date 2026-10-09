@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import BomManager from "@/components/BomManager";
 import {
   Plus,
   Calendar,
@@ -463,7 +464,7 @@ export default function Production() {
     mutationFn: (data: any) => createRecipe(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['recipes'] });
-      toast.success("Formula Created");
+      toast.success("Routing Created");
       setShowAddRecipeModal(false);
       setNewRecipe({ product: "" });
     },
@@ -586,7 +587,7 @@ export default function Production() {
             { label: "OEE Efficiency", value: "88.4%", icon: Activity, trend: "+2.4%", trendUp: true, color: "text-blue-500" },
             { label: "Active Work Orders", value: activeOrders.toString(), icon: Factory, sub: "Running across lines" },
             { label: "Quality Compliance", value: "99.8%", icon: ShieldCheck, trend: "Optimal", trendColor: "text-emerald-500" },
-            { label: "Next Changeover", value: "14:30", icon: Clock, sub: "Line B - Formula v2.4" },
+            { label: "Next Changeover", value: "14:30", icon: Clock, sub: "Line B - Routing v2.4" },
           ].map((stat, index) => (
             <motion.div
               key={stat.label}
@@ -660,7 +661,8 @@ export default function Production() {
                 { id: 'schedule', label: 'Schedule', icon: Calendar },
                 { id: 'shop-floor', label: 'Shop Floor', icon: Wrench },
                 { id: 'requests', label: 'Material Requisitions', icon: ClipboardList },
-                { id: 'recipes', label: 'BOM & Routing', icon: FlaskConical },
+                { id: 'bom', label: 'Bill of Materials', icon: Layers },
+                { id: 'recipes', label: 'Routing', icon: FlaskConical },
                 { id: 'lines', label: 'Lines & Capacity', icon: Factory },
               ].map((tab) => (
                 <Button
@@ -703,7 +705,7 @@ export default function Production() {
                 className="h-10 px-6 rounded-xl font-black text-[9px] uppercase tracking-[0.2em] shadow-xl shadow-blue-600/30"
                 onClick={() => setShowAddRecipeModal(true)}
               >
-                <Plus className="mr-2 h-4 w-4" /> New Formula
+                <Plus className="mr-2 h-4 w-4" /> New Routing
               </Button>
             )}
           </div>
@@ -1176,7 +1178,7 @@ export default function Production() {
                         </div>
                         <div className="space-y-1">
                           <CardTitle className="text-base font-semibold tracking-tight text-slate-900 dark:text-white uppercase">{recipe.product_name || product?.name || 'UNKNOWN'}</CardTitle>
-                          <CardDescription className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Formula: v{recipe.id}.0 · {recipe.ingredients?.length || 0} ingredients · batch of {formatQty(recipe.batch_size ?? 1)}</CardDescription>
+                          <CardDescription className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Routing: v{recipe.id}.0 · batch of {formatQty(recipe.batch_size ?? 1)}</CardDescription>
                         </div>
                       </div>
                     </CardHeader>
@@ -1277,6 +1279,13 @@ export default function Production() {
                   </div>
                 </Card>
               ))}
+            </motion.div>
+          )}
+
+          {/* Bill of Materials — the single BOM editor for the whole ERP */}
+          {activeTab === 'bom' && (
+            <motion.div key="bom" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
+              <BomManager canModify={canModify} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -1440,7 +1449,7 @@ export default function Production() {
               </div>
               <div className="px-8 py-6 space-y-5 overflow-y-auto flex-1 min-h-0">
                 <div className="space-y-2">
-                  <Label className="text-sm font-medium text-foreground">Formula / Recipe</Label>
+                  <Label className="text-sm font-medium text-foreground">Routing</Label>
                   <Select
                     value={newOrder.recipe}
                     onValueChange={(v) => {
@@ -1455,7 +1464,7 @@ export default function Production() {
                     <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
                       {recipes.map((r: any) => (
                         <SelectItem key={r.id} value={r.id.toString()} className="text-sm text-foreground hover:bg-muted focus:bg-muted">
-                          {r.product_name || items.find((i: any) => i.id === r.product)?.name || `Formula v${r.id}`}
+                          {r.product_name || items.find((i: any) => i.id === r.product)?.name || `Routing v${r.id}`}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -1566,7 +1575,7 @@ export default function Production() {
             >
               <div className="px-8 py-6 border-b border-border flex items-center justify-between">
                 <div>
-                  <h3 className="text-lg font-bold text-foreground">New Formula</h3>
+                  <h3 className="text-lg font-bold text-foreground">New Routing</h3>
                   <p className="text-sm text-muted-foreground mt-1">Select a finished product. Products with existing recipes are hidden.</p>
                 </div>
                 <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setShowAddRecipeModal(false)}>
@@ -1601,7 +1610,7 @@ export default function Production() {
                   onClick={() => createRecipeMutation.mutate({ product: parseInt(newRecipe.product) })}
                 >
                   {createRecipeMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                  {createRecipeMutation.isPending ? "Creating..." : "Create Formula"}
+                  {createRecipeMutation.isPending ? "Creating..." : "Create Routing"}
                 </Button>
               </div>
             </motion.div>
@@ -1694,7 +1703,7 @@ export default function Production() {
                 <div>
                   <h3 className="text-lg font-bold text-foreground">Add Ingredient</h3>
                   <p className="text-sm text-muted-foreground mt-1">
-                    Formula: {selectedRecipe.product_name || `v${selectedRecipe.id}`} · quantity per batch of {formatQty(selectedRecipe.batch_size ?? 1)}
+                    Routing: {selectedRecipe.product_name || `v${selectedRecipe.id}`} · quantity per batch of {formatQty(selectedRecipe.batch_size ?? 1)}
                   </p>
                 </div>
                 <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setShowAddIngredientModal(false)}>
@@ -1895,7 +1904,7 @@ export default function Production() {
                         <p className="font-semibold text-amber-700 dark:text-amber-300">Material availability cannot be calculated</p>
                         <p role="alert">{mrpError}</p>
                         <p>
-                          Ask a Store or Admin user to create and activate a BOM for {selectedPlanForMrp.item_name} in Inventory → Bills of Materials. MRP will remain unavailable until its components are configured.
+                          Ask a Store or Admin user to create and activate a BOM for {selectedPlanForMrp.item_name} in the Production → Bill of Materials tab. MRP will remain unavailable until its components are configured.
                         </p>
                         {(user?.role === 'store' || user?.role === 'admin') && (
                           <Button variant="outline" onClick={() => navigate("/inventory?view=boms")}>
