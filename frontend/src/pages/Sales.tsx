@@ -1111,9 +1111,9 @@ const Sales = () => {
       <AnimatePresence>
          {payingInvoice && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-               <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="w-full max-w-md">
-                  <div className="bg-white dark:bg-card border border-border rounded-2xl shadow-2xl overflow-hidden">
-                     <div className="px-8 py-6 border-b border-border flex justify-between items-start">
+               <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="w-full max-w-md max-h-[90dvh]">
+                  <div className="bg-white dark:bg-card border border-border rounded-2xl shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col">
+                     <div className="px-8 py-6 border-b border-border flex justify-between items-start shrink-0">
                         <div>
                            <h3 className="text-lg font-bold text-foreground">Record Payment · INV-{payingInvoice.id}</h3>
                            <p className="text-sm text-muted-foreground mt-1">
@@ -1124,7 +1124,7 @@ const Sales = () => {
                            <X className="h-5 w-5" />
                         </Button>
                      </div>
-                     <div className="p-8 space-y-5">
+                     <div className="p-8 space-y-5 overflow-y-auto flex-1">
                         <div className="space-y-2">
                            <Label className="text-sm font-medium text-foreground">Amount</Label>
                            <Input type="number" className="h-10 bg-background border-border text-foreground" value={payment.amount ?? ""}
@@ -1151,7 +1151,7 @@ const Sales = () => {
                               onChange={(e) => setPayment({ ...payment, reference: e.target.value })} />
                         </div>
                      </div>
-                     <div className="px-8 py-5 border-t border-border flex gap-3">
+                     <div className="px-8 py-5 border-t border-border flex gap-3 shrink-0">
                         <Button variant="outline" className="flex-1 h-10 rounded-xl" onClick={() => setPayingInvoice(null)}>Cancel</Button>
                         <Button className="flex-1 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white"
                            disabled={recordPaymentMutation.isPending || !parseFloat(payment.amount)}
@@ -1172,9 +1172,9 @@ const Sales = () => {
       <AnimatePresence>
          {showCreateOrder && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-               <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="w-full max-w-xl">
-                  <div className="bg-white dark:bg-card border border-border rounded-2xl shadow-2xl overflow-hidden">
-                     <div className="px-8 py-6 border-b border-border flex justify-between items-start">
+               <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="w-full max-w-xl max-h-[90dvh]">
+                  <div className="bg-white dark:bg-card border border-border rounded-2xl shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col">
+                     <div className="px-8 py-6 border-b border-border flex justify-between items-start shrink-0">
                         <div>
                            <h3 className="text-lg font-bold text-foreground">New Sales Order</h3>
                            <p className="text-sm text-muted-foreground mt-1">Select customer and add order items</p>
@@ -1183,7 +1183,7 @@ const Sales = () => {
                            <X className="h-5 w-5" />
                         </Button>
                      </div>
-                     <div className="p-8 space-y-5">
+                     <div className="p-8 space-y-5 overflow-y-auto flex-1">
                         <div className="space-y-2">
                            <div className="flex justify-between items-center">
                               <Label className="text-sm font-medium text-foreground">Customer</Label>
@@ -1351,7 +1351,7 @@ const Sales = () => {
                            <span className="font-bold tabular-nums text-foreground">${orderTotal.toFixed(2)}</span>
                         </div>
                      )}
-                     <div className="px-8 py-5 border-t border-border flex gap-3">
+                     <div className="px-8 py-5 border-t border-border flex gap-3 shrink-0">
                         <Button variant="outline" className="flex-1 h-10 rounded-xl" onClick={() => setShowCreateOrder(false)}>Cancel</Button>
                         <Button className="flex-1 h-10 rounded-xl bg-primary hover:bg-primary/90 text-white" onClick={() => createOrderMutation.mutate({
                            customer: parseInt(newOrder.customer),
@@ -1376,12 +1376,12 @@ const Sales = () => {
       <AnimatePresence>
          {showAddCustomer && (
             <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-               <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="w-full max-w-lg">
+               <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="w-full max-w-lg max-h-[90dvh]">
                   <form
-                     className="bg-white dark:bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
+                     className="bg-white dark:bg-card border border-border rounded-2xl shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col"
                      onSubmit={(e) => { e.preventDefault(); submitNewCustomer(); }}
                   >
-                     <div className="px-8 py-6 border-b border-border flex justify-between items-start">
+                     <div className="px-8 py-6 border-b border-border flex justify-between items-start shrink-0">
                         <div>
                            <h3 className="text-lg font-bold text-foreground">Add Client</h3>
                            <p className="text-sm text-muted-foreground mt-1">New customer for sales orders and invoices</p>
@@ -1414,7 +1414,7 @@ const Sales = () => {
                            <textarea id="client-address" rows={3} className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring" placeholder="Billing / delivery address" value={newCustomer.address} onChange={(e) => setNewCustomer({ ...newCustomer, address: e.target.value })} />
                         </div>
                      </div>
-                     <div className="px-8 py-5 border-t border-border flex gap-3">
+                     <div className="px-8 py-5 border-t border-border flex gap-3 shrink-0">
                         <Button type="button" variant="outline" className="flex-1 h-10 rounded-xl" onClick={() => setShowAddCustomer(false)}>Cancel</Button>
                         <Button type="submit" disabled={createCustomerMutation.isPending} className="flex-1 h-10 rounded-xl bg-primary hover:bg-primary/90 text-white">
                            {createCustomerMutation.isPending ? "Saving..." : "Add Client"}

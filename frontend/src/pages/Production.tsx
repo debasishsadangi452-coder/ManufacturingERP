@@ -150,6 +150,11 @@ export default function Production() {
   const autoOpenedPlanId = useRef<string | null>(null);
 
   const openMrpModal = async (plan: any, warehouseId?: string) => {
+    // Clear the "started SFG" marks only when switching to a different plan,
+    // not on a recalculate/warehouse change of the same plan.
+    if (!selectedPlanForMrp || selectedPlanForMrp.id !== plan.id) {
+      setStartedSfg({});
+    }
     setSelectedPlanForMrp(plan);
     setMrpData(null);
     setMrpError(null);
@@ -296,13 +301,20 @@ export default function Production() {
 
   // Start an in-house Semi-Finished production run that the plan is short of.
   const [startingSfgId, setStartingSfgId] = useState<number | null>(null);
+  // Semi-finished items whose production has been started from this MRP view,
+  // mapped to the created work-order number, so the row shows "In Production"
+  // instead of "Shortage" and the user can't start the same one twice.
+  const [startedSfg, setStartedSfg] = useState<Record<number, string>>({});
   const startSfgMutation = useMutation({
     mutationFn: ({ planId, item, quantity }: { planId: number; item: number; quantity?: number }) =>
       startSemiFinishedProduction(planId, { item, quantity }),
     onMutate: ({ item }) => setStartingSfgId(item),
-    onSuccess: (res: any) => {
+    onSuccess: (res: any, variables) => {
       queryClient.invalidateQueries({ queryKey: ['production-plans'] });
       queryClient.invalidateQueries({ queryKey: ['production-orders'] });
+      const orderNo = res?.data?.production_order?.order_number
+        || (res?.data?.production_order_id ? `WO #${res.data.production_order_id}` : "Work order");
+      setStartedSfg((prev) => ({ ...prev, [variables.item]: orderNo }));
       toast.success("Semi-Finished Production Started", {
         description: res?.data?.message || "Semi-finished work order scheduled.",
       });
@@ -1821,10 +1833,10 @@ export default function Production() {
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="w-full max-w-4xl bg-white dark:bg-card border border-border rounded-2xl shadow-2xl overflow-hidden my-8"
+              className="w-full max-w-4xl bg-white dark:bg-card border border-border rounded-2xl shadow-2xl overflow-hidden my-8 max-h-[90dvh] flex flex-col"
             >
               {/* Header */}
-              <div className="px-8 py-6 border-b border-border flex items-center justify-between bg-slate-50/50 dark:bg-slate-900/50">
+              <div className="px-8 py-6 border-b border-border flex items-center justify-between bg-slate-50/50 dark:bg-slate-900/50 shrink-0">
                 <div className="flex items-center gap-3">
                   <div className="h-10 w-10 rounded-xl bg-indigo-600/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
                     <Layers className="h-5 w-5" />
@@ -1869,7 +1881,7 @@ export default function Production() {
               </div>
 
               {/* Body */}
-              <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
+              <div className="p-6 space-y-6 flex-1 overflow-y-auto">
                 {mrpLoading ? (
                   <div className="py-20 text-center">
                     <Loader2 className="h-8 w-8 animate-spin mx-auto text-indigo-600 mb-3" />
@@ -2032,8 +2044,8 @@ export default function Production() {
                               </Badge>
                               <span className="text-xs text-muted-foreground">Sub-assemblies to be manufactured or drawn from inventory</span>
                             </div>
-                            <div className="rounded-xl border border-border overflow-hidden">
-                              <table className="w-full text-left text-xs border-collapse">
+                            <div className="rounded-xl border border-border overflow-x-auto">
+                              <table className="w-full min-w-[720px] text-left text-xs border-collapse">
                                 <thead>
                                   <tr className="bg-slate-50 dark:bg-slate-900 border-b border-border">
                                     <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Component Item</th>
@@ -2066,21 +2078,28 @@ export default function Production() {
                                           variant="outline"
                                           className={cn(
                                             "text-[9px] uppercase font-bold",
-                                            item.status === 'shortage'
+                                            startedSfg[item.item_id]
+                                              ? "bg-indigo-50 text-indigo-700 border-indigo-300 dark:bg-indigo-950 dark:text-indigo-300"
+                                              : item.status === 'shortage'
                                               ? "bg-red-50 text-red-700 border-red-300 dark:bg-red-950 dark:text-red-300"
                                               : item.status === 'incoming'
                                               ? "bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950 dark:text-blue-300"
                                               : "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300"
                                           )}
                                         >
-                                          {item.status}
+                                          {startedSfg[item.item_id] ? "In Production" : item.status}
                                         </Badge>
                                       </td>
                                       <td className="px-4 py-2.5 text-muted-foreground text-[10px]">
                                         {item.used_by?.join(", ") || "—"}
                                       </td>
                                       <td className="px-4 py-2.5">
-                                        {item.shortage_quantity > 0 ? (
+                                        {startedSfg[item.item_id] ? (
+                                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-indigo-600 dark:text-indigo-300">
+                                            <CheckCircle className="h-3 w-3" />
+                                            {startedSfg[item.item_id]} started
+                                          </span>
+                                        ) : item.shortage_quantity > 0 ? (
                                           <Button
                                             size="sm"
                                             className="h-7 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[9px] font-bold uppercase tracking-wider"
@@ -2119,8 +2138,8 @@ export default function Production() {
                             </Badge>
                             <span className="text-xs text-muted-foreground">Consolidated raw ingredients aggregated across all BOM levels</span>
                           </div>
-                          <div className="rounded-xl border border-border overflow-hidden">
-                            <table className="w-full text-left text-xs border-collapse">
+                          <div className="rounded-xl border border-border overflow-x-auto">
+                            <table className="w-full min-w-[720px] text-left text-xs border-collapse">
                               <thead>
                                 <tr className="bg-slate-50 dark:bg-slate-900 border-b border-border">
                                   <th className="px-4 py-2.5 font-medium text-muted-foreground uppercase text-[10px]">Raw Material</th>
@@ -2330,7 +2349,7 @@ export default function Production() {
               </div>
 
               {/* Footer */}
-              <div className="px-8 py-4 border-t border-border flex flex-wrap items-center justify-between gap-3 bg-slate-50/50 dark:bg-slate-900/50">
+              <div className="px-8 py-4 border-t border-border flex flex-wrap items-center justify-between gap-3 bg-slate-50/50 dark:bg-slate-900/50 shrink-0">
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] text-muted-foreground italic">
                     {user?.role === 'sales'
