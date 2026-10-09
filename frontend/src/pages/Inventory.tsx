@@ -129,6 +129,10 @@ const statusConfig = {
   overstocked: { label: "Surplus", variant: "info" as const, icon: Package, color: "text-blue-500", bg: "bg-blue-500/10" },
 };
 
+// Semi-Finished goods are stored as "intermediate"; "semi_finished" is a legacy
+// alias for the same category. Treat both as semi-finished everywhere.
+const isSemiFinishedCat = (cat?: string) => cat === "intermediate" || cat === "semi_finished";
+
 export default function Inventory() {
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
@@ -427,7 +431,7 @@ export default function Inventory() {
   const eligibleBOMParents = useMemo(() => {
     return items.filter((item: any) => {
       const cat = item.category || item.erp_classification;
-      return cat === "finished_good" || cat === "semi_finished";
+      return cat === "finished_good" || isSemiFinishedCat(cat);
     });
   }, [items]);
 
@@ -440,7 +444,7 @@ export default function Inventory() {
     if (!targetBOMForComponent) return [];
     return items.filter((item: any) => {
       const cat = item.category || item.erp_classification;
-      const isEligibleCat = cat === "raw_material" || cat === "semi_finished";
+      const isEligibleCat = cat === "raw_material" || isSemiFinishedCat(cat);
       const isNotSelf = item.id !== targetBOMForComponent.finished_good;
       return isEligibleCat && isNotSelf;
     });
@@ -456,13 +460,15 @@ export default function Inventory() {
 
       const matchesClass =
         bomClassificationFilter === "all" ||
-        bom.finished_good_category === bomClassificationFilter;
+        (bomClassificationFilter === "semi_finished"
+          ? isSemiFinishedCat(bom.finished_good_category)
+          : bom.finished_good_category === bomClassificationFilter);
 
       return matchesSearch && matchesClass;
     });
   }, [boms, bomSearchQuery, bomClassificationFilter]);
 
-  const sfgBOMCount = boms.filter((b) => b.finished_good_category === "semi_finished").length;
+  const sfgBOMCount = boms.filter((b) => isSemiFinishedCat(b.finished_good_category)).length;
   const fgBOMCount = boms.filter((b) => b.finished_good_category === "finished_good").length;
   const totalComponentsCount = boms.reduce((acc, b) => acc + (b.lines?.length || 0), 0);
 
@@ -560,7 +566,12 @@ export default function Inventory() {
 
   const filteredItems = inventoryData.filter((item: any) => {
     const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory = selectedCategory === "All" || item.category === selectedCategory;
+    // "Semi-Finished" is stored as "intermediate"; also match any legacy
+    // "semi_finished" rows so the merged category shows everything.
+    const matchesCategory =
+      selectedCategory === "All" ||
+      item.category === selectedCategory ||
+      (selectedCategory === "intermediate" && item.category === "semi_finished");
     const matchesStatus = filterStatus === "all" || item.status === filterStatus;
     return matchesSearch && matchesCategory && matchesStatus;
   });
@@ -702,7 +713,7 @@ export default function Inventory() {
         {activeView === "items" && (
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl">
-              {["All", "raw_material", "semi_finished", "intermediate", "finished_good"].map((cat) => (
+              {["All", "raw_material", "intermediate", "finished_good"].map((cat) => (
                 <button
                   key={cat}
                   onClick={() => setSelectedCategory(cat)}
@@ -713,7 +724,7 @@ export default function Inventory() {
                       : "text-slate-500 dark:text-slate-400 hover:text-slate-700"
                   )}
                 >
-                  {cat === "All" ? "All Types" : cat === "raw_material" ? "Raw Material" : cat === "semi_finished" ? "Semi-Finished" : cat === "intermediate" ? "Intermediate" : "Finished Good"}
+                  {cat === "All" ? "All Types" : cat === "raw_material" ? "Raw Material" : cat === "intermediate" ? "Semi-Finished" : "Finished Good"}
                 </button>
               ))}
             </div>
@@ -1108,7 +1119,7 @@ export default function Inventory() {
               ) : (
                 <div className="grid gap-6 lg:grid-cols-2">
                   {filteredBOMs.map((bom) => {
-                    const isSFG = bom.finished_good_category === "semi_finished";
+                    const isSFG = isSemiFinishedCat(bom.finished_good_category);
                     return (
                       <Card
                         key={bom.id}
@@ -1236,7 +1247,7 @@ export default function Inventory() {
                                   </thead>
                                   <tbody className="divide-y divide-border/60">
                                     {bom.lines.map((line) => {
-                                      const isComponentSFG = line.raw_material_category === "semi_finished";
+                                      const isComponentSFG = isSemiFinishedCat(line.raw_material_category);
                                       return (
                                         <tr key={line.id} className="hover:bg-muted/40 transition-colors">
                                           <td className="py-2.5 font-semibold text-slate-900 dark:text-white">
@@ -1660,8 +1671,7 @@ export default function Inventory() {
                         <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
                           <SelectItem value="raw_material" className="text-xs font-bold uppercase text-foreground hover:bg-muted focus:bg-muted">Raw Material</SelectItem>
                           <SelectItem value="packaging" className="text-xs font-bold uppercase text-foreground hover:bg-muted focus:bg-muted">Packaging / Other Material</SelectItem>
-                          <SelectItem value="semi_finished" className="text-xs font-bold uppercase text-foreground hover:bg-muted focus:bg-muted">Semi-Finished</SelectItem>
-                          <SelectItem value="intermediate" className="text-xs font-bold uppercase text-foreground hover:bg-muted focus:bg-muted">Intermediate (Legacy)</SelectItem>
+                          <SelectItem value="intermediate" className="text-xs font-bold uppercase text-foreground hover:bg-muted focus:bg-muted">Semi-Finished</SelectItem>
                           <SelectItem value="finished_good" className="text-xs font-bold uppercase text-foreground hover:bg-muted focus:bg-muted">Finished Good</SelectItem>
                         </SelectContent>
                       </Select>
@@ -2140,7 +2150,7 @@ export default function Inventory() {
                         {eligibleBOMParents.map((item: any) => {
                           const cat = item.category || item.erp_classification;
                           const hasBOM = existingBOMParentIds.has(item.id);
-                          const isSFG = cat === "semi_finished";
+                          const isSFG = isSemiFinishedCat(cat);
                           return (
                             <SelectItem
                               key={item.id}
@@ -2162,7 +2172,7 @@ export default function Inventory() {
                   {/* Architecture Helper Box */}
                   {selectedBOMParent && (() => {
                     const parent = items.find((i: any) => i.id.toString() === selectedBOMParent);
-                    const isSFG = (parent?.category || parent?.erp_classification) === "semi_finished";
+                    const isSFG = isSemiFinishedCat(parent?.category || parent?.erp_classification);
                     return (
                       <div className={cn(
                         "rounded-xl border p-4 space-y-1.5",
@@ -2219,7 +2229,7 @@ export default function Inventory() {
                       Add BOM Component
                     </h3>
                     <p className="text-[10px] font-bold text-blue-600 uppercase tracking-widest">
-                      Target: {targetBOMForComponent.finished_good_name} ({targetBOMForComponent.finished_good_category === 'semi_finished' ? 'Level 1 SFG' : 'Level 2 FG'})
+                      Target: {targetBOMForComponent.finished_good_name} ({isSemiFinishedCat(targetBOMForComponent.finished_good_category) ? 'Level 1 SFG' : 'Level 2 FG'})
                     </p>
                   </div>
                   <Button
@@ -2255,7 +2265,7 @@ export default function Inventory() {
                       <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
                         {eligibleBOMComponents.map((item: any) => {
                           const cat = item.category || item.erp_classification;
-                          const isSFG = cat === "semi_finished";
+                          const isSFG = isSemiFinishedCat(cat);
                           const isAlreadyInBOM = targetBOMForComponent.lines?.some((l) => l.raw_material === item.id);
                           return (
                             <SelectItem

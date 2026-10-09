@@ -186,7 +186,11 @@ function OrderSheet({ row, onClose }: { row: any | null; onClose: () => void }) 
                 <Button size="sm" onClick={() => run.mutate(() => startProductionOrder(id))}><Play className="mr-1 h-4 w-4" />Start</Button>
               )}
               {["running", "partially_completed"].includes(row.status) && (
-                <Button size="sm" variant="outline" onClick={() => run.mutate(() => closeProductionOrder(id))}>Short-close</Button>
+                <Button size="sm" variant="outline" onClick={() => {
+                  if (window.confirm("Close this work order short? The remaining planned quantity will not be produced. Units already reported still go through QA.")) {
+                    run.mutate(() => closeProductionOrder(id));
+                  }
+                }}>Close short (under-run)</Button>
               )}
               {row.status !== "completed" && (
                 <Button size="sm" variant="outline" onClick={() => run.mutate(() => scheduleOrder(id))}>
