@@ -46,7 +46,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
   getQualityChecks, 
   createQualityCheck, 
-  approveQualityCheck, 
+  approveQualityCheck, waiveIncomingQc, 
   rejectQualityCheck, 
   getProductionOrders, 
   getMaintenanceTasks, 
@@ -104,6 +104,19 @@ export default function Quality() {
   const { data: maintenanceTasks = [] } = useQuery({
     queryKey: ['maintenance-tasks'],
     queryFn: async () => (await getMaintenanceTasks()).data
+  });
+
+  // Waive incoming QC for raw-material receipts: release them all to stock.
+  const pendingIncoming = qualityChecks.filter((q: any) => q.inspection_type === "incoming" && q.status === "pending");
+  const waiveMutation = useMutation({
+    mutationFn: () => waiveIncomingQc(),
+    onSuccess: (res: any) => {
+      ["quality-checks", "items", "stock", "purchase-orders"].forEach((k) => queryClient.invalidateQueries({ queryKey: [k] }));
+      const failed = res?.data?.failed || [];
+      if (failed.length) toast.warning(`Released ${res.data.released}; ${failed.length} could not be released`, { description: failed.slice(0, 2).map((f: any) => f.error).join(" · ") });
+      else toast.success(`Released ${res?.data?.released ?? 0} raw-material receipt(s) to inventory`, { description: "Incoming QC waived — the stock is now usable." });
+    },
+    onError: (e: any) => toast.error("Could not waive incoming QC", { description: e?.response?.data?.error || e?.response?.data?.detail || "Please try again." }),
   });
 
   // Mutations
@@ -190,7 +203,25 @@ export default function Quality() {
       isLoading={checksLoading}
     >
       <div className="space-y-8 pb-20">
-        
+        {isQualityOrAdmin && pendingIncoming.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+            <div>
+              <p className="font-semibold">{pendingIncoming.length} raw-material receipt{pendingIncoming.length === 1 ? "" : "s"} waiting for incoming inspection</p>
+              <p className="text-xs">They are not in inventory until approved. Approve them one by one below, or waive QC to release them all to stock now.</p>
+            </div>
+            <Button
+              size="sm"
+              className="bg-amber-600 text-white hover:bg-amber-700"
+              disabled={waiveMutation.isPending}
+              onClick={() => {
+                if (window.confirm(`Waive incoming QC and release all ${pendingIncoming.length} pending raw-material receipt(s) to inventory without inspection?`)) waiveMutation.mutate();
+              }}
+            >
+              {waiveMutation.isPending ? "Releasing…" : "Waive QC & release to stock"}
+            </Button>
+          </div>
+        )}
+
         {/* Quality Stats */}
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {[

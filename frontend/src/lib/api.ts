@@ -275,6 +275,8 @@ export const convertRequisitionToPO = (id: number, data?: any) => api.post(`/api
 export const getQualityChecks = () => api.get('/api/quality/quality-checks/');
 export const createQualityCheck = (data: any) => api.post('/api/quality/quality-checks/', data);
 export const approveQualityCheck = (id: number) => api.post(`/api/quality/quality-checks/${id}/approve/`);
+// Release all pending incoming raw-material inspections to stock without inspecting.
+export const waiveIncomingQc = (ids?: number[]) => api.post(`/api/quality/quality-checks/waive_incoming/`, ids ? { ids } : {});
 export const rejectQualityCheck = (id: number) => api.post(`/api/quality/quality-checks/${id}/reject/`);
 
 // Incoming Raw Material Quality Control (Phase 3 Quarantine Gate)
