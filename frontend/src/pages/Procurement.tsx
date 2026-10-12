@@ -415,11 +415,13 @@ export default function Procurement() {
     const warehouse = parseInt(selectedWarehouse);
     if (receiveBatch) setBulkBusy("receive");
     let succeeded = 0;
+    let heldForQc = 0;
     const failures: string[] = [];
     for (const order of targets) {
       try {
-        await createGoodsReceipt({ purchase_order: order.id, warehouse });
+        const res = await createGoodsReceipt({ purchase_order: order.id, warehouse });
         succeeded += 1;
+        if (res?.data?.held_for_qc) heldForQc += 1;
       } catch (err: any) {
         const msg = err?.response?.data?.error || err?.response?.data?.detail || "Receipt failed";
         failures.push(`PO-${String(order.id).padStart(4, "0")}: ${msg}`);
@@ -433,11 +435,19 @@ export default function Procurement() {
     setBulkBusy(null);
 
     if (succeeded > 0) {
-      toast.success(
-        targets.length === 1
-          ? "Goods received and added to inventory"
-          : `${succeeded} order${succeeded === 1 ? "" : "s"} received into inventory`
-      );
+      if (heldForQc > 0) {
+        // Incoming QC is required: received goods are held until Quality approves.
+        toast.success(
+          targets.length === 1 ? "Goods received — waiting for incoming QC" : `${succeeded} order${succeeded === 1 ? "" : "s"} received — waiting for incoming QC`,
+          { description: "They will be added to inventory when Quality approves the incoming inspection (Quality page).", duration: 8000 },
+        );
+      } else {
+        toast.success(
+          targets.length === 1
+            ? "Goods received and added to inventory"
+            : `${succeeded} order${succeeded === 1 ? "" : "s"} received into inventory`
+        );
+      }
       setSelectedOrderIds((prev) => prev.filter((id) => !targets.some((o) => o.id === id)));
     }
     if (failures.length > 0) {
@@ -978,6 +988,14 @@ export default function Procurement() {
                         </td>
                         <td className="px-4 py-3">
                           <span className={cn("text-[10px] font-semibold px-2 py-0.5 rounded border", sc.color)}>{sc.label}</span>
+                          {order.status === "received" && (order.awaiting_qc || []).length > 0 && (
+                            <span
+                              className="ml-1 text-[10px] font-semibold px-2 py-0.5 rounded border bg-amber-50 text-amber-700 border-amber-200"
+                              title={`Held at incoming QC, not in stock yet: ${(order.awaiting_qc || []).map((l: any) => `${l.quantity} ${l.unit} ${l.item}`).join(", ")}. Quality must approve it.`}
+                            >
+                              Awaiting QC
+                            </span>
+                          )}
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-1.5">
@@ -1196,6 +1214,14 @@ export default function Procurement() {
                         </td>
                         <td className="px-4 py-3">
                           <span className={cn("text-[10px] font-semibold px-2 py-0.5 rounded border", sc.color)}>{sc.label}</span>
+                          {order.status === "received" && (order.awaiting_qc || []).length > 0 && (
+                            <span
+                              className="ml-1 text-[10px] font-semibold px-2 py-0.5 rounded border bg-amber-50 text-amber-700 border-amber-200"
+                              title={`Held at incoming QC, not in stock yet: ${(order.awaiting_qc || []).map((l: any) => `${l.quantity} ${l.unit} ${l.item}`).join(", ")}. Quality must approve it.`}
+                            >
+                              Awaiting QC
+                            </span>
+                          )}
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-1.5">

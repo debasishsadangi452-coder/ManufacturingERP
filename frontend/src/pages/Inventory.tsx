@@ -98,6 +98,7 @@ interface Item {
   safety_stock?: number;
   minimum_order_quantity?: number;
   lead_time_days?: number;
+  awaiting_qc_quantity?: number;
   erp_classification?: string | null;
 }
 
@@ -647,6 +648,20 @@ export default function Inventory() {
               exit={{ opacity: 0, scale: 1.02 }}
               className="grid gap-4"
             >
+              {(() => {
+                const held = items.filter((i: any) => i.awaiting_qc_quantity > 0);
+                if (held.length === 0) return null;
+                return (
+                  <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                    <p className="font-semibold">{held.length} item{held.length === 1 ? "" : "s"} received but waiting for incoming QC</p>
+                    <p className="mt-0.5 text-xs">
+                      {held.slice(0, 5).map((i: any) => `${i.name} ${Number(i.awaiting_qc_quantity).toLocaleString()} ${i.unit}`).join(" · ")}
+                      {held.length > 5 ? ` · +${held.length - 5} more` : ""}. These are added to stock when Quality approves the incoming inspection.
+                    </p>
+                    <Button size="sm" variant="outline" className="mt-2 h-7 text-xs" onClick={() => navigate("/quality")}>Go to Quality</Button>
+                  </div>
+                );
+              })()}
               <Card variant="glass" className="overflow-hidden border-none shadow-none">
                 <CardContent className="p-0">
                   <div className="overflow-x-auto">
@@ -721,6 +736,12 @@ export default function Inventory() {
                                     <span className="text-[9px] font-bold text-slate-400 uppercase">{item.unit}</span>
                                   </div>
                                   <Progress value={Math.min(100, (item.totalQuantity / 100000) * 100)} className="h-1.5 bg-slate-100 dark:bg-slate-800" />
+                                  {item.awaiting_qc_quantity > 0 && (
+                                    <p className="text-[10px] font-medium text-amber-700 dark:text-amber-300"
+                                      title="Received from the vendor but held at incoming QC. It is added to stock when Quality approves the inspection.">
+                                      +{Number(item.awaiting_qc_quantity).toLocaleString()} {item.unit} awaiting incoming QC
+                                    </p>
+                                  )}
                                 </div>
                               </td>
                               <td className="px-6 py-5">
