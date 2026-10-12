@@ -17,16 +17,15 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { getProductionLines, getRecipes } from "@/lib/api";
+import { completeProductionOrder, getProductionLines, getRecipes } from "@/lib/api";
 import {
   apiError, closeProductionOrder, createResource, createRoutingStep, deleteResource, deleteRoutingStep,
   getCapacityPlan, getOrderCosting, getOrderMaterials, getOrderOperations, getResources, getRoutingSteps,
   getWipBoard, openDocument, pauseOperation, reportOperation, reportOutput, resumeOperation,
-  scheduleAll, scheduleOrder, startOperation, startProductionOrder, completeAllOperations, completeOperation,
+  scheduleAll, scheduleOrder, startOperation, startProductionOrder, completeOperation,
   type DocumentType,
 } from "@/lib/trackB";
 import ManufacturingSettingsPanel from "@/components/shopfloor/ManufacturingSettingsPanel";
-import { useAuth } from "@/contexts/AuthContext";
 
 const STATUS_CLS: Record<string, string> = {
   material_pending: "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300",
@@ -56,8 +55,26 @@ async function printDoc(type: DocumentType, id: number) {
 }
 
 // ---------------------------------------------------------------------------
-// WIP board (TB-02)
+// Work-order board: each final product with the sub-products that feed it
 // ---------------------------------------------------------------------------
+const DONE_STATUSES = ["completed", "closed", "cancelled"];
+
+// One-click "Complete Work Order": every remaining step is run to full quantity
+// and the output is booked (finished good -> QA, sub-product -> inventory).
+function useCompleteWorkOrder(onDone?: () => void) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => completeProductionOrder(id),
+    onSuccess: (res: any) => {
+      ["wip", "ops", "mats", "cost", "production-orders", "production-plans", "items"].forEach((k) =>
+        qc.invalidateQueries({ queryKey: [k] }));
+      toast.success("Work order completed", { description: res?.data?.status });
+      onDone?.();
+    },
+    onError: (e) => toast.error("Could not complete the work order", { description: apiError(e) }),
+  });
+}
+
 function WipBoard({ onOpen }: { onOpen: (row: any) => void }) {
   const [showDone, setShowDone] = useState(false);
   const { data: rows = [], isLoading } = useQuery({
@@ -65,103 +82,137 @@ function WipBoard({ onOpen }: { onOpen: (row: any) => void }) {
     queryFn: async () => (await getWipBoard(showDone ? { include_completed: "1" } : undefined)).data,
     refetchInterval: 15000,
   });
-  const delayed = rows.filter((r: any) => r.delayed).length;
-  const bottlenecks = rows.filter((r: any) => r.bottleneck).length;
-  const subRows = rows.filter((r: any) => r.is_sub_product);
-  const finalRows = rows.filter((r: any) => !r.is_sub_product);
+  const finish = useCompleteWorkOrder();
+  const finals = rows.filter((r: any) => !r.is_sub_product);
+  const subs = rows.filter((r: any) => r.is_sub_product);
+  // Sub-products belong to the final product of the same customer order.
+  const linked = new Set<number>();
+  const groups = finals.map((f: any) => {
+    const kids = f.customer_order_id ? subs.filter((s: any) => s.customer_order_id === f.customer_order_id) : [];
+    kids.forEach((k: any) => linked.add(k.id));
+    return { f, kids };
+  });
+  const loose = subs.filter((s: any) => !linked.has(s.id));
+  const blocked = rows.filter((r: any) => (r.material_shortfalls || []).length > 0).length;
+
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-4">
-        <Stat label="Open work orders" value={rows.length} icon={Factory} />
+        <Stat label="Open work orders" value={rows.filter((r: any) => !DONE_STATUSES.includes(r.status)).length} icon={Factory} />
         <Stat label="In production" value={rows.filter((r: any) => r.status === "running").length} icon={Activity} />
-        <Stat label="Bottlenecks" value={bottlenecks} icon={AlertTriangle} tone={bottlenecks ? "warn" : undefined} />
-        <Stat label="Delayed" value={delayed} icon={AlertTriangle} tone={delayed ? "bad" : undefined} />
+        <Stat label="Waiting for materials" value={blocked} icon={AlertTriangle} tone={blocked ? "warn" : undefined} />
+        <Stat label="Delayed" value={rows.filter((r: any) => r.delayed).length} icon={AlertTriangle} tone={rows.some((r: any) => r.delayed) ? "bad" : undefined} />
       </div>
-      <div className="flex items-center gap-2">
-        <Checkbox id="done" checked={showDone} onCheckedChange={(v) => setShowDone(!!v)} />
-        <Label htmlFor="done" className="text-sm">Show completed work orders too</Label>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">
+          Each final product is listed with the sub-products it needs. Make the sub-products first (they go straight into
+          inventory), then complete the final product (it goes to QA).
+        </p>
+        <div className="flex items-center gap-2">
+          <Checkbox id="done" checked={showDone} onCheckedChange={(v) => setShowDone(!!v)} />
+          <Label htmlFor="done" className="text-sm">Show completed</Label>
+        </div>
       </div>
       {isLoading ? (
         <p className="py-8 text-center text-sm text-muted-foreground">Loading…</p>
+      ) : rows.length === 0 ? (
+        <p className="py-10 text-center text-sm text-muted-foreground">No work orders yet. Create one from Production Plan Orders.</p>
       ) : (
-        // Two panels: sub-products are made first and feed the final products.
-        <div className="grid gap-4 lg:grid-cols-2">
-          <WipPanel
-            title="Sub-Products (Semi-Finished)"
-            hint="Made first. When finished they go straight into inventory — no QA — ready for the final product."
-            tone="amber"
-            rows={subRows}
-            empty="No sub-product work orders. Start one from a plan's materials view (Make sub-product)."
-            onOpen={onOpen}
-          />
-          <WipPanel
-            title="Final Products"
-            hint="Uses the sub-products. When finished, output goes to QA before it becomes sellable stock."
-            tone="emerald"
-            rows={finalRows}
-            empty="No final-product work orders. Create one from Production Plan Orders."
-            onOpen={onOpen}
-          />
+        <div className="space-y-4">
+          {groups.map(({ f, kids }: any) => (
+            <Card key={f.id} className="overflow-hidden">
+              <CardContent className="space-y-3 p-3">
+                <WorkOrderRow row={f} onOpen={onOpen} finish={finish} />
+                {kids.length > 0 && (
+                  <div className="ml-3 space-y-2 border-l-2 border-amber-300 pl-3 dark:border-amber-800">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+                      Sub-products for this order
+                    </p>
+                    {kids.map((k: any) => <WorkOrderRow key={k.id} row={k} onOpen={onOpen} finish={finish} />)}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+          {loose.length > 0 && (
+            <Card className="overflow-hidden">
+              <div className="border-b border-amber-300 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                Sub-products (not linked to a final product above)
+              </div>
+              <CardContent className="space-y-2 p-3">
+                {loose.map((k: any) => <WorkOrderRow key={k.id} row={k} onOpen={onOpen} finish={finish} />)}
+              </CardContent>
+            </Card>
+          )}
         </div>
       )}
     </div>
   );
 }
 
-function WipPanel({ title, hint, tone, rows, empty, onOpen }: {
-  title: string; hint: string; tone: "amber" | "emerald"; rows: any[]; empty: string; onOpen: (row: any) => void;
-}) {
-  const head = tone === "amber"
-    ? "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
-    : "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200";
+function WorkOrderRow({ row: r, onOpen, finish }: { row: any; onOpen: (row: any) => void; finish: any }) {
+  const done = DONE_STATUSES.includes(r.status);
+  const missing: string[] = r.material_shortfalls || [];
+  const busy = finish.isPending && finish.variables === r.id;
   return (
-    <Card className="overflow-hidden">
-      <div className={`border-b px-4 py-3 ${head}`}>
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold">{title}</h3>
-          <Badge variant="outline" className="bg-background/60">{rows.length}</Badge>
-        </div>
-        <p className="mt-0.5 text-xs opacity-80">{hint}</p>
+    <div className={`rounded-lg border p-3 ${r.is_sub_product ? "border-amber-200 bg-amber-50/40 dark:border-amber-900/50 dark:bg-amber-950/10" : "border-border"}`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge className={r.is_sub_product
+          ? "bg-amber-100 text-amber-800 hover:bg-amber-100 dark:bg-amber-950/50 dark:text-amber-300"
+          : "bg-emerald-100 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300"}>
+          {r.is_sub_product ? "Sub-product" : "Final product"}
+        </Badge>
+        <span className="font-mono text-sm font-semibold">{r.order_number}</span>
+        <span className="text-sm font-medium">{r.product}</span>
+        {r.customer_order && !r.is_sub_product && <span className="text-xs text-muted-foreground">for {r.customer}</span>}
+        <span className="flex-1" />
+        <span className="text-xs tabular-nums text-muted-foreground">{fmt(r.completed_quantity)} / {fmt(r.planned_quantity)} {r.unit}</span>
+        <StatusBadge code={r.status} label={r.status_display} />
       </div>
-      <CardContent className="space-y-2 p-3">
-        {rows.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">{empty}</p>
-        ) : rows.map((r: any) => (
-          <button key={r.id} type="button" onClick={() => onOpen(r)}
-            className="w-full rounded-lg border border-border p-3 text-left transition hover:bg-muted/30">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-sm font-semibold">{r.order_number}</span>
-              <span className="text-sm">{r.product}</span>
-              {r.customer_order && <Badge variant="secondary">{r.customer_order} · {r.customer}</Badge>}
-              {r.is_rework && <Badge variant="outline" className={STATUS_CLS.rework_required}>Rework</Badge>}
-              <span className="flex-1" />
-              {r.delayed && <Badge variant="destructive">Delayed</Badge>}
-              <StatusBadge code={r.status} label={r.status_display} />
-            </div>
-            <div className="mt-2 space-y-1 text-xs">
-              <div className="flex justify-between gap-2 text-muted-foreground">
-                <span className="truncate">
-                  {r.current_operation
-                    ? `Now: Step ${r.current_operation.sequence} — ${r.current_operation.name}`
-                    : "All steps complete"}
-                </span>
-                <span className="tabular-nums shrink-0">{fmt(r.completed_quantity)} / {fmt(r.planned_quantity)} {r.unit}</span>
-              </div>
-              <Progress value={r.stage_progress_percent} className="h-2" />
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
-                <span>Steps {r.operations_completed}/{r.operations_total}</span>
-                <span>Output {fmt(r.production_completion_percent)}%</span>
-                {r.qa_pending_quantity > 0 && <span className="text-amber-600">QA pending {fmt(r.qa_pending_quantity)}</span>}
-                {r.material_status !== "available" && <span className="text-amber-600">Material {r.material_status}</span>}
-              </div>
-            </div>
-            {r.bottleneck && (
-              <p className="mt-1 text-xs text-orange-600">Waiting at {r.bottleneck.operation} — {r.bottleneck.reason}</p>
-            )}
-          </button>
-        ))}
-      </CardContent>
-    </Card>
+
+      <div className="mt-2 space-y-1">
+        <Progress value={done ? 100 : r.stage_progress_percent} className="h-2" />
+        <p className="text-xs text-muted-foreground">
+          {done
+            ? (r.is_sub_product ? "Done — added to inventory." : "Done — sent to QA.")
+            : r.current_operation
+              ? `Step ${r.current_operation.sequence} of ${r.operations_total}: ${r.current_operation.name}`
+              : "All steps done."}
+        </p>
+      </div>
+
+      {!done && missing.length > 0 && (
+        <div className="mt-2 rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+          <span className="font-semibold">Missing materials:</span> {missing.slice(0, 3).join(" · ")}
+          {missing.length > 3 ? ` · +${missing.length - 3} more` : ""}
+        </div>
+      )}
+      {!done && missing.length === 0 && r.pending_output > 0 && (
+        <p className="mt-2 text-xs text-blue-700 dark:text-blue-300">
+          All steps are done — press Complete Work Order to book the output.
+        </p>
+      )}
+
+      <div className="mt-2 flex flex-wrap justify-end gap-2">
+        <Button size="sm" variant="outline" className="h-8" onClick={() => onOpen(r)}>View steps</Button>
+        {!done && (
+          <Button
+            size="sm"
+            className="h-8 bg-emerald-600 text-white hover:bg-emerald-700"
+            disabled={busy || missing.length > 0}
+            title={missing.length > 0 ? "Materials are short — see the list above" : "Run all remaining steps and book the output"}
+            onClick={() => {
+              const where = r.is_sub_product ? "added to inventory" : "sent to QA";
+              if (window.confirm(`Complete ${r.order_number}? All remaining steps will be finished and ${fmt(r.remaining_quantity)} ${r.unit} ${where}.`)) {
+                finish.mutate(r.id);
+              }
+            }}
+          >
+            <CheckCircle2 className="mr-1 h-4 w-4" />{busy ? "Completing…" : "Complete Work Order"}
+          </Button>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -185,19 +236,16 @@ function Stat({ label, value, icon: Icon, tone }: { label: string; value: any; i
 // ---------------------------------------------------------------------------
 function OrderSheet({ row, onClose }: { row: any | null; onClose: () => void }) {
   const qc = useQueryClient();
-  const { user } = useAuth();
-  const isAdmin = user?.role === "admin";
   const id = row?.id;
   const ops = useQuery({ queryKey: ["ops", id], queryFn: async () => (await getOrderOperations(id)).data, enabled: !!id });
   const mats = useQuery({ queryKey: ["mats", id], queryFn: async () => (await getOrderMaterials(id)).data, enabled: !!id });
   const cost = useQuery({ queryKey: ["cost", id], queryFn: async () => (await getOrderCosting(id)).data, enabled: !!id });
   const [reporting, setReporting] = useState<any | null>(null);
+  const [moreFor, setMoreFor] = useState<number | null>(null);
   const [outputQty, setOutputQty] = useState("");
 
   const refresh = () => {
-    qc.invalidateQueries({ queryKey: ["ops", id] });
-    qc.invalidateQueries({ queryKey: ["mats", id] });
-    qc.invalidateQueries({ queryKey: ["cost", id] });
+    ["ops", "mats", "cost"].forEach((k) => qc.invalidateQueries({ queryKey: [k, id] }));
     qc.invalidateQueries({ queryKey: ["wip"] });
   };
   const run = useMutation({
@@ -205,193 +253,186 @@ function OrderSheet({ row, onClose }: { row: any | null; onClose: () => void }) 
     onSuccess: () => { refresh(); toast.success("Saved"); },
     onError: (e) => toast.error("Not saved", { description: apiError(e) }),
   });
-  // One-click "Complete" for a single step. On the last step it also finishes
-  // the work order, so surface where the output went (or why it couldn't).
+  // Finish one step. On the last step the work order's output is booked too.
   const completeStep = useMutation({
     mutationFn: (opId: number) => completeOperation(opId),
     onSuccess: (res: any) => {
       refresh();
       const note = res?.data?.output_note;
-      if (note) {
-        toast.warning("Step completed", { description: note });
-      } else if (res?.data?.order_status === "completed") {
+      if (note) toast.warning("Step completed", { description: note });
+      else if (res?.data?.order_status === "completed") {
         toast.success("Work order finished", {
-          description: row?.is_sub_product
-            ? "Sub-product added to inventory — ready for the final product."
-            : "Finished goods sent to QA.",
+          description: row?.is_sub_product ? "Sub-product added to inventory." : "Finished goods sent to QA.",
         });
-      } else {
-        toast.success("Step completed");
-      }
+      } else toast.success("Step completed");
     },
     onError: (e) => toast.error("Could not complete step", { description: apiError(e) }),
   });
+  const finish = useCompleteWorkOrder(onClose);
+
+  const steps: any[] = ops.data || [];
+  const current = steps.find((s) => s.status !== "completed");
+  const done = row ? DONE_STATUSES.includes(row.status) : false;
+  const missing: string[] = row?.material_shortfalls || [];
+  const where = row?.is_sub_product ? "goes straight into inventory (no QA)" : "goes to QA";
 
   return (
     <Sheet open={!!row} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-3xl">
+      <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
         {row && (
           <>
             <SheetHeader>
-              <SheetTitle className="font-mono">{row.order_number} · {row.product}</SheetTitle>
+              <SheetTitle className="flex flex-wrap items-center gap-2">
+                <span className="font-mono">{row.order_number}</span> · {row.product}
+                <Badge variant="outline">{row.is_sub_product ? "Sub-product" : "Final product"}</Badge>
+              </SheetTitle>
               <SheetDescription>
-                {row.customer_order ? `${row.customer_order} for ${row.customer}` : "Make to stock"}
-                {row.production_plan_ref ? ` · Plan ${row.production_plan_ref}` : ""} · {row.status_display}
-                {!row.is_sub_product ? ` · QA ${row.qa_status}` : ""}
+                {fmt(row.planned_quantity)} {row.unit}
+                {row.customer_order ? ` · ${row.customer_order} for ${row.customer}` : ""} · {row.status_display}.
+                When finished, the output {where}.
               </SheetDescription>
             </SheetHeader>
 
-            <div className={`mt-3 rounded-md border px-3 py-2 text-xs ${row.is_sub_product
-              ? "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200"
-              : "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200"}`}>
-              {row.is_sub_product
-                ? "Sub-product: press Complete on each step. When the last step is completed, the output goes straight into inventory (no QA) and is ready for the final product."
-                : "Final product: press Complete on each step. When the last step is completed, the output is sent to QA; after QA passes it becomes finished-goods stock."}
-            </div>
+            {!done && missing.length > 0 && (
+              <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                <p className="font-semibold">Can't run yet — materials are short:</p>
+                <ul className="mt-1 list-disc pl-4">{missing.map((m) => <li key={m}>{m}</li>)}</ul>
+                <p className="mt-1">Receive the stock (or make the sub-product) first.</p>
+              </div>
+            )}
 
-            <div className="mt-4 flex flex-wrap gap-2">
-              {["scheduled", "material_pending", "approved", "delayed"].includes(row.status) && (
-                <Button size="sm" onClick={() => run.mutate(() => startProductionOrder(id))}><Play className="mr-1 h-4 w-4" />Start</Button>
-              )}
-              {["running", "partially_completed"].includes(row.status) && (
-                <Button size="sm" variant="outline" onClick={() => {
-                  if (window.confirm("Close this work order short? The remaining planned quantity will not be produced. Units already reported still go through QA.")) {
-                    run.mutate(() => closeProductionOrder(id));
+            {!done && (
+              <Button
+                className="mt-4 h-11 w-full bg-emerald-600 text-white hover:bg-emerald-700"
+                disabled={finish.isPending || missing.length > 0}
+                onClick={() => {
+                  if (window.confirm(`Complete ${row.order_number}? All remaining steps will be finished and the output ${where}.`)) {
+                    finish.mutate(id);
                   }
-                }}>Close short (under-run)</Button>
-              )}
-              {row.status !== "completed" && (
-                <Button size="sm" variant="outline" onClick={() => run.mutate(() => scheduleOrder(id))}>
-                  <Gauge className="mr-1 h-4 w-4" />Schedule
-                </Button>
-              )}
-              {(["production_order", "traveler", "pick_list", "material_requisition"] as DocumentType[]).map((d) => (
-                <Button key={d} size="sm" variant="outline" onClick={() => printDoc(d, id)}>
-                  <Printer className="mr-1 h-4 w-4" />{d.replace(/_/g, " ")}
-                </Button>
-              ))}
-            </div>
+                }}
+              >
+                <CheckCircle2 className="mr-2 h-5 w-5" />{finish.isPending ? "Completing…" : "Complete Work Order"}
+              </Button>
+            )}
 
-            <Card className="mt-4">
-              <CardHeader className="pb-2 flex flex-row items-center justify-between gap-2">
-                <CardTitle className="text-sm">Operations</CardTitle>
-                {isAdmin && row?.status !== "completed" && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-7 text-xs border-indigo-300 text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300"
-                    title="Admin: run every remaining operation to full quantity in sequence, then report output to QA"
-                    onClick={() => {
-                      if (window.confirm(`Auto-complete ALL remaining steps for this work order (admin)? Each step is driven to its full planned quantity in sequence, then the output is ${row.is_sub_product ? "added to inventory" : "sent to QA"}.`)) {
-                        run.mutate(() => completeAllOperations(id));
-                      }
-                    }}
-                  >
-                    Auto-complete all operations
+            <h3 className="mt-5 text-sm font-semibold">Steps</h3>
+            <p className="text-xs text-muted-foreground">Or go step by step: press Complete on the current step.</p>
+            <ol className="mt-2 space-y-2">
+              {steps.map((op) => {
+                const isDone = op.status === "completed";
+                const isCurrent = current && op.id === current.id;
+                return (
+                  <li key={op.id} className={`rounded-lg border p-3 text-sm ${isCurrent ? "border-emerald-400 bg-emerald-50/50 dark:border-emerald-800 dark:bg-emerald-950/20" : "border-border"}`}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${isDone ? "bg-emerald-600 text-white" : isCurrent ? "bg-blue-600 text-white" : "bg-muted text-muted-foreground"}`}>
+                        {isDone ? "✓" : op.sequence}
+                      </span>
+                      <span className="font-medium">{op.name}</span>
+                      <span className="text-xs text-muted-foreground">{[op.machine_name, op.manpower_name].filter(Boolean).join(" · ")}</span>
+                      <span className="flex-1" />
+                      <span className="text-xs tabular-nums text-muted-foreground">{fmt(op.completed_quantity)} / {fmt(op.planned_quantity)}</span>
+                      {isDone ? (
+                        <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Done</span>
+                      ) : isCurrent ? (
+                        <>
+                          <Button size="sm" className="h-8 bg-emerald-600 text-white hover:bg-emerald-700"
+                            disabled={completeStep.isPending || (!op.completed_quantity && missing.length > 0 && op.sequence === steps[0]?.sequence)}
+                            onClick={() => completeStep.mutate(op.id)}>
+                            <CheckCircle2 className="mr-1 h-4 w-4" />Complete step
+                          </Button>
+                          <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => setMoreFor(moreFor === op.id ? null : op.id)}>
+                            {moreFor === op.id ? "Less" : "More"}
+                          </Button>
+                        </>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Waiting</span>
+                      )}
+                    </div>
+                    {isCurrent && moreFor === op.id && (
+                      <div className="mt-2 flex flex-wrap gap-2 border-t border-border pt-2">
+                        {["ready", "not_started"].includes(op.status) && (
+                          <Button size="sm" variant="outline" className="h-7" onClick={() => run.mutate(() => startOperation(op.id))}>
+                            <Play className="mr-1 h-3 w-3" />Start (timer)
+                          </Button>
+                        )}
+                        <Button size="sm" variant="outline" className="h-7" onClick={() => setReporting(op)}>Report part qty / rejects</Button>
+                        {op.status === "in_progress" && (
+                          <Button size="sm" variant="outline" className="h-7" onClick={() => run.mutate(() => pauseOperation(op.id))}>
+                            <Pause className="mr-1 h-3 w-3" />Pause
+                          </Button>
+                        )}
+                        {["paused", "failed", "rework_required"].includes(op.status) && (
+                          <Button size="sm" variant="outline" className="h-7" onClick={() => run.mutate(() => resumeOperation(op.id))}>Resume</Button>
+                        )}
+                      </div>
+                    )}
+                    {(op.rejected_quantity > 0 || op.scrap_quantity > 0 || op.rework_quantity > 0) && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Rejected {fmt(op.rejected_quantity)} · Scrap {fmt(op.scrap_quantity)} · Rework {fmt(op.rework_quantity)}
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+
+            <details className="mt-5 rounded-lg border border-border p-3 text-sm">
+              <summary className="cursor-pointer font-semibold">More details — materials, cost, documents</summary>
+
+              <div className="mt-3 flex flex-wrap gap-2">
+                {(["production_order", "traveler", "pick_list", "material_requisition"] as DocumentType[]).map((d) => (
+                  <Button key={d} size="sm" variant="outline" onClick={() => printDoc(d, id)}>
+                    <Printer className="mr-1 h-4 w-4" />{d.replace(/_/g, " ")}
+                  </Button>
+                ))}
+                {!done && (
+                  <Button size="sm" variant="outline" onClick={() => run.mutate(() => scheduleOrder(id))}>
+                    <Gauge className="mr-1 h-4 w-4" />Schedule
                   </Button>
                 )}
-              </CardHeader>
-              <CardContent className="space-y-2">
-                {(ops.data || []).map((op: any) => (
-                  <div key={op.id} className="rounded-md border border-border p-2 text-xs">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold">Op {op.sequence} · {op.name}</span>
-                      <StatusBadge code={op.status} label={op.status_display} />
-                      <span className="text-muted-foreground">
-                        {[op.machine_name, op.manpower_name, op.location].filter(Boolean).join(" · ")}
-                      </span>
-                      <span className="flex-1" />
-                      {["ready", "not_started"].includes(op.status) && (
-                        <Button size="sm" variant="outline" className="h-7" onClick={() => run.mutate(() => startOperation(op.id))}>
-                          <Play className="mr-1 h-3 w-3" />Start
-                        </Button>
-                      )}
-                      {op.status !== "completed" && (
-                        <Button size="sm" variant="outline" className="h-7" onClick={() => setReporting(op)}
-                          title="Report a partial quantity, rejects, scrap or rework">
-                          Report qty
-                        </Button>
-                      )}
-                      {op.status !== "completed" && (
-                        <Button
-                          size="sm"
-                          className="h-7 bg-emerald-600 text-white hover:bg-emerald-700"
-                          disabled={completeStep.isPending}
-                          onClick={() => completeStep.mutate(op.id)}
-                          title="Finish this step with all units that have reached it"
-                        >
-                          <CheckCircle2 className="mr-1 h-3 w-3" />Complete
-                        </Button>
-                      )}
-                      {op.status === "in_progress" && (
-                        <Button size="sm" variant="ghost" className="h-7" onClick={() => run.mutate(() => pauseOperation(op.id))}>
-                          <Pause className="h-3 w-3" />
-                        </Button>
-                      )}
-                      {["paused", "failed", "rework_required"].includes(op.status) && (
-                        <Button size="sm" variant="ghost" className="h-7" onClick={() => run.mutate(() => resumeOperation(op.id))}>Resume</Button>
-                      )}
-                    </div>
-                    <div className="mt-1 flex flex-wrap gap-x-4 text-muted-foreground tabular-nums">
-                      <span>Planned {fmt(op.planned_quantity)}</span>
-                      <span>Done {fmt(op.completed_quantity)}</span>
-                      <span>Rejected {fmt(op.rejected_quantity)}</span>
-                      <span>Rework {fmt(op.rework_quantity)}</span>
-                      <span>Scrap {fmt(op.scrap_quantity)}</span>
-                      <span>Worked {fmt(op.worked_minutes)} min of {fmt(op.planned_minutes)}</span>
-                      {op.planned_start && <span>Planned {fmtDate(op.planned_start)} → {fmtDate(op.planned_end)}</span>}
-                    </div>
+                {["running", "partially_completed"].includes(row.status) && (
+                  <Button size="sm" variant="outline" onClick={() => {
+                    if (window.confirm("Close this work order short? The remaining planned quantity will not be produced.")) {
+                      run.mutate(() => closeProductionOrder(id));
+                    }
+                  }}>Close short (under-run)</Button>
+                )}
+              </div>
+
+              {!done && (
+                <div className="mt-4 flex items-end gap-2">
+                  <div className="flex-1">
+                    <Label className="text-xs">Book part of the output now (remaining {fmt(row.remaining_quantity)})</Label>
+                    <Input type="number" min={0} value={outputQty} onChange={(e) => setOutputQty(e.target.value)} />
                   </div>
-                ))}
-              </CardContent>
-            </Card>
-
-            <Card className="mt-4">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm">
-                  Report partial output {row.is_sub_product ? "(goes straight to inventory)" : "(goes to QA)"}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="flex items-end gap-2">
-                <div className="flex-1">
-                  <Label className="text-xs">Quantity (remaining {fmt(row.remaining_quantity)})</Label>
-                  <Input type="number" min={0} value={outputQty} onChange={(e) => setOutputQty(e.target.value)} />
+                  <Button variant="outline" disabled={!outputQty} onClick={() => run.mutate(async () => { await reportOutput(id, Number(outputQty)); setOutputQty(""); })}>
+                    Book output
+                  </Button>
                 </div>
-                <Button disabled={!outputQty} onClick={() => run.mutate(async () => { await reportOutput(id, Number(outputQty)); setOutputQty(""); })}>
-                  <CheckCircle2 className="mr-1 h-4 w-4" />Report output
-                </Button>
-              </CardContent>
-            </Card>
+              )}
 
-            <Card className="mt-4">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm">Materials · {mats.data?.material_status}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <table className="w-full text-xs">
-                  <thead className="text-muted-foreground">
-                    <tr><th className="text-left">Material</th><th className="text-right">Required</th><th className="text-right">Issued</th><th className="text-right">Shortage</th></tr>
-                  </thead>
-                  <tbody>
-                    {(mats.data?.rows || []).map((m: any) => (
-                      <tr key={m.id} className="border-t border-border">
-                        <td className="py-1">{m.item_name}</td>
-                        <td className="text-right tabular-nums">{fmt(m.required_quantity)} {m.unit}</td>
-                        <td className="text-right tabular-nums">{fmt(m.consumed_quantity)}</td>
-                        <td className={`text-right tabular-nums ${m.shortage_quantity > 0 ? "text-red-600" : ""}`}>{fmt(m.shortage_quantity)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {(mats.data?.rows || []).length === 0 && <p className="text-xs text-muted-foreground">Materials are issued when output is reported.</p>}
-              </CardContent>
-            </Card>
+              <h4 className="mt-4 text-xs font-semibold uppercase text-muted-foreground">Materials · {mats.data?.material_status}</h4>
+              <table className="mt-1 w-full text-xs">
+                <thead className="text-muted-foreground">
+                  <tr><th className="text-left">Material</th><th className="text-right">Required</th><th className="text-right">Issued</th><th className="text-right">Short</th></tr>
+                </thead>
+                <tbody>
+                  {(mats.data?.rows || []).map((m: any) => (
+                    <tr key={m.id} className="border-t border-border">
+                      <td className="py-1">{m.item_name}</td>
+                      <td className="text-right tabular-nums">{fmt(m.required_quantity)} {m.unit}</td>
+                      <td className="text-right tabular-nums">{fmt(m.consumed_quantity)}</td>
+                      <td className={`text-right tabular-nums ${m.shortage_quantity > 0 ? "text-red-600" : ""}`}>{fmt(m.shortage_quantity)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {(mats.data?.rows || []).length === 0 && <p className="text-xs text-muted-foreground">Materials are issued when output is booked.</p>}
 
-            {cost.data && (
-              <Card className="mt-4">
-                <CardHeader className="pb-2"><CardTitle className="text-sm">Manufacturing cost (excludes selling price)</CardTitle></CardHeader>
-                <CardContent>
-                  <table className="w-full text-xs tabular-nums">
+              {cost.data && (
+                <>
+                  <h4 className="mt-4 text-xs font-semibold uppercase text-muted-foreground">Manufacturing cost</h4>
+                  <table className="mt-1 w-full text-xs tabular-nums">
                     <thead className="text-muted-foreground"><tr><th className="text-left">Component</th><th className="text-right">Planned</th><th className="text-right">Actual</th></tr></thead>
                     <tbody>
                       {[["Raw material", "raw_material_cost"], ["Operation", "operation_cost"], ["Machine", "machine_cost"],
@@ -404,13 +445,9 @@ function OrderSheet({ row, onClose }: { row: any | null; onClose: () => void }) 
                       ))}
                     </tbody>
                   </table>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Standard cost of output {fmt(cost.data.standard_cost_of_output)} · Variance {fmt(cost.data.variance)} ({fmt(cost.data.variance_percent)}%)
-                    · Overhead method {cost.data.overhead_method} · basis {cost.data.actual.basis}
-                  </p>
-                </CardContent>
-              </Card>
-            )}
+                </>
+              )}
+            </details>
 
             <ReportDialog op={reporting} onClose={() => setReporting(null)} onDone={refresh} />
           </>
@@ -428,7 +465,7 @@ function ReportDialog({ op, onClose, onDone }: { op: any | null; onClose: () => 
       rework: Number(v.rework || 0), minutes: v.minutes === "" ? undefined : Number(v.minutes),
       scrap_reason: v.scrap_reason, complete: v.complete,
     }),
-    onSuccess: () => { toast.success("Operation updated"); onDone(); onClose(); setV({ good: "", rejected: "", scrap: "", rework: "", minutes: "", scrap_reason: "", complete: false }); },
+    onSuccess: (res: any) => { if (res?.data?.output_note) toast.warning("Saved", { description: res.data.output_note }); else if (res?.data?.order_status === "completed") toast.success("Work order finished"); else toast.success("Operation updated"); onDone(); onClose(); setV({ good: "", rejected: "", scrap: "", rework: "", minutes: "", scrap_reason: "", complete: false }); },
     onError: (e) => toast.error("Not saved", { description: apiError(e) }),
   });
   return (

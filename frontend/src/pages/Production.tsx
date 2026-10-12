@@ -514,18 +514,21 @@ export default function Production() {
   const completeOrderMutation = useMutation({
     mutationFn: (id: number) => completeProductionOrder(id),
     onMutate: (id) => { setCompletingOrderId(id); },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['production-orders'] });
-      queryClient.invalidateQueries({ queryKey: ['stock'] });
-      toast.success("Production Completed", { description: "Finished goods added to inventory." });
+    onSuccess: (res: any) => {
+      ['production-orders', 'production-plans', 'stock', 'items', 'wip'].forEach((k) =>
+        queryClient.invalidateQueries({ queryKey: [k] }));
+      toast.success("Work order completed", {
+        description: res?.data?.status || "All steps finished and the output booked.",
+      });
     },
     onError: (error: any) => {
       if (error.response?.status === 401) {
         toast.error("Session Expired", { description: "Please log in again." });
         return;
       }
-      const msg = error.response?.data?.error || error.response?.data?.detail || "Check stock and ingredients.";
-      toast.error("Production Failed", { description: msg });
+      const raw = error.response?.data?.error || error.response?.data?.detail || "Check stock and ingredients.";
+      const msg = Array.isArray(raw) ? raw.join(" · ") : String(raw);
+      toast.error("Could not complete the work order", { description: msg });
     },
     onSettled: () => { setCompletingOrderId(null); },
   });
@@ -1154,9 +1157,28 @@ export default function Production() {
                                     {convertingPlanId === plan.id ? "Creating..." : "Create Work Order"}
                                   </Button>
                                 )}
-                                {canModify && plan.status === 'converted' && (
+                                {canModify && (plan.production_orders || [])
+                                  .filter((po: any) => ['scheduled', 'material_pending', 'approved', 'delayed', 'running', 'partially_completed'].includes(po.status))
+                                  .slice(0, 1)
+                                  .map((po: any) => (
+                                    <Button
+                                      key={po.id}
+                                      size="sm"
+                                      className="h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[9px] uppercase tracking-widest"
+                                      disabled={completingOrderId === po.id}
+                                      title="Finish every step of this work order and book the output"
+                                      onClick={() => {
+                                        if (window.confirm(`Complete work order #${po.id} for ${plan.item_name}? All remaining steps will be finished and the output booked.`)) {
+                                          completeOrderMutation.mutate(po.id);
+                                        }
+                                      }}
+                                    >
+                                      {completingOrderId === po.id ? "Completing..." : "Complete Work Order"}
+                                    </Button>
+                                  ))}
+                                {canModify && plan.status === 'converted' && !(plan.production_orders || []).some((po: any) => ['scheduled', 'material_pending', 'approved', 'delayed', 'running', 'partially_completed'].includes(po.status)) && (
                                   <Badge variant="outline" className="text-[9px] text-emerald-600 border-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/30 font-bold uppercase tracking-wider">
-                                    Converted
+                                    Done
                                   </Badge>
                                 )}
                               </div>
@@ -1313,29 +1335,22 @@ export default function Production() {
                           >
                             <ClipboardList className="h-3 w-3 mr-2" /> Materials
                           </Button>
-                          <Button
-                            className="flex-1 h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[10px] uppercase tracking-widest"
-                            disabled={startingOrderId === order.id}
-                            onClick={() => startOrderMutation.mutate(order.id)}
-                          >
-                            {startingOrderId === order.id ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Zap className="h-3 w-3 mr-2" />}
-                            {startingOrderId === order.id ? "Starting..." : "Start Work Order"}
-                          </Button>
                         </>
                       )}
-                      {order.status === 'running' && (
+                      {['scheduled', 'material_pending', 'approved', 'delayed', 'running', 'partially_completed'].includes(order.status) && (
                         <Button
                           className="flex-1 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[10px] uppercase tracking-widest"
                           disabled={completingOrderId === order.id}
+                          title="Finish every step and book the output in one click"
                           onClick={() => completeOrderMutation.mutate(order.id)}
                         >
                           {completingOrderId === order.id ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <CheckCircle className="h-3 w-3 mr-2" />}
                           {completingOrderId === order.id ? "Completing..." : "Complete Work Order"}
                         </Button>
                       )}
-                      {order.status === 'running' && (
+                      {['scheduled', 'material_pending', 'approved', 'delayed', 'running', 'partially_completed'].includes(order.status) && (
                         <p className="w-full text-center text-[9px] text-muted-foreground mt-1">
-                          Reports the remaining quantity as output — finished goods go to QA before stock is released.
+                          One click: finishes all steps. Sub-products go straight to inventory; finished goods go to QA.
                         </p>
                       )}
                       {order.status === 'completed' && (
