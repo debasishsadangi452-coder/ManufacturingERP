@@ -9,6 +9,7 @@ export const getProductionOrder = (id: number) => api.get(`/api/production/produ
 export const getOrderOperations = (id: number) => api.get(`/api/production/production-orders/${id}/operations/`);
 export const getOrderMaterials = (id: number) => api.get(`/api/production/production-orders/${id}/materials/`);
 export const getOrderCosting = (id: number) => api.get(`/api/production/production-orders/${id}/costing/`);
+export const getOrderOutputs = (id: number) => api.get(`/api/production/production-orders/${id}/outputs/`);
 export const getOrderCapacityCheck = (id: number) => api.get(`/api/production/production-orders/${id}/capacity_check/`);
 export const convertRequirement = (data: any) => api.post("/api/production/production-orders/convert/", data);
 export const checkConversion = (data: any) => api.post("/api/production/production-orders/conversion_check/", data);
