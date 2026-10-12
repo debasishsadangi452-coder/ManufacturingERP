@@ -1,8 +1,8 @@
 # Deploying to Vercel
 
 This repo has a root-level `vercel.json` that handles everything — it `cd`s into
-`frontend/`, installs, builds, and points Vercel at `frontend/dist`. Follow these
-settings in the Vercel Dashboard:
+`frontend/`, installs, builds, and points Vercel at `frontend/dist`. Follow these 
+settings in the Vercel Dashboard: 
 
 ### 1. Project Settings
 - **Framework Preset**: Vite
