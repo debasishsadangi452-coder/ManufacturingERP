@@ -82,6 +82,11 @@ import { Wrench } from "lucide-react";
 // Recipe quantities come off the API as raw floats (unit conversion leaves
 // values like 9071.847398400001). Trim to at most one decimal and group
 // thousands so the figures are readable on the shop floor.
+// Schedule timeline: one continuous, horizontally scrollable 30-day window.
+const SCHEDULE_DAYS = 30;
+const PX_PER_HOUR = 14;
+const DAY_PX = 24 * PX_PER_HOUR;
+
 const formatQty = (value: number | string | null | undefined) => {
   const n = typeof value === "number" ? value : Number(value);
   if (!Number.isFinite(n)) return "—";
@@ -118,6 +123,11 @@ export default function Production() {
   const [showAddIngredientModal, setShowAddIngredientModal] = useState(false);
   const [selectedRecipe, setSelectedRecipe] = useState<any>(null);
   const [selectedDate, setSelectedDate] = useState(new Date());
+  // 30-day schedule window (a week back, ~3 weeks ahead). Scrolling updates
+  // selectedDate; the arrows / Today / a new order set jumpTarget to scroll there.
+  const [windowStart, setWindowStart] = useState(() => subDays(startOfDay(new Date()), 7));
+  const [jumpTarget, setJumpTarget] = useState<Date | null>(null);
+  const [scheduleEl, setScheduleEl] = useState<HTMLDivElement | null>(null);
   // Production users land on Production Plan Orders — the inbox where plans sent
   // from Sales arrive for them to pick up.
   const [activeTab, setActiveTab] = useState("plans");
@@ -427,7 +437,7 @@ export default function Production() {
       setShowAddOrderModal(false);
       // Snap the timeline to the order's date so the box is immediately visible
       if (variables.start_time) {
-        setSelectedDate(new Date(variables.start_time));
+        setJumpTarget(new Date(variables.start_time));
       }
       setActiveTab('schedule');
       setNewOrder({ recipe: "", quantity: 5000, line: "", warehouse: "", start_time: format(new Date(), "yyyy-MM-dd'T'HH:mm") });
@@ -555,6 +565,47 @@ export default function Production() {
   });
 
   const hours = Array.from({ length: 24 }, (_, i) => i);
+
+  const windowEnd = addDays(windowStart, SCHEDULE_DAYS);
+  const scheduleDays = Array.from({ length: SCHEDULE_DAYS }, (_, i) => addDays(windowStart, i));
+  const scheduleX = (d: Date) => ((d.getTime() - windowStart.getTime()) / 3600000) * PX_PER_HOUR;
+  // Planned orders are placed by planned start/end; started ones by start time.
+  const orderStartIso = (o: any) => o.start_time || o.planned_start;
+  const orderHours = (o: any, capacity: number) => {
+    if (!o.start_time && o.planned_start && o.planned_end) {
+      const h = (parseISO(o.planned_end).getTime() - parseISO(o.planned_start).getTime()) / 3600000;
+      if (h > 0) return h;
+    }
+    return (o.quantity || 0) / (capacity || 1000);
+  };
+  const inScheduleWindow = (o: any, capacity: number) => {
+    const iso = orderStartIso(o);
+    if (!iso) return false;
+    const st = parseISO(iso);
+    return addHours(st, orderHours(o, capacity)) > windowStart && st < windowEnd;
+  };
+
+  // Opening the Schedule tab scrolls to now.
+  useEffect(() => {
+    if (activeTab === 'schedule') setJumpTarget(startOfDay(new Date()));
+  }, [activeTab]);
+  // Scroll to jumpTarget, moving the 30-day window first if it lies outside it.
+  useEffect(() => {
+    if (!jumpTarget) return;
+    if (jumpTarget < windowStart || jumpTarget >= addDays(windowStart, SCHEDULE_DAYS)) {
+      setWindowStart(subDays(startOfDay(jumpTarget), 7));
+      return;
+    }
+    if (!scheduleEl) return; // timeline not mounted yet; runs again when it is
+    scheduleEl.scrollTo({ left: Math.max(0, scheduleX(jumpTarget)), behavior: 'smooth' });
+    setSelectedDate(startOfDay(jumpTarget));
+    setJumpTarget(null);
+  }, [jumpTarget, windowStart, scheduleEl]);
+  // The date label follows the scroll position (day at the left edge).
+  const onScheduleScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const d = addHours(windowStart, e.currentTarget.scrollLeft / PX_PER_HOUR + 2);
+    if (!isSameDay(d, selectedDate)) setSelectedDate(startOfDay(d));
+  };
   const activeOrders = orders.filter((o: any) => o.status === 'running').length;
 
   const getStatusStyle = (status: string) => {
@@ -639,21 +690,23 @@ export default function Production() {
         {canModify && <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 bg-white dark:bg-slate-900/50 p-6 rounded-2xl border border-blue-50 dark:border-blue-900/20 backdrop-blur-sm">
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex items-center gap-2 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl">
-              <Button variant="ghost" size="icon" onClick={() => setSelectedDate(prev => subDays(prev, 1))} className="h-9 w-9 rounded-lg text-slate-500">
+              <Button variant="ghost" size="icon" aria-label="Previous day"
+                onClick={() => { setActiveTab('schedule'); setJumpTarget(subDays(startOfDay(selectedDate), 1)); }}
+                className="h-9 w-9 rounded-lg text-slate-500">
                 <ChevronLeft className="h-4 w-4" />
               </Button>
               <div className="px-4 py-1.5 flex flex-col items-center min-w-[140px]">
                 <span className="text-[10px] font-semibold uppercase text-blue-600 tracking-tighter">Production Date</span>
                 <span className="text-xs font-semibold text-slate-900 dark:text-white uppercase">{format(selectedDate, "MMM dd, yyyy")}</span>
               </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setSelectedDate(prev => addDays(prev, 1))}
-                className="h-9 w-9 rounded-lg text-slate-500 disabled:opacity-20"
-                disabled={isSameDay(selectedDate, new Date()) || selectedDate > new Date()}
-              >
+              <Button variant="ghost" size="icon" aria-label="Next day"
+                onClick={() => { setActiveTab('schedule'); setJumpTarget(addDays(startOfDay(selectedDate), 1)); }}
+                className="h-9 w-9 rounded-lg text-slate-500">
                 <ChevronRight className="h-4 w-4" />
+              </Button>
+              <Button variant="ghost" size="sm" className="h-9 rounded-lg px-3 text-xs font-semibold text-blue-600"
+                onClick={() => { setActiveTab('schedule'); setJumpTarget(startOfDay(new Date())); }}>
+                Today
               </Button>
             </div>
 
@@ -840,7 +893,23 @@ export default function Production() {
 
         {/* Content Area */}
         <AnimatePresence mode="wait">
-          {activeTab === "schedule" && (
+          {activeTab === "schedule" && (() => {
+            const now = new Date();
+            const totalPx = SCHEDULE_DAYS * DAY_PX;
+            // Rows: every production line, plus one for orders with no line yet.
+            const lineIds = new Set(lines.map((l: any) => l.id));
+            const unassigned = orders.filter((o: any) => !lineIds.has(o.line) && inScheduleWindow(o, 1000));
+            const rows: any[] = [
+              ...lines,
+              ...(unassigned.length ? [{ id: "__none__", name: "No line assigned", location: "Assign a line to schedule", capacity: 1000, is_active: true, _unassigned: true }] : []),
+            ];
+            const visibleCount = rows.reduce((n: number, line: any) => n + orders.filter((o: any) =>
+              (line._unassigned ? !lineIds.has(o.line) : o.line === line.id) && inScheduleWindow(o, line.capacity)).length, 0);
+            // Grid: a strong line per day, a light line every 6 hours.
+            const gridBg = {
+              backgroundImage: `repeating-linear-gradient(to right, transparent 0, transparent ${DAY_PX - 1}px, rgba(148,163,184,0.45) ${DAY_PX - 1}px, rgba(148,163,184,0.45) ${DAY_PX}px), repeating-linear-gradient(to right, transparent 0, transparent ${6 * PX_PER_HOUR - 1}px, rgba(148,163,184,0.15) ${6 * PX_PER_HOUR - 1}px, rgba(148,163,184,0.15) ${6 * PX_PER_HOUR}px)`,
+            };
+            return (
             <motion.div
               key="timeline"
               initial={{ opacity: 0, y: 10 }}
@@ -848,138 +917,145 @@ export default function Production() {
               exit={{ opacity: 0, y: -10 }}
               className="relative rounded-2xl border border-blue-50 dark:border-blue-900/10 bg-white dark:bg-slate-950 overflow-hidden shadow-sm"
             >
-              <div className="overflow-x-auto scrollbar-thin pb-2">
-                <div className="min-w-[2640px] relative">
-                  {/* Timeline Header */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-blue-50 px-4 py-2 text-xs text-muted-foreground dark:border-blue-900/20">
+                <span>
+                  Showing {format(windowStart, "dd MMM")} – {format(addDays(windowEnd, -1), "dd MMM yyyy")} · {visibleCount} work order{visibleCount === 1 ? "" : "s"} · scroll sideways to move through the days
+                </span>
+                <span className="flex items-center gap-3">
+                  <span className="flex items-center gap-1"><span className="inline-block h-2.5 w-px bg-rose-500" /> now</span>
+                  <span>Click a block to schedule it</span>
+                </span>
+              </div>
+              {(() => {
+                const undated = orders.filter((o: any) => !orderStartIso(o) && !['completed', 'closed', 'cancelled'].includes(o.status));
+                if (!undated.length) return null;
+                return (
+                  <div className="flex flex-wrap items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+                    <span className="font-semibold">Not scheduled yet ({undated.length}):</span>
+                    {undated.map((o: any) => (
+                      <button key={o.id} type="button" onClick={() => setSelectedOrderToSchedule(o)}
+                        className="rounded border border-amber-300 bg-white px-2 py-0.5 font-medium hover:bg-amber-100 dark:border-amber-800 dark:bg-transparent dark:hover:bg-amber-900/40"
+                        title="Give this work order a start time and line">
+                        {o.order_number || `PRD-${o.id}`} · {o.recipe_name} · {Number(o.quantity).toLocaleString()} U
+                      </button>
+                    ))}
+                  </div>
+                );
+              })()}
+              <div ref={setScheduleEl} onScroll={onScheduleScroll} className="overflow-x-auto scrollbar-thin pb-2">
+                <div className="relative" style={{ width: totalPx + 240 }}>
+                  {/* Header: days + hours */}
                   <div className="sticky top-0 z-30 flex bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-blue-50 dark:border-blue-900/20">
-                    <div className="w-[240px] shrink-0 p-4 border-r border-blue-50 dark:border-blue-900/20 flex items-center gap-2">
+                    <div className="sticky left-0 z-40 w-[240px] shrink-0 p-4 bg-white dark:bg-slate-900 border-r border-blue-50 dark:border-blue-900/20 flex items-center gap-2">
                       <div className="h-6 w-6 rounded bg-blue-600/10 flex items-center justify-center">
                         <Activity className="h-3.5 w-3.5 text-blue-600" />
                       </div>
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Asset Scheduler</span>
+                      <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Production line</span>
                     </div>
-                    <div className="flex-1 grid grid-cols-[repeat(24,minmax(0,1fr))]">
-                      {hours.map(h => (
-                        <div key={h} className="h-14 flex flex-col items-center justify-center border-r border-blue-50/30 dark:border-blue-900/5 last:border-r-0">
-                          <span className="text-[10px] font-bold text-slate-500">{h.toString().padStart(2, '0')}:00</span>
-                          <div className="mt-1 h-1 w-1 rounded-full bg-slate-200 dark:bg-slate-800" />
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Current Time Indicator */}
-                  <div className="absolute inset-y-0 left-[240px] right-0 pointer-events-none z-20 overflow-hidden">
-                    {isSameDay(selectedDate, new Date()) && (
-                      <div
-                        className="absolute top-0 bottom-0 w-px bg-rose-500"
-                        style={{
-                          left: `${((new Date().getHours() + new Date().getMinutes() / 60) / 24) * 100}%`,
-                          boxShadow: '0 0 8px rgba(244, 63, 94, 0.4)'
-                        }}
-                      >
-                        <div className="absolute top-0 -left-1 h-2 w-2 rounded-full bg-rose-500" />
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Production Lines Rows */}
-                  <div className="divide-y divide-blue-50 dark:divide-blue-900/10">
-                    {lines.map((line: any) => {
-                      const lineOrders = orders
-                        .filter((o: any) => o.line === line.id && o.start_time && isSameDay(parseISO(o.start_time), selectedDate))
-                        .sort((a: any, b: any) => parseISO(a.start_time).getTime() - parseISO(b.start_time).getTime());
-
-                      const levels: any[][] = [];
-                      const ordersWithLevels = lineOrders.map((order: any) => {
-                        let level = 0;
-                        const start = parseISO(order.start_time).getTime();
-                        const durationMs = (order.quantity / (line.capacity || 1000)) * 3600000;
-                        const end = start + durationMs;
-                        while (levels[level] && levels[level].some((other: any) => {
-                          const otherStart = parseISO(other.start_time).getTime();
-                          const otherEnd = otherStart + (other.quantity / (line.capacity || 1000)) * 3600000;
-                          return start < otherEnd && end > otherStart;
-                        })) { level++; }
-                        if (!levels[level]) levels[level] = [];
-                        levels[level].push(order);
-                        return { ...order, level };
-                      });
-
-                      const maxLevel = levels.length;
-
-                      return (
-                        <div key={line.id} className="flex group transition-colors" style={{ minHeight: `${Math.max(120, maxLevel * 80 + 40)}px` }}>
-                          <div className="sticky left-0 z-20 w-[240px] shrink-0 p-6 bg-white dark:bg-slate-950 border-r border-blue-50 dark:border-blue-900/20 flex flex-col justify-center gap-2 group-hover:bg-slate-50/50 dark:group-hover:bg-slate-900/30 transition-colors">
-                            <div className="flex items-center justify-between">
-                              <span className="text-sm font-bold text-slate-900 dark:text-white tracking-tight">{line.name}</span>
-                              <div className={cn("h-1.5 w-1.5 rounded-full", line.is_active ? "bg-emerald-500 animate-pulse" : "bg-rose-500")} />
+                    <div className="flex">
+                      {scheduleDays.map((d) => {
+                        const today = isSameDay(d, now);
+                        const weekend = d.getDay() === 0 || d.getDay() === 6;
+                        return (
+                          <div key={d.toISOString()} style={{ width: DAY_PX }}
+                            className={cn("shrink-0 border-r border-slate-300/60 dark:border-slate-700/60", weekend && "bg-slate-50 dark:bg-slate-900/60", today && "bg-blue-50 dark:bg-blue-950/40")}>
+                            <div className={cn("sticky left-[240px] w-fit px-2 pt-1.5 text-[11px] font-semibold", today ? "text-blue-700 dark:text-blue-300" : "text-slate-700 dark:text-slate-200")}>
+                              {format(d, "EEE dd MMM")}{today ? " · Today" : ""}
                             </div>
-                            <div className="space-y-1">
-                              <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">{line.location}</p>
-                              <div className="flex items-center gap-2">
-                                <Badge variant="outline" className="h-4 px-1.5 text-[8px] font-bold border-blue-100 dark:border-blue-900/30 text-blue-600">
-                                  {line.capacity} U/HR
-                                </Badge>
-                              </div>
+                            <div className="flex">
+                              {[0, 6, 12, 18].map((h) => (
+                                <div key={h} style={{ width: 6 * PX_PER_HOUR }} className="px-1 pb-1 text-[9px] text-slate-400">{String(h).padStart(2, "0")}:00</div>
+                              ))}
                             </div>
                           </div>
-                          <div className="flex-1 relative bg-slate-50/30 dark:bg-slate-900/10">
-                            <div className="absolute inset-0 grid grid-cols-[repeat(24,minmax(0,1fr))] pointer-events-none">
-                              {hours.map(h => <div key={h} className="border-r border-blue-50/20 dark:border-blue-900/5 last:border-r-0" />)}
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Current time */}
+                  {now >= windowStart && now < windowEnd && (
+                    <div className="absolute top-0 bottom-0 z-20 w-px bg-rose-500 pointer-events-none"
+                      style={{ left: 240 + scheduleX(now), boxShadow: '0 0 8px rgba(244, 63, 94, 0.4)' }}>
+                      <div className="absolute top-0 -left-1 h-2 w-2 rounded-full bg-rose-500" />
+                    </div>
+                  )}
+
+                  {/* Rows */}
+                  <div className="divide-y divide-blue-50 dark:divide-blue-900/10">
+                    {rows.map((line: any) => {
+                      const cap = line.capacity || 1000;
+                      const lineOrders = orders
+                        .filter((o: any) => (line._unassigned ? !lineIds.has(o.line) : o.line === line.id) && inScheduleWindow(o, cap))
+                        .sort((a: any, b: any) => parseISO(orderStartIso(a)).getTime() - parseISO(orderStartIso(b)).getTime());
+                      // Stack overlapping orders into levels.
+                      const levels: any[][] = [];
+                      const placed = lineOrders.map((order: any) => {
+                        const start = parseISO(orderStartIso(order)).getTime();
+                        const end = start + orderHours(order, cap) * 3600000;
+                        let level = 0;
+                        while (levels[level] && levels[level].some((o: any) => start < o.end && end > o.start)) level++;
+                        (levels[level] = levels[level] || []).push({ start, end });
+                        return { ...order, level };
+                      });
+                      return (
+                        <div key={line.id} className="flex group transition-colors" style={{ minHeight: `${Math.max(104, levels.length * 76 + 28)}px` }}>
+                          <div className="sticky left-0 z-20 w-[240px] shrink-0 p-5 bg-white dark:bg-slate-950 border-r border-blue-50 dark:border-blue-900/20 flex flex-col justify-center gap-1.5 group-hover:bg-slate-50 dark:group-hover:bg-slate-900 transition-colors">
+                            <div className="flex items-center justify-between">
+                              <span className={cn("text-sm font-bold tracking-tight", line._unassigned ? "text-amber-700 dark:text-amber-300" : "text-slate-900 dark:text-white")}>{line.name}</span>
+                              {!line._unassigned && <div className={cn("h-1.5 w-1.5 rounded-full", line.is_active ? "bg-emerald-500" : "bg-rose-500")} />}
                             </div>
-                            {ordersWithLevels.map((order: any) => {
-                              const start = parseISO(order.start_time);
-                              const hoursFromStart = start.getHours() + (start.getMinutes() / 60);
-                              const durationHours = order.quantity / (line.capacity || 1000);
-                              // Pixel width at 2640px total timeline width
-                              const pxWidth = (durationHours / 24) * 2640;
-                              const isNarrow = pxWidth < 120;
+                            <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">{line.location}</p>
+                            <div className="flex items-center gap-2">
+                              {!line._unassigned && (
+                                <Badge variant="outline" className="h-4 px-1.5 text-[8px] font-bold border-blue-100 dark:border-blue-900/30 text-blue-600">{line.capacity} U/HR</Badge>
+                              )}
+                              <span className="text-[10px] text-slate-400">{lineOrders.length} in window</span>
+                            </div>
+                          </div>
+                          <div className="relative bg-slate-50/30 dark:bg-slate-900/10" style={{ width: totalPx, ...gridBg }}>
+                            {placed.map((order: any) => {
+                              const start = parseISO(orderStartIso(order));
+                              const durationHours = orderHours(order, cap);
+                              const left = Math.max(0, scheduleX(start));
+                              const width = Math.max(36, Math.min(totalPx - left, durationHours * PX_PER_HOUR - (scheduleX(start) < 0 ? -scheduleX(start) : 0)));
+                              const narrow = width < 130;
+                              const planned = !order.start_time;
                               return (
-                                <motion.div
+                                <div
                                   key={order.id}
-                                  initial={{ opacity: 0, scale: 0.9 }}
-                                  animate={{ opacity: 1, scale: 1 }}
                                   className={cn(
-                                    "absolute h-[64px] rounded-xl border cursor-pointer group/block shadow-sm hover:shadow-lg hover:z-10 transition-all overflow-hidden",
-                                    isNarrow ? "p-1.5 flex items-center justify-center" : "p-3 flex flex-col justify-between",
-                                    getStatusStyle(order.status)
+                                    "absolute h-[60px] rounded-lg border cursor-pointer shadow-sm hover:shadow-md hover:z-10 transition-shadow overflow-hidden",
+                                    narrow ? "p-1.5 flex items-center justify-center" : "px-2.5 py-2 flex flex-col justify-between",
+                                    getStatusStyle(order.status),
+                                    planned && "border-dashed",
                                   )}
-                                  style={{
-                                    left: `${(hoursFromStart / 24) * 100}%`,
-                                    width: `max(${(durationHours / 24) * 100}%, 36px)`,
-                                    top: `${order.level * 80 + 20}px`
-                                  }}
+                                  style={{ left, width, top: order.level * 76 + 18 }}
                                   onClick={() => setSelectedOrderToSchedule(order)}
-                                  title={`${order.recipe_name || 'Production Batch'} — ${order.quantity} U${order.production_plan_number ? ` (Plan: ${order.production_plan_number})` : ''}${order.sales_order_number ? ` (Order: ${order.sales_order_number})` : ''} — ${format(start, 'HH:mm')} → ${format(addHours(start, durationHours), 'HH:mm')}`}
+                                  title={`${order.recipe_name || 'Work order'} — ${order.quantity} U${order.production_plan_number ? ` · Plan ${order.production_plan_number}` : ''}${order.sales_order_number ? ` · ${order.sales_order_number}` : ''} — ${format(start, 'dd MMM HH:mm')} → ${format(addHours(start, durationHours), 'dd MMM HH:mm')}${planned ? ' (planned)' : ''}`}
                                 >
-                                  {isNarrow ? (
-                                    <span className="text-[8px] font-black opacity-70 writing-mode-vertical rotate-0 text-center leading-tight">
-                                      {format(start, "HH:mm")}
-                                    </span>
+                                  {narrow ? (
+                                    <span className="text-[9px] font-bold opacity-80 text-center leading-tight truncate">{format(start, "HH:mm")}</span>
                                   ) : (
                                     <>
                                       <div className="flex items-start justify-between gap-2 overflow-hidden">
-                                        <div className="flex flex-col gap-0.5 overflow-hidden">
-                                          <span className="text-[11px] font-black uppercase truncate">
-                                            {order.recipe_name || "Production Batch"}
-                                          </span>
-                                          <span className="text-[9px] font-bold opacity-60 uppercase tracking-tighter">
-                                            PRD-{order.id}{order.production_plan_number ? ` · ${order.production_plan_number}` : ''}{order.sales_order_number ? ` · ${order.sales_order_number}` : ''}
+                                        <div className="flex min-w-0 flex-col">
+                                          <span className="truncate text-[11px] font-bold uppercase">{order.recipe_name || "Work order"}</span>
+                                          <span className="truncate text-[9px] font-semibold opacity-70">
+                                            {order.order_number || `PRD-${order.id}`}{order.sales_order_number ? ` · ${order.sales_order_number}` : ''}
                                           </span>
                                         </div>
-                                        <Badge variant="glass" className="h-5 px-2 text-[9px] font-bold border-none bg-white/20 shrink-0">
-                                          {order.quantity.toLocaleString()} U
-                                        </Badge>
+                                        <span className="shrink-0 text-[10px] font-bold">{Number(order.quantity).toLocaleString()} U</span>
                                       </div>
-                                      <div className="flex items-center justify-between text-[9px] font-bold opacity-60">
-                                        <span>{format(start, "HH:mm")}</span>
+                                      <div className="flex items-center gap-1 text-[9px] font-semibold opacity-70">
+                                        <span>{format(start, "dd MMM HH:mm")}</span>
                                         <ArrowRight className="h-2 w-2" />
-                                        <span>{format(addHours(start, durationHours), "HH:mm")}</span>
+                                        <span>{format(addHours(start, durationHours), "dd MMM HH:mm")}</span>
+                                        {planned && <span className="ml-auto">planned</span>}
                                       </div>
                                     </>
                                   )}
-                                </motion.div>
+                                </div>
                               );
                             })}
                           </div>
@@ -989,13 +1065,11 @@ export default function Production() {
 
                     {/* Empty state — no production lines yet */}
                     {lines.length === 0 && (
-                      <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
+                      <div className="sticky left-0 flex w-[min(100vw,800px)] flex-col items-center justify-center gap-3 py-16 text-center">
                         <Factory className="h-10 w-10 text-muted-foreground/40" />
                         <div>
                           <p className="text-sm font-semibold text-foreground">No production lines yet</p>
-                          <p className="text-xs text-muted-foreground mt-1">
-                            Add a production line to start scheduling batches.
-                          </p>
+                          <p className="text-xs text-muted-foreground mt-1">Add a production line to start scheduling work orders.</p>
                         </div>
                         <Button size="sm" className="gap-2" onClick={() => setShowAddLineModal(true)}>
                           <Plus className="h-4 w-4" /> Create Production Line
@@ -1003,9 +1077,8 @@ export default function Production() {
                       </div>
                     )}
 
-                    {/* Add-line row (always available when lines exist) */}
                     {lines.length > 0 && (
-                      <div className="sticky left-0 flex items-center gap-2 px-6 py-3 bg-white dark:bg-slate-950">
+                      <div className="sticky left-0 flex w-fit items-center gap-2 px-6 py-3 bg-white dark:bg-slate-950">
                         <Button size="sm" variant="outline" className="gap-2" onClick={() => setShowAddLineModal(true)}>
                           <Plus className="h-4 w-4" /> Add Production Line
                         </Button>
@@ -1015,7 +1088,8 @@ export default function Production() {
                 </div>
               </div>
             </motion.div>
-          )}
+            );
+          })()}
 
           {activeTab === "plans" && (
             <motion.div
