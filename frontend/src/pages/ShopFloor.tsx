@@ -297,7 +297,7 @@ function OrderSheet({ row, onClose }: { row: any | null; onClose: () => void }) 
               <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
                 <p className="font-semibold">Can't run yet — materials are short:</p>
                 <ul className="mt-1 list-disc pl-4">{missing.map((m) => <li key={m}>{m}</li>)}</ul>
-                <p className="mt-1">Receive the stock (or make the sub-product) first.</p>
+                <p className="mt-1">Each line says what to do next: approve the waiting incoming QC in Quality, receive the open purchase order, raise a purchase requisition, or make the sub-product.</p>
               </div>
             )}
 
