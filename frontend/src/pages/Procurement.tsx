@@ -886,7 +886,7 @@ export default function Procurement() {
               <Button size="sm" onClick={() => setShowAddVendorModal(true)} className="h-8 text-xs gap-1.5 bg-primary hover:bg-primary/90">
                 <Plus className="h-3.5 w-3.5" /> Add Vendor
               </Button>
-            ) : activeTab === "prices" || activeTab === "history" || activeTab === "mail" || activeTab === "requisitions" || activeTab === "scheduled" ? null : (
+            ) : !canModify || activeTab === "prices" || activeTab === "history" || activeTab === "mail" || activeTab === "requisitions" || activeTab === "scheduled" ? null : (
               <Button size="sm" onClick={() => setShowNewOrderModal(true)} className="h-8 text-xs gap-1.5 bg-primary hover:bg-primary/90">
                 <Plus className="h-3.5 w-3.5" /> New PO
               </Button>
@@ -2098,7 +2098,7 @@ export default function Procurement() {
         {showNewOrderModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
             <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
-              className="w-full max-w-2xl bg-white dark:bg-card border border-border rounded-md shadow-xl">
+              className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto bg-white dark:bg-card border border-border rounded-md shadow-xl">
               <div className="flex items-center justify-between p-5 border-b border-border">
                 <div>
                   <h3 className="text-base font-semibold text-foreground">New Purchase Order</h3>
@@ -2107,7 +2107,7 @@ export default function Procurement() {
                 <button onClick={() => setShowNewOrderModal(false)} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
               </div>
 
-              <div className="p-5 grid grid-cols-2 gap-6">
+              <div className="p-5 grid grid-cols-1 gap-6 md:grid-cols-2">
                 {/* Left column */}
                 <div className="space-y-4">
                   <div className="space-y-1.5">
@@ -2242,11 +2242,38 @@ export default function Procurement() {
                       </span>
                     </div>
                   </div>
-                  <Button className="w-full h-9 text-sm bg-primary hover:bg-primary/90 text-white"
-                    disabled={!newOrder.vendor || newOrder.items.length === 0 || createOrderMutation.isPending}
-                    onClick={() => createOrderMutation.mutate(newOrder)}>
-                    {createOrderMutation.isPending ? "Submitting..." : "Create & Submit for Approval"}
-                  </Button>
+                  {(() => {
+                    // A line typed in "Add Line Item" but not yet added with "+" still counts,
+                    // so the order isn't blocked by a missed click.
+                    const pendingLine = newItem.item && newItem.quantity > 0 ? [{ ...newItem }] : [];
+                    const lines = [...newOrder.items, ...pendingLine];
+                    const reason = !newOrder.vendor ? "Choose a vendor."
+                      : lines.length === 0 ? "Add at least one item (pick an item, enter a quantity, press +)."
+                      : "";
+                    const zeroPrice = lines.some((l) => !(Number(l.unit_price) > 0));
+                    return (
+                      <div className="space-y-1.5">
+                        <Button className="w-full h-9 text-sm bg-primary hover:bg-primary/90 text-white"
+                          disabled={!!reason || createOrderMutation.isPending}
+                          title={reason || undefined}
+                          onClick={() => {
+                            if (pendingLine.length) setNewItem({ item: "", quantity: 0, unit_price: 0 });
+                            createOrderMutation.mutate({ ...newOrder, items: lines });
+                          }}>
+                          {createOrderMutation.isPending ? "Submitting..." : "Create & Submit for Approval"}
+                        </Button>
+                        {reason && !createOrderMutation.isPending && (
+                          <p className="text-[11px] text-amber-700 dark:text-amber-300">{reason}</p>
+                        )}
+                        {!reason && pendingLine.length > 0 && (
+                          <p className="text-[11px] text-muted-foreground">The item in "Add Line Item" will be included.</p>
+                        )}
+                        {!reason && zeroPrice && (
+                          <p className="text-[11px] text-amber-700 dark:text-amber-300">Some items have no unit price ($0).</p>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             </motion.div>
@@ -2373,10 +2400,12 @@ export default function Procurement() {
               </div>
               <div className="flex gap-2 p-5 border-t border-border">
                 <Button variant="outline" className="flex-1 h-9 text-sm" onClick={() => setShowVendorDetailModal(false)}>Close</Button>
+                {canModify && (
                 <Button className="flex-1 h-9 text-sm bg-primary hover:bg-primary/90 text-white"
                   onClick={() => { setShowVendorDetailModal(false); setNewOrder({ ...newOrder, vendor: selectedVendor.id.toString() }); setShowNewOrderModal(true); }}>
                   Create PO for this Vendor
                 </Button>
+                )}
               </div>
             </motion.div>
           </div>
