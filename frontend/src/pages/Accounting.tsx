@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   BookOpen,
@@ -524,8 +524,13 @@ export default function Accounting() {
     status: "all",
   });
 
+  // True while the page refreshes itself in the background (realtime mode):
+  // loaders then skip their spinners so the screen doesn't flash.
+  const bgRefreshRef = useRef(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
+
   const fetchData = async () => {
-    setLoading(true);
+    if (!bgRefreshRef.current) setLoading(true);
     try {
       const [sumRes, typesRes, acctsRes, treeRes, fyRes, setRes, erpRes, jeRes] = await Promise.all([
         getAccountingSummary().catch(() => ({ data: null })),
@@ -561,9 +566,9 @@ export default function Accounting() {
         setSelectedFyId(String(fyRes.data[0].id));
       }
     } catch (err: any) {
-      toast.error("Failed to load accounting data", { description: err.message });
+      if (!bgRefreshRef.current) toast.error("Failed to load accounting data", { description: err.message });
     } finally {
-      setLoading(false);
+      if (!bgRefreshRef.current) setLoading(false);
     }
   };
 
@@ -1061,7 +1066,7 @@ export default function Accounting() {
 
   // Blueprint #9: General Ledger Fetchers & Effects
   const fetchGLSummary = async () => {
-    setGlLoading(true);
+    if (!bgRefreshRef.current) setGlLoading(true);
     try {
       const params: any = {};
       if (glFilters.start_date) params.start_date = glFilters.start_date;
@@ -1105,6 +1110,51 @@ export default function Accounting() {
     }
   }, [activeTab, glFilters.start_date, glFilters.end_date, glFilters.fiscal_year, glFilters.accounting_period, glCategoryFilter]);
 
+  // Realtime: every 15 s (and when the window regains focus) refresh the core
+  // accounting data and the open view, silently. The ref always points at the
+  // latest closures so current filters are used.
+  const refreshNowRef = useRef<() => Promise<unknown>>(async () => {});
+  refreshNowRef.current = async () => {
+    const tab: Promise<unknown>[] = [];
+    if (activeTab === "general_ledger") {
+      tab.push(fetchGLSummary());
+      if (selectedGlAccountId) tab.push(fetchAccountLedger(selectedGlAccountId));
+    }
+    if (activeTab === "receivables") tab.push(fetchARData());
+    if (activeTab === "payables") tab.push(fetchAPData());
+    if (activeTab === "sales") tab.push(fetchSalesData());
+    if (activeTab === "purchases") tab.push(fetchPurchasesData());
+    if (activeTab === "inventory") tab.push(fetchInventoryData());
+    if (activeTab === "manufacturing") tab.push(fetchManufacturingData());
+    if (activeTab === "expenses") tab.push(fetchExpensesData());
+    if (activeTab === "settings") tab.push(fetchAutoPostLogs());
+    await Promise.all([fetchData(), ...tab]);
+  };
+  useEffect(() => {
+    let busy = false;
+    const tick = async () => {
+      if (busy || document.hidden) return;
+      busy = true;
+      bgRefreshRef.current = true;
+      try {
+        await refreshNowRef.current();
+        setLastSyncedAt(new Date());
+      } catch { /* next tick retries */ } finally {
+        bgRefreshRef.current = false;
+        busy = false;
+      }
+    };
+    const id = window.setInterval(tick, 15000);
+    const onVisible = () => { if (!document.hidden) tick(); };
+    window.addEventListener("focus", onVisible);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("focus", onVisible);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
+
   useEffect(() => {
     if (activeTab === "general_ledger" && selectedGlAccountId) {
       fetchAccountLedger(selectedGlAccountId);
@@ -1144,7 +1194,7 @@ export default function Accounting() {
   const [postingInvoiceId, setPostingInvoiceId] = useState<number | null>(null);
 
   const fetchARData = async () => {
-    setArLoading(true);
+    if (!bgRefreshRef.current) setArLoading(true);
     try {
       const [sumRes, agingRes, invRes] = await Promise.all([
         getARSummary(),
@@ -1298,7 +1348,7 @@ export default function Accounting() {
   const [postingBillId, setPostingBillId] = useState<number | null>(null);
 
   const fetchAPData = async () => {
-    setApLoading(true);
+    if (!bgRefreshRef.current) setApLoading(true);
     try {
       const [sumRes, agingRes, billsRes] = await Promise.all([
         getAPSummary(),
@@ -1439,7 +1489,7 @@ export default function Accounting() {
   const [salesPostingLoading, setSalesPostingLoading] = useState(false);
 
   const fetchSalesData = async () => {
-    setSalesLoading(true);
+    if (!bgRefreshRef.current) setSalesLoading(true);
     try {
       const [sumRes, invRes] = await Promise.all([
         getSalesAccountingSummary(),
@@ -1564,7 +1614,7 @@ export default function Accounting() {
   const [purchasePostingLoading, setPurchasePostingLoading] = useState(false);
 
   const fetchPurchasesData = async () => {
-    setPurchasesLoading(true);
+    if (!bgRefreshRef.current) setPurchasesLoading(true);
     try {
       const [sumRes, billRes] = await Promise.all([
         getPurchaseAccountingSummary(),
@@ -1701,7 +1751,7 @@ export default function Accounting() {
   const [warehouseList, setWarehouseList] = useState<any[]>([]);
 
   const fetchInventoryData = async () => {
-    setInventoryLoading(true);
+    if (!bgRefreshRef.current) setInventoryLoading(true);
     try {
       const [sumRes, movRes, itemsRes, whRes] = await Promise.all([
         getInventoryAccountingSummary(),
@@ -1873,7 +1923,7 @@ export default function Accounting() {
   const [mfgVarianceLoading, setMfgVarianceLoading] = useState(false);
 
   const fetchManufacturingData = async () => {
-    setMfgLoading(true);
+    if (!bgRefreshRef.current) setMfgLoading(true);
     try {
       const [sumRes, ordersRes] = await Promise.all([
         getManufacturingAccountingSummary(),
@@ -2085,7 +2135,7 @@ export default function Accounting() {
   const [receiptUploadLoading, setReceiptUploadLoading] = useState(false);
 
   const fetchExpensesData = async () => {
-    setExpensesLoading(true);
+    if (!bgRefreshRef.current) setExpensesLoading(true);
     try {
       const [sumRes, expRes, catRes] = await Promise.all([
         getExpensesSummary(),
@@ -2479,6 +2529,17 @@ export default function Accounting() {
   return (
     <MainLayout title="Accounting" subtitle="General ledger, receivables, payables and automatic posting">
       <div className="space-y-6 p-6">
+        <div className="flex items-center justify-end gap-2 text-xs text-muted-foreground" aria-live="polite">
+          <span className="relative flex h-2 w-2">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+          </span>
+          <span>Live · {lastSyncedAt ? `updated ${lastSyncedAt.toLocaleTimeString()}` : "refreshes every 15 s"}</span>
+          <button type="button" className="underline-offset-2 hover:underline"
+            onClick={async () => { bgRefreshRef.current = true; try { await refreshNowRef.current(); setLastSyncedAt(new Date()); } finally { bgRefreshRef.current = false; } }}>
+            Refresh now
+          </button>
+        </div>
         {/* NORMAL STATE: Accounting Modules Hub (when no individual module is open) */}
         {activeTab === null && (
           <div className="space-y-6">
