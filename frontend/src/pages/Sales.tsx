@@ -728,34 +728,36 @@ const Sales = () => {
                                     const jobs = o.production_orders.filter((job) => job.product_id === line.item);
                                     const planned = jobs.reduce((sum, job) => sum + Number(job.quantity || 0), 0);
                                     const produced = jobs.reduce((sum, job) => sum + Number(job.produced_quantity || 0), 0);
-                                    const percent = planned > 0 ? Math.min(Math.round(produced / planned * 100), 100) : 0;
                                     return (
                                       <div key={line.id} className="min-w-[190px]">
                                         <div className="flex items-baseline justify-between gap-3">
                                           <span className="max-w-[190px] truncate text-xs font-medium text-foreground">{line.item_name}</span>
                                           <span className="whitespace-nowrap text-[11px] text-muted-foreground">Order {Number(line.quantity).toLocaleString()}</span>
                                         </div>
-                                        {jobs.length > 0 ? (
-                                          <div className="mt-1.5">
-                                            <div className="mb-1 flex justify-between text-[10px] text-muted-foreground">
-                                              <span>{jobs.find((job) => job.current_operation)?.current_operation || "Production progress"}</span>
-                                              <span>{Number(produced).toLocaleString()} / {Number(planned).toLocaleString()}</span>
-                                            </div>
-                                            <Progress value={percent} className="h-1.5" />
-                                          </div>
-                                        ) : (() => {
+                                        {(() => {
                                           const plans = (o.production_plans as any[]).filter((pl) => pl.item_id === line.item && pl.status !== "cancelled");
                                           const plannedQty = plans.reduce((sum, pl) => sum + Number(pl.planned_quantity || 0), 0);
-                                          return plans.length > 0 ? (
+                                          const ordered = Number(line.quantity || 0);
+                                          const donePct = ordered > 0 ? Math.min(Math.round(produced / ordered * 100), 100) : 0;
+                                          const label = jobs.find((job) => job.current_operation)?.current_operation
+                                            || (produced > 0 ? "Production progress" : jobs.length > 0 ? "Work order created, not started"
+                                              : plans.length > 0 ? "Planned, not started"
+                                              : o.production_status === "produced" ? "Covered by available stock" : "Production not started");
+                                          return (
                                             <div className="mt-1.5">
                                               <div className="mb-1 flex justify-between text-[10px] text-muted-foreground">
-                                                <span>Planned, not started ({plans.length} run{plans.length === 1 ? "" : "s"})</span>
-                                                <span>{plannedQty.toLocaleString()} / {Number(line.quantity).toLocaleString()}</span>
+                                                <span>{label}</span>
+                                                <span>{Number(produced).toLocaleString()} / {ordered.toLocaleString()} produced</span>
                                               </div>
-                                              <Progress value={Math.min(Math.round(plannedQty / Number(line.quantity || 1) * 100), 100)} className="h-1.5 [&>div]:bg-violet-500" />
+                                              <Progress value={donePct} className="h-1.5" />
+                                              {plans.length > 0 && (
+                                                <p className="mt-1 text-[10px] text-muted-foreground">
+                                                  {plannedQty.toLocaleString()} planned in {plans.length} run{plans.length === 1 ? "" : "s"}
+                                                  {jobs.length > 0 ? ` · ${planned.toLocaleString()} on the shop floor` : ""}
+                                                  {ordered - plannedQty > 1e-6 ? ` · ${(ordered - plannedQty).toLocaleString()} not planned yet` : ""}
+                                                </p>
+                                              )}
                                             </div>
-                                          ) : (
-                                            <p className="mt-1 text-[10px] text-muted-foreground">{o.production_status === "produced" ? "Covered by available stock" : "Production not started"}</p>
                                           );
                                         })()}
                                         {(() => {
