@@ -85,6 +85,13 @@ export const updateLineCostRates = (id: number, data: Record<string, number>) =>
 export const getCostTrend = (months = 6) =>
   api.get<{ month: string; sales: number; production_cost: number }[]>("/api/production/cost-trend/", { params: { months } });
 
+export const addExtraCost = (orderId: number, data: { name: string; basis: string; amount: number; operation?: number | null }) =>
+  api.post(`/api/production/production-orders/${orderId}/add_extra_cost/`, data);
+export const removeExtraCost = (orderId: number, id: number) =>
+  api.post(`/api/production/production-orders/${orderId}/remove_extra_cost/`, { id });
+
 // --- Procurement: receive part of an order ----------------------------------------------
 export const receiveGoods = (data: { purchase_order: number; warehouse: number; lines?: { po_item: number; quantity: number }[] }) =>
   api.post("/api/procurement/goods-receipts/", data);
+
+export const setPriceListUnit = (itemId: number, unit: number) => api.post(`/api/sales/price-list/${itemId}/set_unit/`, { unit });

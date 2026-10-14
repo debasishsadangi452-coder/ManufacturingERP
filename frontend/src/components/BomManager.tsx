@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { UnitSelect, useUnits } from "@/components/uom/UnitSelect";
+import { convertUnits } from "@/lib/erpExtras";
 import { Badge } from "@/components/ui/badge";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -35,6 +36,7 @@ interface BOMLineItem {
   quantity: number;
   unit: string;
   unit_of_measure?: number | null;
+  raw_material_base_unit?: number | null;
 }
 
 interface BOMItem {
@@ -546,7 +548,15 @@ export default function BomManager({ canModify = false }: { canModify?: boolean 
                                       )}
                                     </td>
                                     <td className="py-2.5 text-right font-mono font-bold text-slate-900 dark:text-white">{line.quantity.toLocaleString(undefined, { maximumFractionDigits: 4 })}</td>
-                                    <td className="py-2.5 text-right text-muted-foreground font-mono">{line.unit || line.raw_material_unit || "unit"}</td>
+                                    <td className="py-2.5 text-right text-muted-foreground font-mono">
+                                      {canModify && line.raw_material_base_unit ? (
+                                        <UnitSelect value={line.unit_of_measure ?? line.raw_material_base_unit}
+                                          dimension={unitList.find((u) => u.id === line.raw_material_base_unit)?.dimension}
+                                          className="h-7 rounded border border-border bg-background px-1 text-xs"
+                                          ariaLabel={`Unit for ${line.raw_material_name}`}
+                                          onChange={(u) => addBOMLineMutation.mutate({ bomId: bom.id, data: { raw_material_id: line.raw_material, quantity: convertUnits(line.quantity, unitList.find((x) => x.id === (line.unit_of_measure ?? line.raw_material_base_unit)), u) ?? line.quantity, unit: u.code, unit_of_measure_id: u.id } })} />
+                                      ) : (line.unit || line.raw_material_unit || "unit")}
+                                    </td>
                                     {canModify && (
                                       <td className="py-2.5 text-right">
                                         <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400 hover:text-rose-600 rounded-md" title="Remove Component" disabled={removeBOMLineMutation.isPending} onClick={() => removeBOMLineMutation.mutate({ bomId: bom.id, lineId: line.id })}>

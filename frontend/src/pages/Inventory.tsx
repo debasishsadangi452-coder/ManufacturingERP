@@ -157,6 +157,8 @@ export default function Inventory() {
   // BOM management has moved to the Production → Bill of Materials tab.
 
   const [searchQuery, setSearchQuery] = useState("");
+  // Physical form of the material, from its unit: weighed (solid), measured (liquid) or counted (number).
+  const [formFilter, setFormFilter] = useState<"all" | "mass" | "volume" | "count">("all");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [showAddModal, setShowAddModal] = useState(false);
@@ -452,8 +454,10 @@ export default function Inventory() {
     });
   }, [items, stock, warehouses]);
 
+  const formOf = (item: any) => displayUnits.units.find((u) => u.id === item.base_unit)?.dimension || "unset";
   const filteredItems = inventoryData.filter((item: any) => {
     const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase());
+    if (formFilter !== "all" && formOf(item) !== formFilter) return false;
     // "Semi-Finished" is stored as "intermediate"; also match any legacy
     // "semi_finished" rows so the merged category shows everything.
     const matchesCategory =
@@ -667,6 +671,15 @@ export default function Inventory() {
                   </div>
                 );
               })()}
+              <div className="flex flex-wrap items-center gap-2">
+                {([["all", "All materials"], ["mass", "Solid (weight)"], ["volume", "Liquid (volume)"], ["count", "Number (count)"]] as const).map(([value, label]) => (
+                  <Button key={value} size="sm" variant={formFilter === value ? "default" : "outline"} className="h-8 rounded-full px-3 text-xs"
+                    onClick={() => setFormFilter(value)}>
+                    {label}
+                    <span className="ml-1.5 opacity-70">{value === "all" ? inventoryData.length : inventoryData.filter((i: any) => formOf(i) === value).length}</span>
+                  </Button>
+                ))}
+              </div>
               <DisplayUnitBar units={displayUnits.units} prefs={displayUnits.prefs} setPref={displayUnits.setPref} />
               <Card variant="glass" className="overflow-hidden border-none shadow-none">
                 <CardContent className="p-0">
@@ -739,7 +752,14 @@ export default function Inventory() {
                                 <div className="w-48 space-y-2">
                                   <div className="flex justify-between items-end">
                                     <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">{fmtQty(displayUnits.show(item, item.totalQuantity).qty)}</span>
-                                    <span className="text-[9px] font-bold text-slate-400 uppercase">{displayUnits.show(item, item.totalQuantity).code || item.unit}</span>
+                                    {item.base_unit ? (
+                                      <UnitSelect value={displayUnits.prefs[`item:${item.id}`] ?? displayUnits.prefs[formOf(item)] ?? item.base_unit}
+                                        dimension={formOf(item) as "mass" | "volume" | "count"} ariaLabel={`Show ${item.name} in`}
+                                        className="h-6 rounded border border-border bg-background px-1 text-[10px] font-semibold uppercase text-slate-500"
+                                        onChange={(u) => displayUnits.setPref(`item:${item.id}`, u.id === item.base_unit && displayUnits.prefs[formOf(item)] == null ? null : u.id)} />
+                                    ) : (
+                                      <span className="text-[9px] font-bold text-slate-400 uppercase" title="No unit set yet">{item.unit}</span>
+                                    )}
                                   </div>
                                   <Progress value={Math.min(100, (item.totalQuantity / 100000) * 100)} className="h-1.5 bg-slate-100 dark:bg-slate-800" />
                                   {item.awaiting_qc_quantity > 0 && (
@@ -1212,9 +1232,9 @@ export default function Inventory() {
         {/* Add Item */}
         {showAddModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 backdrop-blur-md p-4">
-            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="w-full max-w-lg">
-              <Card variant="glass" className="p-8 border-blue-500/20 shadow-2xl">
-                <div className="flex justify-between items-center mb-8">
+            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="w-full max-w-lg max-h-[92dvh] overflow-y-auto rounded-2xl">
+              <Card variant="glass" className="p-6 sm:p-8 border-blue-500/20 shadow-2xl bg-white dark:bg-card">
+                <div className="flex justify-between items-center mb-6">
                   <div className="space-y-1">
                     <h3 className="text-xl font-semibold uppercase tracking-tight text-slate-900 dark:text-white">Resource Registration</h3>
                     <p className="text-[10px] font-bold text-blue-600/60 uppercase tracking-widest">Entry of new SKU into system</p>

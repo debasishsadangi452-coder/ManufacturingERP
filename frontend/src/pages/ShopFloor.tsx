@@ -1,3 +1,5 @@
+import { useAuth } from "@/contexts/AuthContext";
+import { OrderCostDetail } from "@/components/production/OrderCostDetail";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -534,6 +536,7 @@ function Field({ label, value }: { label: string; value: any }) {
 }
 
 function OrderSheet({ row: initial, onClose }: { row: any | null; onClose: () => void }) {
+  const { user } = useAuth();
   const id = initial?.id;
   // Keep the panel in sync with the queue (it refreshes every 15 s and after actions).
   const { data: board = [] } = useQuery({
@@ -837,21 +840,7 @@ function OrderSheet({ row: initial, onClose }: { row: any | null; onClose: () =>
               }}>Close short</Button>
             )}
           </div>
-          {cost.data && (
-            <table className="mt-3 w-full text-xs tabular-nums">
-              <thead className="text-muted-foreground"><tr><th className="py-1 text-left font-medium">Cost</th><th className="py-1 text-right font-medium">Planned</th><th className="py-1 text-right font-medium">Actual</th></tr></thead>
-              <tbody>
-                {[["Raw material", "raw_material_cost"], ["Operations", "operation_cost"], ["Machine", "machine_cost"], ["Labour", "labour_cost"],
-                  ["Overhead", "overhead_cost"], ["Total", "total_cost"], ["Unit cost", "unit_cost"]].map(([l, k]) => (
-                  <tr key={k} className="border-t border-border">
-                    <td className="py-1">{l}</td>
-                    <td className="py-1 text-right">{fmt(cost.data.planned?.[k])}</td>
-                    <td className="py-1 text-right">{fmt(cost.data.actual?.[k])}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+          {cost.data && <OrderCostDetail orderId={id} cost={cost.data} canEdit={["admin", "production"].includes(user?.role || "")} />}
           <p className="mt-3 text-xs text-muted-foreground">
             Full change history is recorded in{" "}
             <Button variant="link" className="h-auto p-0 text-xs" onClick={() => actions.navigate("/audit-logs")}>Audit Logs</Button>.

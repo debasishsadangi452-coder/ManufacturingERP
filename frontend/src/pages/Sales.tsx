@@ -66,6 +66,9 @@ import { OrderAdjustments, adjustedTotals, emptyAdjustments, type OrderAdjustmen
 import { SplitDeliveryDialog } from "@/components/sales/SplitDeliveryDialog";
 import { SplitProductionDialog } from "@/components/sales/SplitProductionDialog";
 import { SummaryInvoiceBar } from "@/components/sales/SummaryInvoiceBar";
+import { UnitSelect } from "@/components/uom/UnitSelect";
+import { setPriceListUnit } from "@/lib/erpExtras";
+import { OrderFulfilmentPanel } from "@/components/sales/OrderFulfilmentPanel";
 import { OrderDocumentsPanel } from "@/components/sales/OrderDocumentsPanel";
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -438,7 +441,7 @@ const Sales = () => {
   const orderStage = (order: SalesOrderBookRow) => {
     if (order.status === "cancelled") return "Cancelled";
     if (order.status === "delivered") return "Completed";
-    if (order.status === "shipped") return "Dispatched";
+    if (order.status === "shipped") return order.fulfillment?.some((l: any) => l.ordered - l.dispatched > 1e-6) ? "Partially Dispatched" : "Dispatched";
     if (order.production_orders?.some((p: any) => p.qa_status === "pending" || p.qa_status === "partial")) return "Quality Check";
     if (order.production_status === "in_production") return "In Production";
     if (order.production_status === "produced") return "Ready to Dispatch";
@@ -463,7 +466,7 @@ const Sales = () => {
       || (orderBookFilter === "production" && stage === "In Production")
       || (orderBookFilter === "quality" && stage === "Quality Check")
       || (orderBookFilter === "ready" && stage === "Ready to Dispatch")
-      || (orderBookFilter === "completed" && ["Dispatched", "Completed"].includes(stage));
+      || (orderBookFilter === "completed" && ["Dispatched", "Partially Dispatched", "Completed"].includes(stage));
     return matchesSearch && matchesFilter;
   });
   const orderMetrics = {
@@ -701,6 +704,7 @@ const Sales = () => {
                           && !["delivered", "shipped", "cancelled"].includes(o.status);
                         const stageTone = stage === "In Production" ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
                           : stage === "Quality Check" ? "bg-violet-500/10 text-violet-700 dark:text-violet-300"
+                          : stage === "Partially Dispatched" ? "bg-sky-500/10 text-sky-700 dark:text-sky-300"
                           : ["Completed", "Dispatched", "Ready to Dispatch"].includes(stage) ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                           : stage === "Cancelled" ? "bg-rose-500/10 text-rose-700 dark:text-rose-300"
                           : "bg-blue-500/10 text-blue-700 dark:text-blue-300";
@@ -792,7 +796,7 @@ const Sales = () => {
                                     <Button size="sm" variant="outline" className="h-8 text-xs" title="Deliver part of this order from stock"
                                       onClick={() => setSplitDeliveryOrder(o)}>Split delivery</Button>
                                   )}
-                                  {["confirmed", "pending"].includes(o.status) && (
+                                  {["confirmed", "pending", "shipped"].includes(o.status) && (
                                     <Button size="sm" variant="outline" className="h-8 text-xs" title="Plan production as several runs"
                                       onClick={() => setSplitProductionOrder(o)}>Split production</Button>
                                   )}
@@ -883,6 +887,8 @@ const Sales = () => {
                                       ))}
                                     </div>
                                   )}
+                                  <OrderFulfilmentPanel order={o} invoices={invoices}
+                                    onSplitDelivery={() => setSplitDeliveryOrder(o)} onSplitProduction={() => setSplitProductionOrder(o)} />
                                   <OrderDocumentsPanel order={o} invoices={invoices} />
                                   <div className="mt-4 flex justify-end border-t border-border pt-3">
                                     <Link to={`/order-trace?type=sales_order&value=${o.id}`} className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90">
@@ -1053,7 +1059,14 @@ const Sales = () => {
                           return (
                             <tr key={p.id} className="hover:bg-blue-50/20 dark:hover:bg-blue-900/10 transition-colors">
                               <td className="px-6 py-4 text-sm font-semibold text-foreground">
-                                {p.name} <span className="text-xs font-normal text-muted-foreground">/ {p.unit}</span>
+                                {p.name}{" "}
+                                {p.base_unit ? (
+                                  <span className="text-xs font-normal text-muted-foreground" title="The unit is fixed once defined">/ {p.unit_code}</span>
+                                ) : (
+                                  <UnitSelect value={null} ariaLabel={`Define unit for ${p.name}`} className="ml-1 h-7 rounded border border-border bg-background px-1 text-xs"
+                                    onChange={(u) => setPriceListUnit(p.id, u.id).then(() => queryClient.invalidateQueries({ queryKey: ['price-list'] }))
+                                      .catch((e: any) => toast.error("Could not set unit", { description: e?.response?.data?.error || e.message }))} />
+                                )}
                               </td>
                               <td className="px-6 py-4 text-sm text-muted-foreground">{p.sku || "—"}</td>
                               <td className="px-6 py-4 text-sm text-right tabular-nums text-muted-foreground">

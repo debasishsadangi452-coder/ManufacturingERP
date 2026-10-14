@@ -27,9 +27,11 @@ export function useDisplayUnits(department: string) {
   }, [storageKey]);
 
   /** `qty` of an item (held in its base unit) expressed in the department's chosen unit. */
-  const show = useCallback((item: { base_unit?: number | null; unit?: string }, qty: number) => {
+  const show = useCallback((item: { id?: number; base_unit?: number | null; unit?: string }, qty: number) => {
     const base = units.find((u) => u.id === item.base_unit);
-    const wanted = base ? units.find((u) => u.id === prefs[base.dimension]) : undefined;
+    // A unit chosen for this one item wins over the department-wide choice.
+    const wantedId = (item.id !== undefined ? prefs[`item:${item.id}`] : null) ?? (base ? prefs[base.dimension] : null);
+    const wanted = base ? units.find((u) => u.id === wantedId) : undefined;
     const converted = base && wanted ? convertUnits(qty, base, wanted) : null;
     if (converted === null || !wanted) return { qty, code: base?.code || item.unit || "", converted: false };
     return { qty: converted, code: wanted.code, converted: true };
