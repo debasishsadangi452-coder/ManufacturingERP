@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { UnitSelect, useUnits } from "@/components/uom/UnitSelect";
 import { Badge } from "@/components/ui/badge";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -249,7 +250,8 @@ export default function BomManager({ canModify = false }: { canModify?: boolean 
   const [selectedBOMParent, setSelectedBOMParent] = useState<string>("");
   const [showAddComponentModal, setShowAddComponentModal] = useState(false);
   const [targetBOMForComponent, setTargetBOMForComponent] = useState<BOMItem | null>(null);
-  const [bomComponentForm, setBomComponentForm] = useState({ raw_material_id: "", quantity: "", unit: "" });
+  const [bomComponentForm, setBomComponentForm] = useState<{ raw_material_id: string; quantity: string; unit: string; unit_of_measure_id: number | null }>({ raw_material_id: "", quantity: "", unit: "", unit_of_measure_id: null });
+  const { data: unitList = [] } = useUnits();
   const [showExplodeModal, setShowExplodeModal] = useState(false);
   const [explodeTargetBOM, setExplodeTargetBOM] = useState<BOMItem | null>(null);
   const [explodedTree, setExplodedTree] = useState<any | null>(null);
@@ -270,14 +272,14 @@ export default function BomManager({ canModify = false }: { canModify?: boolean 
   });
 
   const addBOMLineMutation = useMutation({
-    mutationFn: ({ bomId, data }: { bomId: number; data: { raw_material_id: number; quantity: number; unit: string } }) =>
+    mutationFn: ({ bomId, data }: { bomId: number; data: { raw_material_id: number; quantity: number; unit: string; unit_of_measure_id?: number | null } }) =>
       addBOMLine(bomId, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["boms"] });
       toast.success("Component Added", { description: "BOM line added successfully." });
       setShowAddComponentModal(false);
       setTargetBOMForComponent(null);
-      setBomComponentForm({ raw_material_id: "", quantity: "", unit: "" });
+      setBomComponentForm({ raw_material_id: "", quantity: "", unit: "", unit_of_measure_id: null });
     },
     onError: (err: any) => {
       const errorMsg = err?.response?.data?.error || err?.response?.data?.quantity?.[0] || "Failed to add component";
@@ -491,7 +493,7 @@ export default function BomManager({ canModify = false }: { canModify?: boolean 
                             <GitBranch className="h-3.5 w-3.5" /> Explode
                           </Button>
                           {canModify && (
-                            <Button size="sm" onClick={() => { setTargetBOMForComponent(bom); setBomComponentForm({ raw_material_id: "", quantity: "", unit: "" }); setShowAddComponentModal(true); }} className="h-8 gap-1 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold">
+                            <Button size="sm" onClick={() => { setTargetBOMForComponent(bom); setBomComponentForm({ raw_material_id: "", quantity: "", unit: "", unit_of_measure_id: null }); setShowAddComponentModal(true); }} className="h-8 gap-1 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold">
                               <Plus className="h-3.5 w-3.5" /> Add
                             </Button>
                           )}
@@ -513,7 +515,7 @@ export default function BomManager({ canModify = false }: { canModify?: boolean 
                         <div className="text-center py-8 border border-dashed border-border rounded-xl">
                           <p className="text-xs text-muted-foreground">No components defined for this BOM yet.</p>
                           {canModify && (
-                            <Button size="sm" variant="outline" onClick={() => { setTargetBOMForComponent(bom); setBomComponentForm({ raw_material_id: "", quantity: "", unit: "" }); setShowAddComponentModal(true); }} className="mt-3 h-8 text-xs gap-1">
+                            <Button size="sm" variant="outline" onClick={() => { setTargetBOMForComponent(bom); setBomComponentForm({ raw_material_id: "", quantity: "", unit: "", unit_of_measure_id: null }); setShowAddComponentModal(true); }} className="mt-3 h-8 text-xs gap-1">
                               <Plus className="h-3 w-3" /> Add First Component
                             </Button>
                           )}
@@ -645,7 +647,7 @@ export default function BomManager({ canModify = false }: { canModify?: boolean 
                 <div className="space-y-5">
                   <div className="space-y-2">
                     <Label className="text-xs font-medium text-slate-500">Component Item</Label>
-                    <Select value={bomComponentForm.raw_material_id} onValueChange={(val) => { const compItem = items.find((i: any) => i.id.toString() === val); setBomComponentForm({ ...bomComponentForm, raw_material_id: val, unit: compItem?.unit || bomComponentForm.unit || "unit" }); }}>
+                    <Select value={bomComponentForm.raw_material_id} onValueChange={(val) => { const compItem = items.find((i: any) => i.id.toString() === val); setBomComponentForm({ ...bomComponentForm, raw_material_id: val, unit: unitList.find((u) => u.id === compItem?.base_unit)?.code || compItem?.unit || bomComponentForm.unit || "unit", unit_of_measure_id: compItem?.base_unit ?? null }); }}>
                       <SelectTrigger className="h-12 bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 rounded-xl font-bold">
                         <SelectValue placeholder="Select Raw Material, Packaging, or Semi-Finished Component" />
                       </SelectTrigger>
@@ -670,7 +672,20 @@ export default function BomManager({ canModify = false }: { canModify?: boolean 
                     </div>
                     <div className="space-y-2">
                       <Label className="text-xs font-medium text-slate-500">Unit of Measure</Label>
-                      <Input placeholder="e.g. kg, L, units, pcs" value={bomComponentForm.unit} onChange={(e) => setBomComponentForm({ ...bomComponentForm, unit: e.target.value })} className="h-12 bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 rounded-xl font-bold" />
+                      {(() => {
+                        const comp = items.find((i: any) => i.id.toString() === bomComponentForm.raw_material_id);
+                        const home = unitList.find((u) => u.id === comp?.base_unit);
+                        return home ? (
+                          <>
+                            <UnitSelect value={bomComponentForm.unit_of_measure_id} dimension={home.dimension}
+                              className="h-12 w-full rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 font-bold"
+                              onChange={(u) => setBomComponentForm({ ...bomComponentForm, unit_of_measure_id: u.id, unit: u.code })} />
+                            <p className="text-[11px] text-muted-foreground">Stock is kept in {home.code}; any {home.dimension === "mass" ? "weight" : home.dimension === "volume" ? "liquid" : "count"} unit here is converted automatically.</p>
+                          </>
+                        ) : (
+                          <Input placeholder="e.g. kg, L, units, pcs" value={bomComponentForm.unit} onChange={(e) => setBomComponentForm({ ...bomComponentForm, unit: e.target.value })} className="h-12 bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 rounded-xl font-bold" />
+                        );
+                      })()}
                     </div>
                   </div>
                   <div className="rounded-xl border border-blue-100 dark:border-blue-900/40 bg-blue-50/60 dark:bg-blue-900/10 px-4 py-3">
@@ -682,7 +697,7 @@ export default function BomManager({ canModify = false }: { canModify?: boolean 
                   </div>
                   <div className="pt-4 flex gap-4">
                     <Button variant="ghost" className="flex-1 h-12 rounded-xl font-semibold uppercase text-xs text-slate-500" onClick={() => { setShowAddComponentModal(false); setTargetBOMForComponent(null); }}>Cancel</Button>
-                    <Button className="flex-1 h-12 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold uppercase text-xs shadow-lg shadow-blue-200" disabled={!bomComponentForm.raw_material_id || !bomComponentForm.quantity || parseFloat(bomComponentForm.quantity) <= 0 || addBOMLineMutation.isPending} onClick={() => addBOMLineMutation.mutate({ bomId: targetBOMForComponent.id, data: { raw_material_id: Number(bomComponentForm.raw_material_id), quantity: parseFloat(bomComponentForm.quantity), unit: bomComponentForm.unit || "unit" } })}>
+                    <Button className="flex-1 h-12 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold uppercase text-xs shadow-lg shadow-blue-200" disabled={!bomComponentForm.raw_material_id || !bomComponentForm.quantity || parseFloat(bomComponentForm.quantity) <= 0 || addBOMLineMutation.isPending} onClick={() => addBOMLineMutation.mutate({ bomId: targetBOMForComponent.id, data: { raw_material_id: Number(bomComponentForm.raw_material_id), quantity: parseFloat(bomComponentForm.quantity), unit: bomComponentForm.unit || "unit", unit_of_measure_id: bomComponentForm.unit_of_measure_id } })}>
                       {addBOMLineMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}Add Component
                     </Button>
                   </div>

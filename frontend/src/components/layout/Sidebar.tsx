@@ -27,6 +27,7 @@ import {
   Route,
   PackageCheck,
   LineChart,
+  FileStack,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
@@ -80,6 +81,7 @@ const navGroups: NavGroup[] = [
   {
     label: "Intelligence",
     items: [
+      { title: "AI Reports", icon: FileStack, path: "/ai-reports" },
       { title: "AI Team", icon: Sparkles, path: "/ai-team", aiOnly: true },
       { title: "Digital Twin", icon: Gauge, path: "/digital-twin", badge: "Live", roles: ["admin", "finance", "production"] },
       { title: "AI Automation", icon: Brain, path: "/ai", roles: ["admin", "production"], aiOnly: true },

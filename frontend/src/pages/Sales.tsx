@@ -62,6 +62,11 @@ import {
   updateSellingPrice
 } from "@/lib/api";
 import { openDocument, traceChain } from "@/lib/trackB";
+import { OrderAdjustments, adjustedTotals, emptyAdjustments, type OrderAdjustmentsValue } from "@/components/sales/OrderAdjustments";
+import { SplitDeliveryDialog } from "@/components/sales/SplitDeliveryDialog";
+import { SplitProductionDialog } from "@/components/sales/SplitProductionDialog";
+import { SummaryInvoiceBar } from "@/components/sales/SummaryInvoiceBar";
+import { OrderDocumentsPanel } from "@/components/sales/OrderDocumentsPanel";
 import { useAuth } from '@/contexts/AuthContext';
 
 type SalesOrderBookItem = {
@@ -103,6 +108,8 @@ type SalesOrderBookFulfillment = {
   picked: number;
   dispatched: number;
   invoiced: number;
+  remaining: number;
+  deliverable: number;
 };
 
 type SalesOrderBookRow = {
@@ -116,12 +123,16 @@ type SalesOrderBookRow = {
   required_delivery_date?: string | null;
   priority?: string;
   total_amount: string;
+  subtotal?: string;
+  discount_amount?: string;
+  tax_amount?: string;
   production_status?: string;
   items: SalesOrderBookItem[];
   production_plans: SalesOrderBookPlan[];
   production_orders: SalesOrderBookProductionOrder[];
   purchase_requisitions: SalesOrderBookRequisition[];
   fulfillment: SalesOrderBookFulfillment[];
+  dispatches?: Array<{ id: number; dispatch_number: string; status: string; invoice: number | null }>;
 };
 
 type SalesOrderTraceRecord = {
@@ -159,6 +170,11 @@ const Sales = () => {
   const [expandedOrderId, setExpandedOrderId] = useState<number | null>(null);
   const [fulfillingOrderId, setFulfillingOrderId] = useState<number | null>(null);
   const [payingInvoice, setPayingInvoice] = useState<any>(null);
+  // Optional additions to the order book: split delivery / production, discounts & tax, summary invoices.
+  const [splitDeliveryOrder, setSplitDeliveryOrder] = useState<SalesOrderBookRow | null>(null);
+  const [splitProductionOrder, setSplitProductionOrder] = useState<SalesOrderBookRow | null>(null);
+  const [adjustments, setAdjustments] = useState<OrderAdjustmentsValue>(emptyAdjustments);
+  const [selectedInvoices, setSelectedInvoices] = useState<number[]>([]);
   const [payment, setPayment] = useState({ amount: "", method: "bank_transfer", reference: "" });
   
   // Form State for Sales Order
@@ -259,6 +275,7 @@ const Sales = () => {
       toast.success("Operational Order Authorized", { description: "Inventory and Production have been notified." });
       setShowCreateOrder(false);
       setNewOrder({ customer: "", source: "manual", customer_order_reference: "", required_delivery_date: "", priority: "normal", custom_specifications: "", delivery_requirements: "", items: [{ item: "", quantity: "" }] });
+      setAdjustments(emptyAdjustments);
       setActiveTab('orders');
     },
     onError: (e: any) => {
@@ -771,6 +788,14 @@ const Sales = () => {
                                       Sent to Production
                                     </span>
                                   )}
+                                  {["pending", "confirmed", "shipped"].includes(o.status) && o.fulfillment.some((l: any) => l.remaining > 0) && (
+                                    <Button size="sm" variant="outline" className="h-8 text-xs" title="Deliver part of this order from stock"
+                                      onClick={() => setSplitDeliveryOrder(o)}>Split delivery</Button>
+                                  )}
+                                  {["confirmed", "pending"].includes(o.status) && (
+                                    <Button size="sm" variant="outline" className="h-8 text-xs" title="Plan production as several runs"
+                                      onClick={() => setSplitProductionOrder(o)}>Split production</Button>
+                                  )}
                                   {o.status === "pending" && (
                                     <Button size="sm" className="h-8 text-xs" disabled={fulfillingOrderId === o.id} onClick={() => initializeDeliveryMutation.mutate(o.id)}>
                                       {fulfillingOrderId === o.id ? "Processing…" : "Initialize delivery"}
@@ -797,7 +822,17 @@ const Sales = () => {
                                 <td colSpan={6} className="px-5 py-4">
                                   <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
                                     <div className="grid flex-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                                      <div><p className="text-[10px] font-semibold uppercase text-muted-foreground">Order value</p><p className="mt-1 text-sm font-semibold">${Number(o.total_amount || 0).toLocaleString()}</p></div>
+                                      <div>
+                                        <p className="text-[10px] font-semibold uppercase text-muted-foreground">Order value</p>
+                                        <p className="mt-1 text-sm font-semibold">${Number(o.total_amount || 0).toLocaleString()}</p>
+                                        {(Number(o.discount_amount) > 0 || Number(o.tax_amount) > 0) && (
+                                          <p className="mt-0.5 text-[10px] text-muted-foreground">
+                                            {Number(o.subtotal).toLocaleString()} subtotal
+                                            {Number(o.discount_amount) > 0 && ` − ${Number(o.discount_amount).toLocaleString()} discount`}
+                                            {Number(o.tax_amount) > 0 && ` + ${Number(o.tax_amount).toLocaleString()} tax`}
+                                          </p>
+                                        )}
+                                      </div>
                                       <div>
                                         <p className="text-[10px] font-semibold uppercase text-muted-foreground">Material / MRP</p>
                                         {expandedTraceLoading ? (
@@ -848,6 +883,7 @@ const Sales = () => {
                                       ))}
                                     </div>
                                   )}
+                                  <OrderDocumentsPanel order={o} invoices={invoices} />
                                   <div className="mt-4 flex justify-end border-t border-border pt-3">
                                     <Link to={`/order-trace?type=sales_order&value=${o.id}`} className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90">
                                       Full order trace <ArrowRight className="h-3.5 w-3.5" />
@@ -869,10 +905,12 @@ const Sales = () => {
           {activeTab === 'billing' && (
             <motion.div key="billing" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
                <Card variant="glass" className="overflow-hidden border-none shadow-none">
+                  <SummaryInvoiceBar invoices={invoices} selected={selectedInvoices} onClear={() => setSelectedInvoices([])} />
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                       <thead>
                         <tr className="bg-slate-50/50 dark:bg-slate-900/50 border-b border-blue-50 dark:border-blue-900/10">
+                          <th className="w-10 px-4 py-4" aria-label="Select for summary invoice" />
                           <th className="px-6 py-4 text-xs font-medium text-slate-400">Invoice</th>
                           <th className="px-6 py-4 text-xs font-medium text-slate-400">Customer</th>
                           <th className="px-6 py-4 text-xs font-medium text-slate-400">Due Date</th>
@@ -885,12 +923,19 @@ const Sales = () => {
                       </thead>
                       <tbody className="divide-y divide-blue-50 dark:divide-blue-900/10">
                         {invoices.length === 0 && (
-                          <tr><td colSpan={8} className="px-6 py-10 text-center text-xs font-bold uppercase tracking-wide text-slate-400">
+                          <tr><td colSpan={9} className="px-6 py-10 text-center text-xs font-bold uppercase tracking-wide text-slate-400">
                             No invoices yet. Deliver a sales order and click "Generate Invoice".
                           </td></tr>
                         )}
                         {invoices.map((inv: any) => (
                           <tr key={inv.id} className="hover:bg-blue-50/20 dark:hover:bg-blue-900/10 transition-colors">
+                            <td className="px-4 py-5">
+                              <input type="checkbox" aria-label={`Select INV-${inv.id}`}
+                                disabled={inv.status === 'cancelled' || !!inv.summary_invoice}
+                                title={inv.summary_invoice ? "Already in a summary invoice" : undefined}
+                                checked={selectedInvoices.includes(inv.id)}
+                                onChange={(e) => setSelectedInvoices((prev) => e.target.checked ? [...prev, inv.id] : prev.filter((x) => x !== inv.id))} />
+                            </td>
                             <td className="px-6 py-5 font-semibold text-xs text-blue-600">
                               INV-{inv.id}
                               {inv.sales_order && <p className="text-[9px] font-bold text-slate-400 uppercase">SO-{inv.sales_order}</p>}
@@ -907,7 +952,11 @@ const Sales = () => {
                                   {inv.quickbooks_id ? `Synced #${inv.quickbooks_id}` : "Not synced"}
                                </Badge>
                             </td>
-                            <td className="px-6 py-5 text-right">
+                            <td className="px-6 py-5 text-right space-x-2">
+                               <Button size="icon" variant="ghost" className="h-8 w-8" title="Print invoice"
+                                 onClick={() => openDocument("invoice", inv.id).catch((e) => toast.error("Could not open invoice", { description: e?.message }))}>
+                                 <FileText className="h-4 w-4" />
+                               </Button>
                                {(inv.status === 'open' || inv.status === 'partial') && (
                                  <Button size="sm" className="h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[9px] uppercase tracking-widest"
                                    onClick={() => { setPayingInvoice(inv); setPayment({ amount: inv.balance_due != null ? String(inv.balance_due) : "", method: "bank_transfer", reference: "" }); }}>
@@ -1354,12 +1403,15 @@ const Sales = () => {
                            </div>
                         </div>
                      </div>
+                     {orderLines.length > 0 && !orderMissingPrice && (
+                        <OrderAdjustments value={adjustments} onChange={setAdjustments} subtotal={orderTotal} />
+                     )}
                      {orderLines.length > 0 && (
                         <div className="px-8 pb-4 flex items-center justify-between text-sm">
                            <span className="text-muted-foreground">
                               Order total at base prices{orderMissingPrice ? " (some products have no price yet)" : ""}
                            </span>
-                           <span className="font-bold tabular-nums text-foreground">${orderTotal.toFixed(2)}</span>
+                           <span className="font-bold tabular-nums text-foreground">${adjustedTotals(orderTotal, adjustments).total.toFixed(2)}</span>
                         </div>
                      )}
                      <div className="px-8 py-5 border-t border-border flex gap-3 shrink-0">
@@ -1372,7 +1424,10 @@ const Sales = () => {
                            priority: newOrder.priority,
                            custom_specifications: newOrder.custom_specifications,
                            delivery_requirements: newOrder.delivery_requirements,
-                           items: orderLines.map(i => ({ item: parseInt(i.item, 10), quantity: Number(i.quantity) }))
+                           items: orderLines.map(i => ({ item: parseInt(i.item, 10), quantity: Number(i.quantity) })),
+                           discounts: adjustments.discounts.filter((d) => Number(d.percent) > 0),
+                           tax_amount: Number(adjustments.tax_amount) || 0,
+                           tax_label: adjustments.tax_label,
                         })}>
                            Create Order
                         </Button>
@@ -1382,6 +1437,13 @@ const Sales = () => {
             </div>
          )}
       </AnimatePresence>
+
+      {splitDeliveryOrder && (
+        <SplitDeliveryDialog order={splitDeliveryOrder} open onClose={() => setSplitDeliveryOrder(null)} />
+      )}
+      {splitProductionOrder && (
+        <SplitProductionDialog order={splitProductionOrder} open onClose={() => setSplitProductionOrder(null)} />
+      )}
 
       {/* Add Client Modal */}
       <AnimatePresence>

@@ -71,6 +71,8 @@ import api, {
 } from "@/lib/api";
 import { EmailEditor } from "@/components/procurement/EmailEditor";
 import { ScheduledOrdersPanel } from "@/components/procurement/ScheduledOrdersPanel";
+import { UnitSelect, useUnits } from "@/components/uom/UnitSelect";
+import { ReceiveGoodsLines, receiveQuantity } from "@/components/procurement/ReceiveGoodsLines";
 
 const money = (v: any) => `$${Number(v || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const shortDate = (d?: string | null) =>
@@ -97,6 +99,7 @@ const statusConfig: Record<string, { label: string; color: string }> = {
   pending:   { label: "Pending",   color: "bg-amber-50 text-amber-700 border-amber-200" },
   approved:  { label: "Approved",  color: "bg-blue-50 text-blue-700 border-blue-200" },
   ordered:   { label: "Ordered",   color: "bg-indigo-50 text-indigo-700 border-indigo-200" },
+  partially_received: { label: "Partially Received", color: "bg-orange-50 text-orange-700 border-orange-200" },
   received:  { label: "Received",  color: "bg-emerald-50 text-emerald-700 border-emerald-200" },
   cancelled: { label: "Cancelled", color: "bg-red-50 text-red-700 border-red-200" },
 };
@@ -130,13 +133,16 @@ export default function Procurement() {
   const [payingOrder, setPayingOrder] = useState<any>(null);
   const [payForm, setPayForm] = useState({ amount: "", method: "bank_transfer", reference: "", payment_date: "" });
   const [selectedWarehouse, setSelectedWarehouse] = useState("");
+  // Quantity typed per PO line when receiving part of an order (po item id -> value).
+  const [receiveQty, setReceiveQty] = useState<Record<number, string>>({});
   const [newOrder, setNewOrder] = useState({
     vendor: "",
     priority: "normal" as "normal" | "high" | "urgent",
     expected_delivery: "",
-    items: [] as { item: string; quantity: number; unit_price: number }[],
+    items: [] as { item: string; quantity: number; unit_price: number; unit?: number | null }[],
   });
-  const [newItem, setNewItem] = useState({ item: "", quantity: 0, unit_price: 0 });
+  const [newItem, setNewItem] = useState<{ item: string; quantity: number; unit_price: number; unit?: number | null }>({ item: "", quantity: 0, unit_price: 0, unit: null });
+  const { data: unitList = [] } = useUnits();
 
   // Vendor modal
   const [showAddVendorModal, setShowAddVendorModal] = useState(false);
@@ -392,6 +398,7 @@ export default function Procurement() {
       for (const it of orderItems) {
         await createPurchaseOrderItem({
           purchase_order: poId, item: parseInt(it.item), quantity: it.quantity, unit_price: it.unit_price,
+          ...(it.unit ? { unit_of_measure: it.unit } : {}),
         });
       }
       await requestPurchaseOrderApproval(poId);
@@ -419,11 +426,20 @@ export default function Procurement() {
     const failures: string[] = [];
     for (const order of targets) {
       try {
-        const res = await createGoodsReceipt({ purchase_order: order.id, warehouse });
+        // One order: the quantities typed in the modal. A batch receives everything outstanding.
+        const lines = !receiveBatch
+          ? (order.items || [])
+              .filter((l: any) => Number(l.remaining_quantity ?? l.quantity) > 0)
+              .map((l: any) => ({ po_item: l.id, quantity: receiveQuantity(l, receiveQty) }))
+              .filter((l: any) => l.quantity > 0)
+          : undefined;
+        if (lines && lines.length === 0) throw { response: { data: { error: "Enter a quantity to receive." } } };
+        const res = await createGoodsReceipt({ purchase_order: order.id, warehouse, ...(lines ? { lines } : {}) });
         succeeded += 1;
         if (res?.data?.held_for_qc) heldForQc += 1;
       } catch (err: any) {
-        const msg = err?.response?.data?.error || err?.response?.data?.detail || "Receipt failed";
+        const data = err?.response?.data;
+        const msg = data?.error || data?.lines || data?.detail || "Receipt failed";
         failures.push(`PO-${String(order.id).padStart(4, "0")}: ${msg}`);
       }
     }
@@ -460,6 +476,7 @@ export default function Procurement() {
       setSelectedOrder(null);
       setReceiveBatch(null);
       setSelectedWarehouse("");
+      setReceiveQty({});
     }
   };
 
@@ -688,7 +705,7 @@ export default function Procurement() {
   // Only rows with an action available can be checked, so "select all" never
   // picks up already-received or cancelled orders.
   const isApprovable = (o: any) => o.status === "pending" || o.status === "draft";
-  const isReceivable = (o: any) => o.status === "approved" || o.status === "ordered";
+  const isReceivable = (o: any) => o.status === "approved" || o.status === "ordered" || o.status === "partially_received";
 
   // An order leaves the working queue once it is received or cancelled —
   // there is nothing left to do on it, so it belongs in History. Anything
@@ -1016,11 +1033,11 @@ export default function Procurement() {
                                 <CheckCircle className="h-3 w-3 mr-1" /> {approvingOrderId === order.id ? "Approving..." : "Approve"}
                               </Button>
                             )}
-                            {(order.status === "approved" || order.status === "ordered") && (
+                            {(order.status === "approved" || order.status === "ordered" || order.status === "partially_received") && (
                               <Button size="sm" className="h-7 px-2 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
                                 disabled={bulkBusy !== null}
-                                onClick={() => { setSelectedOrder(order); setReceiveBatch(null); setShowReceiveModal(true); }}>
-                                <Package className="h-3 w-3 mr-1" /> Receive
+                                onClick={() => { setSelectedOrder(order); setReceiveBatch(null); setReceiveQty({}); setShowReceiveModal(true); }}>
+                                <Package className="h-3 w-3 mr-1" /> {order.status === "partially_received" ? "Receive more" : "Receive"}
                               </Button>
                             )}
                             <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-primary"
@@ -1649,7 +1666,7 @@ export default function Procurement() {
         {showReceiveModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
             <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
-              className="w-full max-w-sm bg-white dark:bg-card border border-border rounded-md shadow-xl p-6">
+              className={cn("w-full bg-white dark:bg-card border border-border rounded-md shadow-xl p-6 max-h-[90dvh] overflow-y-auto", receiveBatch ? "max-w-sm" : "max-w-lg")}>
               <div className="flex items-center justify-between mb-5">
                 <div>
                   <h3 className="text-base font-semibold text-foreground">Receive Goods</h3>
@@ -1671,6 +1688,9 @@ export default function Procurement() {
                     </SelectContent>
                   </Select>
                 </div>
+                {!receiveBatch && selectedOrder && (
+                  <ReceiveGoodsLines order={selectedOrder} entered={receiveQty} onChange={setReceiveQty} />
+                )}
                 <div className="flex gap-2 pt-2">
                   <Button variant="outline" className="flex-1 h-9 text-sm text-slate-500 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white" onClick={() => { setShowReceiveModal(false); setReceiveBatch(null); }}>Cancel</Button>
                   <Button className="flex-1 h-9 text-sm bg-emerald-600 hover:bg-emerald-700 text-white" disabled={bulkBusy === "receive"} onClick={handleReceiveOrder}>
@@ -2166,7 +2186,8 @@ export default function Procurement() {
                     <div className="flex gap-2">
                       <Select onValueChange={(val) => {
                         const price = getCatalogPrice(val);
-                        setNewItem({ ...newItem, item: val, unit_price: price });
+                        const picked = items.find((i: any) => i.id?.toString() === val);
+                        setNewItem({ ...newItem, item: val, unit_price: price, unit: picked?.purchase_unit || picked?.base_unit || null });
                       }} value={newItem.item}>
                         <SelectTrigger className="h-9 text-sm flex-1"><SelectValue placeholder="Item" /></SelectTrigger>
                         <SelectContent className="bg-white dark:bg-card border-border shadow-lg z-[200]">
@@ -2179,11 +2200,28 @@ export default function Procurement() {
                         onClick={() => {
                           if (!newItem.item || !newItem.quantity) { toast.error("Select an item and enter quantity"); return; }
                           setNewOrder({ ...newOrder, items: [...newOrder.items, { ...newItem }] });
-                          setNewItem({ item: "", quantity: 0, unit_price: 0 });
+                          setNewItem({ item: "", quantity: 0, unit_price: 0, unit: null });
                         }}>
                         <Plus className="h-4 w-4" />
                       </Button>
                     </div>
+                    {/* Unit of measure — limited to units that convert to the item's own unit */}
+                    {newItem.item && (() => {
+                      const picked = items.find((i: any) => i.id?.toString() === newItem.item);
+                      const home = unitList.find((u) => u.id === (picked?.purchase_unit || picked?.base_unit));
+                      return (
+                        <div className="flex items-center gap-2 mt-2">
+                          <Label className="text-xs text-muted-foreground whitespace-nowrap">Order in</Label>
+                          <UnitSelect value={newItem.unit} dimension={home?.dimension} className="h-9 flex-1 rounded-md border border-border bg-background px-2 text-sm"
+                            onChange={(u) => {
+                              // Keep the catalogue price per home unit: re-price for the chosen unit.
+                              const base = getCatalogPrice(newItem.item);
+                              const scaled = home && base > 0 ? +(base * Number(u.to_base_factor) / Number(home.to_base_factor)).toFixed(4) : newItem.unit_price;
+                              setNewItem({ ...newItem, unit: u.id, unit_price: scaled });
+                            }} />
+                        </div>
+                      );
+                    })()}
                     {/* Unit price — pre-filled from the catalogue, editable */}
                     <div className="flex items-center gap-2 mt-2">
                       <Label className="text-xs text-muted-foreground whitespace-nowrap">Unit Price ($)</Label>
@@ -2248,7 +2286,7 @@ export default function Procurement() {
                           <span className="text-foreground truncate mr-2">{items.find((i: any) => i.id.toString() === it.item)?.name || it.item}</span>
                           <div className="flex items-center gap-3 shrink-0">
                             <span className="tabular-nums text-muted-foreground">
-                              {it.quantity} × ${Number(it.unit_price || 0).toFixed(2)}
+                              {it.quantity} {unitList.find((u) => u.id === it.unit)?.code || ""} × ${Number(it.unit_price || 0).toFixed(2)}
                             </span>
                             <span className="tabular-nums font-medium text-foreground w-14 text-right">
                               ${(it.quantity * Number(it.unit_price || 0)).toFixed(2)}
@@ -2283,7 +2321,7 @@ export default function Procurement() {
                           disabled={!!reason || createOrderMutation.isPending}
                           title={reason || undefined}
                           onClick={() => {
-                            if (pendingLine.length) setNewItem({ item: "", quantity: 0, unit_price: 0 });
+                            if (pendingLine.length) setNewItem({ item: "", quantity: 0, unit_price: 0, unit: null });
                             createOrderMutation.mutate({ ...newOrder, items: lines });
                           }}>
                           {createOrderMutation.isPending ? "Submitting..." : "Create & Submit for Approval"}

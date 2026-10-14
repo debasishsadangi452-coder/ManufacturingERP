@@ -47,6 +47,7 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+import { CostSummaryCards, LineCostPanel, useLineCosts } from "@/components/production/LineCosts";
 import {
   getRecipes,
   getProductionOrders,
@@ -280,6 +281,8 @@ export default function Production() {
     queryFn: async () => (await getProductionLines()).data,
     enabled: canModify,
   });
+
+  const { data: lineCosts } = useLineCosts(canModify && activeTab === "lines");
 
   const { data: stock = [] } = useQuery({
     queryKey: ['stock'],
@@ -1275,6 +1278,7 @@ export default function Production() {
               animate={{ opacity: 1, x: 0 }}
               className="grid gap-6 md:grid-cols-2 lg:grid-cols-3"
             >
+              <CostSummaryCards summary={lineCosts} />
               {lines.map((line: any) => (
                 <Card key={line.id} variant="glass" className="p-6 space-y-6 group hover:border-blue-500/30 transition-all">
                   <div className="flex justify-between items-start">
@@ -1305,6 +1309,7 @@ export default function Production() {
                     </div>
                     <Progress value={94} className="h-1.5 [&>div]:bg-blue-600" />
                   </div>
+                  <LineCostPanel lineId={line.id} canEdit={canModify} cost={lineCosts?.lines.find((c) => c.line_id === line.id)} />
                 </Card>
               ))}
             </motion.div>

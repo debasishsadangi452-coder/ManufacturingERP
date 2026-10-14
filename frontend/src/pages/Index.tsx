@@ -3,6 +3,7 @@ import { MainLayout } from "@/components/layout/MainLayout";
 import { MetricCard } from "@/components/dashboard/MetricCard";
 import { QuickActions } from "@/components/dashboard/QuickActions";
 import { ProductionChart } from "@/components/dashboard/ProductionChart";
+import { SalesCostChart } from "@/components/dashboard/SalesCostChart";
 import { TopItems } from "@/components/dashboard/TopItems";
 import { RecentOrders } from "@/components/dashboard/RecentOrders";
 import { InventoryTable } from "@/components/dashboard/InventoryTable";
@@ -108,6 +109,9 @@ const Index = () => {
           <TopItems items={topItems} />
           <OeeBreakdown />
         </div>
+
+        {/* Sales against production cost (cost figures are for management roles) */}
+        {["admin", "finance", "sales", "production"].includes(user?.role || "") && <SalesCostChart />}
 
         {/* Inventory table + Recent Orders */}
         <div className="grid gap-6 lg:grid-cols-3">

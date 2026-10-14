@@ -86,7 +86,8 @@ export type DocumentType =
   | "customer_order_confirmation" | "production_plan" | "production_order" | "traveler" | "pick_list" | "material_requisition"
   | "purchase_order" | "goods_receipt" | "dispatch_pick_list"
   | "qa_inspection" | "qa_certificate" | "delivery_note" | "dispatch_note"
-  | "invoice" | "stock_transfer";
+  | "invoice" | "stock_transfer"
+  | "summary_invoice" | "vendor_bill" | "pro_forma_invoice" | "sales_quotation" | "packing_note";
 
 /** Fetch a printable document with the user's token and open it in a new tab. */
 export async function openDocument(type: DocumentType, id: number) {
@@ -107,4 +108,15 @@ export function apiError(err: any, fallback = "Something went wrong.") {
   if (!data) return fallback;
   if (typeof data === "string") return data.slice(0, 300);
   return data.error || data.detail || Object.values(data).flat().join(" ") || fallback;
+}
+
+/** Download a document as a standalone HTML file (open it later, or print / save as PDF). */
+export async function downloadDocument(type: DocumentType, id: number, filename: string) {
+  const res = await api.get(`/api/documents/${type}/${id}/`, { responseType: "text" });
+  const url = URL.createObjectURL(new Blob([res.data], { type: "text/html" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${filename}.html`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

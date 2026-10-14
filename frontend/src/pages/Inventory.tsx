@@ -33,6 +33,8 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { UnitSelect } from "@/components/uom/UnitSelect";
+import { DisplayUnitBar, fmtQty, useDisplayUnits } from "@/components/uom/useDisplayUnits";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -139,6 +141,8 @@ export default function Inventory() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { user } = useAuth();
+  // Inventory may view quantities in its own units (e.g. lb) while Procurement buys in kg.
+  const displayUnits = useDisplayUnits("inventory");
   const canModifyInventory = user?.role === 'admin' || user?.role === 'store';
   const canAccessProduction = user?.role === 'admin' || user?.role === 'production';
 
@@ -166,6 +170,7 @@ export default function Inventory() {
     name: "",
     category: "raw_material",
     unit: "Units",
+    base_unit: null as number | null,
     sku: "",
     purchase_cost: "",
     selling_price: "",
@@ -662,6 +667,7 @@ export default function Inventory() {
                   </div>
                 );
               })()}
+              <DisplayUnitBar units={displayUnits.units} prefs={displayUnits.prefs} setPref={displayUnits.setPref} />
               <Card variant="glass" className="overflow-hidden border-none shadow-none">
                 <CardContent className="p-0">
                   <div className="overflow-x-auto">
@@ -732,14 +738,14 @@ export default function Inventory() {
                               <td className="px-6 py-5">
                                 <div className="w-48 space-y-2">
                                   <div className="flex justify-between items-end">
-                                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">{item.totalQuantity.toLocaleString()}</span>
-                                    <span className="text-[9px] font-bold text-slate-400 uppercase">{item.unit}</span>
+                                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">{fmtQty(displayUnits.show(item, item.totalQuantity).qty)}</span>
+                                    <span className="text-[9px] font-bold text-slate-400 uppercase">{displayUnits.show(item, item.totalQuantity).code || item.unit}</span>
                                   </div>
                                   <Progress value={Math.min(100, (item.totalQuantity / 100000) * 100)} className="h-1.5 bg-slate-100 dark:bg-slate-800" />
                                   {item.awaiting_qc_quantity > 0 && (
                                     <p className="text-[10px] font-medium text-amber-700 dark:text-amber-300"
                                       title="Received from the vendor but held at incoming QC. It is added to stock when Quality approves the inspection.">
-                                      +{Number(item.awaiting_qc_quantity).toLocaleString()} {item.unit} awaiting incoming QC
+                                      +{fmtQty(displayUnits.show(item, Number(item.awaiting_qc_quantity)).qty)} {displayUnits.show(item, 0).code || item.unit} awaiting incoming QC
                                     </p>
                                   )}
                                 </div>
@@ -752,7 +758,7 @@ export default function Inventory() {
                                     {item.warehouses.map((wh: any) => (
                                       <div key={wh.id} className="flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-lg bg-blue-50/50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-900/30">
                                         <span className="text-[9px] font-bold text-blue-600 dark:text-blue-400 uppercase leading-tight">{wh.warehouseName}</span>
-                                        <span className="text-[9px] font-semibold text-slate-700 dark:text-slate-300 tabular-nums shrink-0">{wh.quantity.toLocaleString()} <span className="text-slate-400">{item.unit}</span></span>
+                                        <span className="text-[9px] font-semibold text-slate-700 dark:text-slate-300 tabular-nums shrink-0">{fmtQty(displayUnits.show(item, wh.quantity).qty)} <span className="text-slate-400">{displayUnits.show(item, 0).code || item.unit}</span></span>
                                       </div>
                                     ))}
                                   </div>
@@ -1244,11 +1250,12 @@ export default function Inventory() {
                     </div>
                     <div className="space-y-2">
                       <Label className="text-xs font-medium text-muted-foreground text-slate-500">Unit of Measure</Label>
-                      <Input
-                        className="h-12 bg-slate-50 dark:bg-slate-950 border-slate-100 dark:border-slate-800 rounded-xl font-bold"
-                        value={newItem.unit}
-                        onChange={(e) => setNewItem({ ...newItem, unit: e.target.value })}
+                      <UnitSelect
+                        value={newItem.base_unit}
+                        className="h-12 w-full rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 px-3 font-bold"
+                        onChange={(u) => setNewItem({ ...newItem, base_unit: u.id, unit: u.code })}
                       />
+                      <p className="text-[11px] text-muted-foreground">Stock is held in this unit. Procurement, Production and Inventory can each work in any unit of the same kind (weight, liquid or count) and the numbers convert.</p>
                     </div>
                   </div>
 
@@ -1343,6 +1350,7 @@ export default function Inventory() {
                         name: newItem.name.trim(),
                         category: newItem.category,
                         unit: newItem.unit,
+                        ...(newItem.base_unit ? { base_unit: newItem.base_unit, purchase_unit: newItem.base_unit } : {}),
                         sku: newItem.sku.trim(),
                         purchase_cost: newItem.category !== "finished_good" ? Number(newItem.purchase_cost || 0) : 0,
                         selling_price: newItem.category === "finished_good" ? Number(newItem.selling_price || 0) : 0,
