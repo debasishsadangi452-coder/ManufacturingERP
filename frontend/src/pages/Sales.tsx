@@ -743,14 +743,47 @@ const Sales = () => {
                                             </div>
                                             <Progress value={percent} className="h-1.5" />
                                           </div>
-                                        ) : (
-                                          <p className="mt-1 text-[10px] text-muted-foreground">{o.production_status === "produced" ? "Covered by available stock" : "Production not started"}</p>
-                                        )}
+                                        ) : (() => {
+                                          const plans = (o.production_plans as any[]).filter((pl) => pl.item_id === line.item && pl.status !== "cancelled");
+                                          const plannedQty = plans.reduce((sum, pl) => sum + Number(pl.planned_quantity || 0), 0);
+                                          return plans.length > 0 ? (
+                                            <div className="mt-1.5">
+                                              <div className="mb-1 flex justify-between text-[10px] text-muted-foreground">
+                                                <span>Planned, not started ({plans.length} run{plans.length === 1 ? "" : "s"})</span>
+                                                <span>{plannedQty.toLocaleString()} / {Number(line.quantity).toLocaleString()}</span>
+                                              </div>
+                                              <Progress value={Math.min(Math.round(plannedQty / Number(line.quantity || 1) * 100), 100)} className="h-1.5 [&>div]:bg-violet-500" />
+                                            </div>
+                                          ) : (
+                                            <p className="mt-1 text-[10px] text-muted-foreground">{o.production_status === "produced" ? "Covered by available stock" : "Production not started"}</p>
+                                          );
+                                        })()}
+                                        {(() => {
+                                          const f = (o.fulfillment as any[]).find((x) => x.order_item_id === line.id);
+                                          if (!f) return null;
+                                          const pending = Math.max(f.ordered - f.dispatched, 0);
+                                          return (
+                                            <div className="mt-1.5">
+                                              <div className="mb-1 flex justify-between text-[10px] text-muted-foreground">
+                                                <span>{f.dispatched <= 0 ? "Delivery pending" : pending > 0 ? "Partly delivered" : "Delivered"}</span>
+                                                <span>{Number(f.dispatched).toLocaleString()} / {Number(f.ordered).toLocaleString()}{pending > 0 ? ` · ${pending.toLocaleString()} pending` : ""}</span>
+                                              </div>
+                                              <Progress value={f.ordered > 0 ? Math.min(Math.round(f.dispatched / f.ordered * 100), 100) : 0} className="h-1.5 [&>div]:bg-sky-500" />
+                                            </div>
+                                          );
+                                        })()}
                                       </div>
                                     );
                                   })}
                                   {o.production_plans.length > 0 && (
                                     <p className="text-[10px] text-muted-foreground">{o.production_plans.length} production plan(s): {o.production_plans.map((plan) => plan.plan_number).join(", ")}</p>
+                                  )}
+                                  {o.purchase_requisitions.length > 0 && (
+                                    <p className="text-[10px] text-muted-foreground">
+                                      Materials: {o.purchase_requisitions.map((r) => r.purchase_orders.length
+                                        ? r.purchase_orders.map((po) => `PO-${po.id} ${po.status.replace("_", " ")}`).join(", ")
+                                        : `${r.requisition_number} ${r.status}`).join(" · ")}
+                                    </p>
                                   )}
                                 </div>
                               </td>
