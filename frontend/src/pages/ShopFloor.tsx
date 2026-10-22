@@ -29,7 +29,7 @@ import {
   apiError, closeProductionOrder, createResource, createRoutingStep, deleteResource, deleteRoutingStep,
   getCapacityPlan, getOrderCosting, getOrderOutputs, getOrderMaterials, getOrderOperations, getResources, getRoutingSteps,
   getWipBoard, openDocument, pauseOperation, reportOperation, reportOutput, resumeOperation,
-  scheduleAll, scheduleOrder, scheduleUnscheduled, raiseRequisition, startOperation, startProductionOrder, completeOperation,
+  scheduleAll, scheduleOrder, scheduleUnscheduled, raiseRequisition, startSubProduct, startOperation, startProductionOrder, completeOperation,
   type DocumentType,
 } from "@/lib/trackB";
 import ManufacturingSettingsPanel from "@/components/shopfloor/ManufacturingSettingsPanel";
@@ -157,6 +157,11 @@ function useShopFloorActions(onChanged?: () => void) {
     },
     onError: (e) => toast.error("Could not raise requisition", { description: apiError(e) }),
   });
+  const subProduct = useMutation({
+    mutationFn: ({ row, itemId }: { row: any; itemId: number }) => startSubProduct(row.id, itemId),
+    onSuccess: (res: any) => { refreshAll(); toast.success(res?.data?.message || "Sub-product started"); },
+    onError: (e) => toast.error("Could not start sub-product", { description: apiError(e) }),
+  });
   const run = (kind: string, row: any) => {
     if (kind === "quality") return navigate("/quality");
     if (kind === "finish") {
@@ -166,7 +171,7 @@ function useShopFloorActions(onChanged?: () => void) {
     m.mutate({ kind, row });
   };
   const busyFor = (id: number) => m.isPending && m.variables?.row?.id === id;
-  return { run, busyFor, refreshAll, navigate, requisition };
+  return { run, busyFor, refreshAll, navigate, requisition, subProduct };
 }
 
 type View = "open" | "ready" | "progress" | "blocked" | "unscheduled" | "today" | "all";
@@ -489,7 +494,7 @@ function QueueRow({ row: r, nested, onOpen, actions, expanded, toggle }: {
         <div className="mt-3 space-y-3 pl-7">
           {shortLines.length > 0 ? (
             <>
-              <ShortageTable lines={shortLines} />
+              <ShortageTable lines={shortLines} row={r} actions={actions} />
               <Button size="sm" variant="outline" className="h-8" disabled={actions.requisition.isPending} onClick={() => actions.requisition.mutate(r)}
                 title="Ask Procurement to buy the pending materials">
                 {actions.requisition.isPending ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : null}Raise purchase requisition
@@ -511,7 +516,7 @@ function QueueRow({ row: r, nested, onOpen, actions, expanded, toggle }: {
   );
 }
 
-function ShortageTable({ lines }: { lines: any[] }) {
+function ShortageTable({ lines, row, actions }: { lines: any[]; row: any; actions: ReturnType<typeof useShopFloorActions> }) {
   return (
     <div className="overflow-x-auto rounded-md border border-border">
       <table className="w-full min-w-[640px] text-xs">
@@ -536,7 +541,18 @@ function ShortageTable({ lines }: { lines: any[] }) {
               <td className="px-2 py-1.5 text-right tabular-nums">{fmt(l.issued)}</td>
               <td className="px-2 py-1.5 text-right font-medium tabular-nums text-red-700 dark:text-red-300">{fmt(l.shortage)}</td>
               <td className="px-2 py-1.5 text-muted-foreground">
-                {l.is_sub_product ? "Sub-product — make it first"
+                {l.is_sub_product ? (
+                  l.sub_work_order ? <span>Sub-product work order {l.sub_work_order.order_number} · {l.sub_work_order.status}</span>
+                  : (
+                    <span className="flex flex-wrap items-center gap-2">
+                      Sub-product — not started
+                      <Button size="sm" variant="outline" className="h-7 text-xs" disabled={actions.subProduct.isPending}
+                        onClick={() => actions.subProduct.mutate({ row, itemId: l.item_id })}>
+                        {actions.subProduct.isPending ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}Start sub-product production
+                      </Button>
+                    </span>
+                  )
+                )
                   : l.held_at_qc > 0 ? `${fmt(l.held_at_qc)} ${l.unit} received, awaiting incoming QC`
                   : l.on_order > 0 ? `${fmt(l.on_order)} ${l.unit} on order${l.expected_receipt ? `, expected ${fmtDay(l.expected_receipt)}` : ""}`
                   : "Not on order — raise a purchase requisition"}

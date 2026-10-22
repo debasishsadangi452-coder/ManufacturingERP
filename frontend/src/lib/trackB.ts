@@ -50,6 +50,8 @@ export const scheduleOrder = (id: number, data?: { start?: string; dry_run?: boo
 export const scheduleUnscheduled = () => api.post("/api/production/production-orders/schedule_unscheduled/");
 export const raiseRequisition = (productionOrder: number) =>
   api.post("/api/procurement/requisitions/create_from_production_order/", { production_order: productionOrder });
+export const startSubProduct = (orderId: number, item: number, quantity?: number) =>
+  api.post(`/api/production/production-orders/${orderId}/start_sub_product/`, { item, quantity });
 export const scheduleAll = (dryRun: boolean) => api.post("/api/production/schedule/", { dry_run: dryRun });
 export const getManufacturingSettings = () => api.get("/api/production/settings/");
 export const updateManufacturingSettings = (data: any) => api.patch("/api/production/settings/", data);
