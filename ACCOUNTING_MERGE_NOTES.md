@@ -2,7 +2,7 @@
 
 **Date:** 2026-09-24
 **Target:** `main`
-**Rollback point:** local tag `pre-accounting-merge` (commit `4955856`)
+**Rollback point:** local tag `pre-accounting-merge` (commit `csd4955856`)
 
 ## What was merged
 fhfhf
