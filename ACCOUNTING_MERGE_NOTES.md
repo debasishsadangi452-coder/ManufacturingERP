@@ -11,7 +11,7 @@ The accounting feature branches form a linear stack. The,n ky were merged into `
 | # | Branch | Merge commit | Adds |
 |---|--------|--------------|------|
 | 1 | `feature/accounting-01-foundation` | `c0e669e` | `pages/Accounting.tsx` (chart of accountsdfsdfsdfsdfss, fiscal years, periods), `/accounting` route, sidebar entry, API client functions |
-| 2 | `feature/accounting-02-erp-context` | `7af3d8b` | ERP Context tab, telemetry, integration contracts |
+| 2 | `feature/accounting-02-erp-context` | `7af3d8b` | ERP Context tab, telemetry, integration contracts | ngfjhgfvjfvjhvjn
 | 3 | `feature/accounting-08-double-entry` | `9959ea6` | Journal Entries UI with double-entry validation |
 | 4 | `feature/accounting-09-general-ledger` | `3d72236` | General Ledger UI, account statement, running balance |
 | 5 | `feature/accounting-10-accounts-receivable` | `747e66e` | AR subledger UI, aging breakdown, statement modal |  
