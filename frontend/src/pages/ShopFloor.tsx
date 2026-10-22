@@ -29,7 +29,7 @@ import {
   apiError, closeProductionOrder, createResource, createRoutingStep, deleteResource, deleteRoutingStep,
   getCapacityPlan, getOrderCosting, getOrderOutputs, getOrderMaterials, getOrderOperations, getResources, getRoutingSteps,
   getWipBoard, openDocument, pauseOperation, reportOperation, reportOutput, resumeOperation,
-  scheduleAll, scheduleOrder, scheduleUnscheduled, startOperation, startProductionOrder, completeOperation,
+  scheduleAll, scheduleOrder, scheduleUnscheduled, raiseRequisition, startOperation, startProductionOrder, completeOperation,
   type DocumentType,
 } from "@/lib/trackB";
 import ManufacturingSettingsPanel from "@/components/shopfloor/ManufacturingSettingsPanel";
@@ -147,6 +147,16 @@ function useShopFloorActions(onChanged?: () => void) {
     },
     onError: (e) => toast.error("Action not completed", { description: apiError(e) }),
   });
+  const requisition = useMutation({
+    mutationFn: (row: any) => raiseRequisition(row.id),
+    onSuccess: (res: any) => {
+      qc.invalidateQueries({ queryKey: ["requisitions"] });
+      const d = res?.data || {};
+      if (d.created) toast.success(d.message, { description: "Procurement can now approve it and order the materials." });
+      else toast.info(d.message || "Nothing to request");
+    },
+    onError: (e) => toast.error("Could not raise requisition", { description: apiError(e) }),
+  });
   const run = (kind: string, row: any) => {
     if (kind === "quality") return navigate("/quality");
     if (kind === "finish") {
@@ -156,7 +166,7 @@ function useShopFloorActions(onChanged?: () => void) {
     m.mutate({ kind, row });
   };
   const busyFor = (id: number) => m.isPending && m.variables?.row?.id === id;
-  return { run, busyFor, refreshAll, navigate };
+  return { run, busyFor, refreshAll, navigate, requisition };
 }
 
 type View = "open" | "ready" | "progress" | "blocked" | "unscheduled" | "today" | "all";
@@ -466,6 +476,7 @@ function QueueRow({ row: r, nested, onOpen, actions, expanded, toggle }: {
             <DropdownMenuItem onClick={() => onOpen(r)}>Open details</DropdownMenuItem>
             <DropdownMenuItem onClick={() => printDoc("traveler", r.id)}>Print work ticket</DropdownMenuItem>
             <DropdownMenuItem onClick={() => printDoc("pick_list", r.id)}>Print pick list</DropdownMenuItem>
+            {short && <DropdownMenuItem onClick={() => actions.requisition.mutate(r)}>Raise purchase requisition</DropdownMenuItem>}
             {short && <DropdownMenuItem onClick={() => actions.navigate("/procurement")}>Go to Procurement</DropdownMenuItem>}
             {short && shortLines.some((l: any) => l.held_at_qc > 0) && <DropdownMenuItem onClick={() => actions.navigate("/quality")}>Approve incoming QC</DropdownMenuItem>}
             {!r.is_sub_product && <DropdownMenuItem onClick={() => actions.navigate("/quality")}>Go to Quality</DropdownMenuItem>}
@@ -477,7 +488,13 @@ function QueueRow({ row: r, nested, onOpen, actions, expanded, toggle }: {
       {open && (
         <div className="mt-3 space-y-3 pl-7">
           {shortLines.length > 0 ? (
-            <ShortageTable lines={shortLines} />
+            <>
+              <ShortageTable lines={shortLines} />
+              <Button size="sm" variant="outline" className="h-8" disabled={actions.requisition.isPending} onClick={() => actions.requisition.mutate(r)}
+                title="Ask Procurement to buy the pending materials">
+                {actions.requisition.isPending ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : null}Raise purchase requisition
+              </Button>
+            </>
           ) : isOpen(r) ? (
             <p className="text-xs text-muted-foreground">All {r.component_count} components are available for the remaining quantity.</p>
           ) : null}
@@ -641,6 +658,10 @@ function OrderSheet({ row: initial, onClose }: { row: any | null; onClose: () =>
               <Button size="sm" disabled={busy || !!primary.disabled} title={primary.disabled} onClick={() => actions.run(primary.kind, row)}>
                 {busy ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : null}{primary.label}
               </Button>
+            )}
+            {short && (
+              <Button size="sm" variant="outline" disabled={actions.requisition.isPending} onClick={() => actions.requisition.mutate(row)}
+                title="Ask Procurement to buy the pending materials">Raise purchase requisition</Button>
             )}
             {isOpen(row) && primary?.kind !== "finish" && (
               <Button size="sm" variant="outline" disabled={busy || short}

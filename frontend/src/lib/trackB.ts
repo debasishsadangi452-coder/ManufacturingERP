@@ -48,6 +48,8 @@ export const getScrapRecords = () => api.get("/api/production/scrap/");
 export const scheduleOrder = (id: number, data?: { start?: string; dry_run?: boolean }) =>
   api.post(`/api/production/production-orders/${id}/schedule/`, data || {});
 export const scheduleUnscheduled = () => api.post("/api/production/production-orders/schedule_unscheduled/");
+export const raiseRequisition = (productionOrder: number) =>
+  api.post("/api/procurement/requisitions/create_from_production_order/", { production_order: productionOrder });
 export const scheduleAll = (dryRun: boolean) => api.post("/api/production/schedule/", { dry_run: dryRun });
 export const getManufacturingSettings = () => api.get("/api/production/settings/");
 export const updateManufacturingSettings = (data: any) => api.patch("/api/production/settings/", data);
