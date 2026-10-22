@@ -45,6 +45,8 @@ import Executive from "./pages/Executive";
 import Operations from "./pages/Operations";
 import Accounting from "./pages/Accounting";
 import AIReports from "./pages/AIReports";
+import SuperAdmin from "./pages/SuperAdmin";
+import NdaGate from "./pages/NdaGate";
 
 
 const queryClient = new QueryClient({
@@ -76,6 +78,11 @@ const ProtectedRoute = ({
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
+  }
+
+  // The platform super admin has no company; it only uses its own portal.
+  if (user?.role === "superadmin") {
+    return <Navigate to="/superadmin" replace />;
   }
 
   if (subscriptionLoading) {
@@ -116,6 +123,22 @@ const OnboardingRoute = ({ children }: { children: React.ReactNode }) => {
   return <>{children}</>;
 };
 
+// Platform super admin portal - the fixed super admin account only.
+const SuperAdminRoute = ({ children }: { children: React.ReactNode }) => {
+  const { isAuthenticated, user, isLoading } = useAuth();
+
+  if (isLoading) {
+    return null;
+  }
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+  if (user && user.role !== "superadmin") {
+    return <Navigate to="/" replace />;
+  }
+  return <>{children}</>;
+};
+
 // QB Onboarding route - admin only
 const QBOnboardingRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAuthenticated, user, isLoading } = useAuth();
@@ -138,9 +161,9 @@ const QBOnboardingRoute = ({ children }: { children: React.ReactNode }) => {
 // The floating AI chatbot is a Premium AI feature. A missing subscription
 // (legacy/dev tenant) keeps it visible, matching the backend behaviour.
 const PlanGatedChatbot = () => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const { subscription } = useSubscription();
-  if (!isAuthenticated) {
+  if (!isAuthenticated || user?.role === "superadmin") {
     return null;
   }
   if (subscription && subscription.plan !== "premium_ai") {
@@ -198,7 +221,7 @@ const ScrollToTop = () => {
 };
 
 const AuthWrapper = () => {
-  const { isLoading, isAuthenticated } = useAuth();
+  const { isLoading, isAuthenticated, ndaAccepted } = useAuth();
   useLiveSync(isAuthenticated && !isLoading);
 
   if (isLoading) {
@@ -212,12 +235,18 @@ const AuthWrapper = () => {
     );
   }
 
+  // Signed in but has not accepted the NDA for this login yet.
+  if (isAuthenticated && !ndaAccepted) {
+    return <NdaGate />;
+  }
+
   return (
     <BrowserRouter>
       <ScrollToTop />
       <LocaleProvider>
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/superadmin" element={<SuperAdminRoute><SuperAdmin /></SuperAdminRoute>} />
         <Route path="/register-company" element={<RegisterCompany />} />
         <Route path="/onboarding" element={<OnboardingRoute><Onboarding /></OnboardingRoute>} />
         <Route path="/quickbooks-onboarding" element={<QBOnboardingRoute><QuickBooksOnboarding /></QBOnboardingRoute>} />

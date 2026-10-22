@@ -54,7 +54,7 @@ import {
   getSalesOrders, getRecipes, markOrderReadyForProduction, fulfillOrder,
   getAvailableInventory, getInventoryRequests, getProductionLines,
   transferStock, transferDeleteWarehouse, deleteWarehouse, procureRequest,
-  getStockMovements, getBOMs, createBOM, addBOMLine, removeBOMLine, explodeBOM,
+  getItemHistory, getBOMs, createBOM, addBOMLine, removeBOMLine, explodeBOM,
 } from "@/lib/api";
 import api from "@/lib/api";
 import { OperationsPanel } from "./Operations";
@@ -236,11 +236,12 @@ export default function Inventory() {
     enabled: canAccessProduction,
   });
 
-  const { data: movements = [], isLoading: movementsLoading } = useQuery({
-    queryKey: ['stock-movements', historyItem?.id],
-    queryFn: async () => (await getStockMovements(historyItem!.id)).data,
+  const { data: history, isLoading: movementsLoading } = useQuery({
+    queryKey: ['item-history', historyItem?.id],
+    queryFn: async () => (await getItemHistory(historyItem!.id)).data,
     enabled: !!historyItem,
   });
+  const movements: any[] = history?.movements || [];
 
 
   // Mutations
@@ -717,7 +718,8 @@ export default function Inventory() {
                                     <Barcode className="h-5 w-5" />
                                   </div>
                                   <div className="flex flex-col">
-                                    <span className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-blue-600 transition-colors">{item.name}</span>
+                                    <button type="button" onClick={() => setHistoryItem(item)} title="Show incoming and outgoing history"
+                                      className="text-left text-sm font-bold text-slate-900 dark:text-white group-hover:text-blue-600 hover:underline transition-colors">{item.name}</button>
                                     <span className="text-[10px] font-bold text-slate-400 uppercase">SKU: {item.sku || item.id.toString().padStart(6, '0')}</span>
                                   </div>
                                 </div>
@@ -1635,7 +1637,7 @@ export default function Inventory() {
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl border border-border shadow-2xl max-h-[80vh] flex flex-col"
+              className="w-full max-w-3xl bg-white dark:bg-slate-900 rounded-2xl border border-border shadow-2xl max-h-[80vh] flex flex-col"
             >
               <div className="flex items-center justify-between px-6 py-4 border-b border-border shrink-0">
                 <div>
@@ -1659,43 +1661,46 @@ export default function Inventory() {
                     <p className="text-xs font-bold uppercase tracking-widest text-slate-400">No movement history found</p>
                   </div>
                 ) : (
-                  <table className="w-full text-left border-collapse">
-                    <thead className="sticky top-0 bg-slate-50 dark:bg-slate-950 z-10">
-                      <tr className="border-b border-border">
-                        <th className="px-5 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Date / Time</th>
-                        <th className="px-5 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Type</th>
-                        <th className="px-5 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Quantity</th>
-                        <th className="px-5 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Warehouse</th>
-                        <th className="px-5 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Reference</th>
-                        <th className="px-5 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">By</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {movements.map((mv: any) => (
-                        <tr key={mv.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
-                          <td className="px-5 py-3 text-[10px] text-slate-500 tabular-nums whitespace-nowrap">
-                            {new Date(mv.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                          </td>
-                          <td className="px-5 py-3">
-                            <span className={cn(
-                              "inline-flex items-center px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider",
-                              mv.movement_type === 'IN'
-                                ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400"
-                                : "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-400"
-                            )}>
-                              {mv.movement_type === 'IN' ? '↑ IN' : '↓ OUT'}
-                            </span>
-                          </td>
-                          <td className="px-5 py-3 text-xs font-semibold text-slate-800 dark:text-slate-200 tabular-nums">
-                            {mv.quantity.toLocaleString()} <span className="text-[9px] text-slate-400">{historyItem.unit}</span>
-                          </td>
-                          <td className="px-5 py-3 text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase">{mv.warehouse_name}</td>
-                          <td className="px-5 py-3 text-[10px] text-slate-500 max-w-[180px] truncate" title={mv.reference}>{mv.reference || '—'}</td>
-                          <td className="px-5 py-3 text-[10px] text-slate-400">{mv.created_by_name || '—'}</td>
-                        </tr>
+                  <>
+                    <div className="grid grid-cols-2 gap-2 border-b border-border p-4 sm:grid-cols-4">
+                      {[["On hand now", history?.on_hand], ["Total received", history?.totals?.received], ["Total used / sent", history?.totals?.used], ["Issued to production", history?.totals?.issued_to_production]].map(([label, value]: any) => (
+                        <div key={label} className="rounded-lg border border-border p-2">
+                          <p className="text-[10px] uppercase text-slate-400 font-bold">{label}</p>
+                          <p className="text-sm font-semibold tabular-nums">{Number(value || 0).toLocaleString()} <span className="text-[9px] text-slate-400">{historyItem.unit}</span></p>
+                        </div>
                       ))}
-                    </tbody>
-                  </table>
+                    </div>
+                    <table className="w-full text-left border-collapse">
+                      <thead className="sticky top-0 bg-slate-50 dark:bg-slate-950 z-10">
+                        <tr className="border-b border-border">
+                          {["Date / Time", "What happened", "Quantity", "Left after", "Warehouse", "Reference"].map((h) => (
+                            <th key={h} className="px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">{h}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {movements.map((mv: any) => (
+                          <tr key={mv.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+                            <td className="px-4 py-3 text-[10px] text-slate-500 tabular-nums whitespace-nowrap">
+                              {new Date(mv.date).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                            </td>
+                            <td className="px-4 py-3">
+                              <span className={cn("inline-flex items-center px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider",
+                                mv.quantity >= 0 ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400" : "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-400")}>
+                                {mv.quantity >= 0 ? "↑" : "↓"} {mv.kind}
+                              </span>
+                            </td>
+                            <td className={cn("px-4 py-3 text-xs font-semibold tabular-nums", mv.quantity >= 0 ? "text-emerald-700" : "text-rose-700")}>
+                              {mv.quantity > 0 ? "+" : ""}{Number(mv.quantity).toLocaleString()} <span className="text-[9px] text-slate-400">{historyItem.unit}</span>
+                            </td>
+                            <td className="px-4 py-3 text-xs font-semibold tabular-nums">{Number(mv.balance_after).toLocaleString()}</td>
+                            <td className="px-4 py-3 text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase">{mv.warehouse}</td>
+                            <td className="px-4 py-3 text-[10px] text-slate-500 max-w-[180px] truncate" title={mv.reference}>{mv.reference || '—'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </>
                 )}
               </div>
 

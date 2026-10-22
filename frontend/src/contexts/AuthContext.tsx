@@ -18,6 +18,9 @@ interface AuthContextType {
   login: (access: string, refresh: string) => Promise<void>;
   loginAsDemo: () => void;
   logout: () => void;
+  /** The NDA must be accepted once per login before the app opens. */
+  ndaAccepted: boolean;
+  acceptNda: () => void;
   isLoading: boolean;
 }
 
@@ -27,6 +30,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(!!localStorage.getItem('access_token'));
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [ndaAccepted, setNdaAccepted] = useState<boolean>(() => {
+    try { return sessionStorage.getItem('nda_accepted') === '1'; } catch { return false; }
+  });
+  const acceptNda = () => {
+    try { sessionStorage.setItem('nda_accepted', '1'); } catch { /* private mode: accepted for this page load only */ }
+    setNdaAccepted(true);
+    api.post('/api/auth/nda/accept/').catch(() => { /* audit trail is best-effort */ });
+  };
+  const resetNda = () => {
+    try { sessionStorage.removeItem('nda_accepted'); } catch { /* ignore */ }
+    setNdaAccepted(false);
+  };
 
   const fetchProfile = async () => {
     const token = localStorage.getItem('access_token');
@@ -70,6 +85,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const login = async (access: string, refresh: string) => {
+    resetNda();
     localStorage.setItem('access_token', access);
     localStorage.setItem('refresh_token', refresh);
     setIsAuthenticated(true);
@@ -77,6 +93,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const loginAsDemo = () => {
+    resetNda();
     localStorage.setItem('access_token', 'demo_token');
     localStorage.setItem('refresh_token', 'demo_refresh_token');
     setIsAuthenticated(true);
@@ -95,6 +112,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
+    resetNda();
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
     setIsAuthenticated(false);
@@ -102,7 +120,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ isAuthenticated, user, login, loginAsDemo, logout, isLoading }}>
+    <AuthContext.Provider value={{ isAuthenticated, user, login, loginAsDemo, logout, isLoading, ndaAccepted, acceptNda }}>
       {children}
     </AuthContext.Provider>
   );

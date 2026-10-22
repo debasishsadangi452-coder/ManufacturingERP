@@ -9,9 +9,7 @@ import { dispatchStep, apiError, openDocument } from "@/lib/trackB";
 const fmt = (n: number) => Number(n).toLocaleString(undefined, { maximumFractionDigits: 4 });
 
 /** Delivery progress, pending quantities, every delivery and its invoice, for one order. */
-export function OrderFulfilmentPanel({ order, invoices, onSplitDelivery, onSplitProduction }: {
-  order: any; invoices: any[]; onSplitDelivery: () => void; onSplitProduction: () => void;
-}) {
+export function OrderFulfilmentPanel({ order, invoices }: { order: any; invoices: any[] }) {
   const qc = useQueryClient();
   const lines: any[] = order.fulfillment || [];
   const nameOf = (id: number) => order.items?.find((i: any) => i.id === id)?.item_name || `Line ${id}`;
@@ -21,10 +19,8 @@ export function OrderFulfilmentPanel({ order, invoices, onSplitDelivery, onSplit
     .reduce((s: number, p: any) => s + Number(p.planned_quantity || 0), 0);
 
   const pendingTotal = lines.reduce((s, l) => s + Math.max(l.ordered - l.dispatched, 0), 0);
-  const unplanned = lines.reduce((s, l) => s + Math.max(l.ordered - l.dispatched - plannedFor(itemOf(l.order_item_id)), 0), 0);
   const unbilled = lines.reduce((s, l) => s + Math.max(l.dispatched - l.invoiced, 0), 0);
   const live = (order.dispatches || []);
-  const open = ["pending", "confirmed", "shipped"].includes(order.status);
 
   const refresh = () => { for (const k of ["sales-orders", "invoices"]) qc.invalidateQueries({ queryKey: [k] }); };
   const invoiceDelivery = useMutation({
@@ -46,8 +42,6 @@ export function OrderFulfilmentPanel({ order, invoices, onSplitDelivery, onSplit
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[10px] font-semibold uppercase text-muted-foreground">Delivery &amp; billing progress</p>
         <div className="flex flex-wrap gap-1.5">
-          {open && pendingTotal > 0 && <Button size="sm" variant="outline" className="h-8 text-xs" onClick={onSplitDelivery}>Deliver part now</Button>}
-          {open && unplanned > 0 && <Button size="sm" variant="outline" className="h-8 text-xs" onClick={onSplitProduction}>Start production for pending</Button>}
           {unbilled > 0 && (
             <Button size="sm" className="h-8 text-xs" disabled={finalInvoice.isPending} onClick={() => finalInvoice.mutate()}
               title="One invoice for everything delivered and not yet invoiced">
@@ -113,8 +107,7 @@ export function OrderFulfilmentPanel({ order, invoices, onSplitDelivery, onSplit
                           ) : <span className="text-muted-foreground">—</span>}
                       </td>
                       <td className="px-3 py-2 text-right">
-                        <button type="button" className="text-primary hover:underline" onClick={() => openDocument("dispatch_note", d.id).catch(() => toast.error("Could not open document"))}>Dispatch note</button>
-                        {sent && <> · <button type="button" className="text-primary hover:underline" onClick={() => openDocument("delivery_note", d.id).catch(() => toast.error("Could not open document"))}>Delivery note</button></>}
+                        {sent && <><button type="button" className="text-primary hover:underline" onClick={() => openDocument("delivery_note", d.id).catch(() => toast.error("Could not open document"))}>Delivery note</button></>}
                         {d.invoice && <> · <button type="button" className="text-primary hover:underline" onClick={() => openDocument("invoice", d.invoice).catch(() => toast.error("Could not open document"))}>Invoice</button></>}
                       </td>
                     </tr>

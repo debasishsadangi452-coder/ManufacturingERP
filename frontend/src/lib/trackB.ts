@@ -47,6 +47,7 @@ export const deleteRoutingStep = (id: number) => api.delete(`/api/production/rou
 export const getScrapRecords = () => api.get("/api/production/scrap/");
 export const scheduleOrder = (id: number, data?: { start?: string; dry_run?: boolean }) =>
   api.post(`/api/production/production-orders/${id}/schedule/`, data || {});
+export const scheduleUnscheduled = () => api.post("/api/production/production-orders/schedule_unscheduled/");
 export const scheduleAll = (dryRun: boolean) => api.post("/api/production/schedule/", { dry_run: dryRun });
 export const getManufacturingSettings = () => api.get("/api/production/settings/");
 export const updateManufacturingSettings = (data: any) => api.patch("/api/production/settings/", data);
@@ -87,7 +88,7 @@ export type DocumentType =
   | "purchase_order" | "goods_receipt" | "dispatch_pick_list"
   | "qa_inspection" | "qa_certificate" | "delivery_note" | "dispatch_note"
   | "invoice" | "stock_transfer"
-  | "summary_invoice" | "vendor_bill" | "pro_forma_invoice" | "sales_quotation" | "packing_note";
+  | "quotation" | "summary_invoice" | "vendor_bill" | "pro_forma_invoice" | "sales_quotation" | "packing_note";
 
 /** Fetch a printable document with the user's token and open it in a new tab. */
 export async function openDocument(type: DocumentType, id: number) {

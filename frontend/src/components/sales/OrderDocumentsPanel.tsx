@@ -16,7 +16,7 @@ export function OrderDocumentsPanel({ order, invoices }: { order: any; invoices:
     entries.push({ type: "pro_forma_invoice", id: order.id, label: "Pro forma invoice" });
   }
   for (const d of order.dispatches || []) {
-    entries.push({ type: "dispatch_note", id: d.id, label: `Dispatch note ${d.dispatch_number}` });
+    // Dispatch notes are opened from the Send to Delivery window only.
     if (["dispatched", "delivered"].includes(d.status)) {
       entries.push({ type: "delivery_note", id: d.id, label: `Delivery note ${d.dispatch_number}` });
     }

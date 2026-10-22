@@ -1,5 +1,6 @@
 import { useAuth } from "@/contexts/AuthContext";
 import { OrderCostDetail } from "@/components/production/OrderCostDetail";
+import { LiveCostTracker } from "@/components/production/LiveCostTracker";
 import { MainLayout } from "@/components/layout/MainLayout";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -28,7 +29,7 @@ import {
   apiError, closeProductionOrder, createResource, createRoutingStep, deleteResource, deleteRoutingStep,
   getCapacityPlan, getOrderCosting, getOrderOutputs, getOrderMaterials, getOrderOperations, getResources, getRoutingSteps,
   getWipBoard, openDocument, pauseOperation, reportOperation, reportOutput, resumeOperation,
-  scheduleAll, scheduleOrder, startOperation, startProductionOrder, completeOperation,
+  scheduleAll, scheduleOrder, scheduleUnscheduled, startOperation, startProductionOrder, completeOperation,
   type DocumentType,
 } from "@/lib/trackB";
 import ManufacturingSettingsPanel from "@/components/shopfloor/ManufacturingSettingsPanel";
@@ -67,6 +68,7 @@ const DONE_STATUSES = ["completed", "closed", "cancelled"];
 const STARTABLE = ["scheduled", "material_pending", "approved", "delayed"];
 const RUNNING = ["running", "partially_completed"];
 const isOpen = (r: any) => !DONE_STATUSES.includes(r.status);
+const isUnscheduled = (r: any) => isOpen(r) && r.is_scheduled === false;
 const isShort = (r: any) => isOpen(r) && ["partial", "blocked"].includes(r.material_readiness);
 const isToday = (d: any) => !!d && new Date(d).toDateString() === new Date().toDateString();
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
@@ -157,7 +159,7 @@ function useShopFloorActions(onChanged?: () => void) {
   return { run, busyFor, refreshAll, navigate };
 }
 
-type View = "open" | "ready" | "progress" | "blocked" | "today" | "all";
+type View = "open" | "ready" | "progress" | "blocked" | "unscheduled" | "today" | "all";
 
 function WipBoard({ onOpen }: { onOpen: (row: any) => void }) {
   const { data: rows = [], isLoading, isError, refetch, isFetching, dataUpdatedAt } = useQuery({
@@ -176,11 +178,24 @@ function WipBoard({ onOpen }: { onOpen: (row: any) => void }) {
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [sort, setSort] = useState("due");
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
+  const qc = useQueryClient();
+  const autoSchedule = useMutation({
+    mutationFn: () => scheduleUnscheduled(),
+    onSuccess: (res: any) => {
+      qc.invalidateQueries({ queryKey: ["wip"] });
+      qc.invalidateQueries({ queryKey: ["production-orders"] });
+      const { scheduled = [], failed = [] } = res?.data || {};
+      if (failed.length) toast.warning(`${scheduled.length} scheduled, ${failed.length} could not be placed`, { description: failed.join(", ") });
+      else toast.success(`${scheduled.length} work order${scheduled.length === 1 ? "" : "s"} scheduled`);
+    },
+    onError: (e) => toast.error("Could not schedule", { description: apiError(e) }),
+  });
 
   const kpi = useMemo(() => ({
     ready: rows.filter((r: any) => isOpen(r) && STARTABLE.includes(r.status) && r.material_readiness === "ready").length,
     progress: rows.filter((r: any) => RUNNING.includes(r.status)).length,
     blocked: rows.filter(isShort).length,
+    unscheduled: rows.filter(isUnscheduled).length,
     today: rows.filter((r: any) => r.status === "completed" && isToday(r.actual_completion)).length,
     open: rows.filter(isOpen).length,
   }), [rows]);
@@ -190,6 +205,7 @@ function WipBoard({ onOpen }: { onOpen: (row: any) => void }) {
     ready: isOpen(r) && STARTABLE.includes(r.status) && r.material_readiness === "ready",
     progress: RUNNING.includes(r.status),
     blocked: isShort(r),
+    unscheduled: isUnscheduled(r),
     today: r.status === "completed" && isToday(r.actual_completion),
     all: true,
   } as Record<View, boolean>)[view];
@@ -211,6 +227,8 @@ function WipBoard({ onOpen }: { onOpen: (row: any) => void }) {
     if (sort === "priority") return (PRIORITY_RANK[a.priority] ?? 9) - (PRIORITY_RANK[b.priority] ?? 9);
     if (sort === "progress") return pct(b.completed_quantity, b.planned_quantity) - pct(a.completed_quantity, a.planned_quantity);
     if (sort === "number") return String(a.order_number).localeCompare(String(b.order_number));
+    if (sort === "newest") return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+    if (sort === "oldest") return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
     const da = a.due_date || a.planned_end, db = b.due_date || b.planned_end;
     return (da ? new Date(da).getTime() : Infinity) - (db ? new Date(db).getTime() : Infinity);
   };
@@ -235,10 +253,11 @@ function WipBoard({ onOpen }: { onOpen: (row: any) => void }) {
   return (
     <div className="space-y-4">
       {/* KPIs — click to filter the queue */}
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-6">
         <KpiTile label="Ready to start" value={kpi.ready} active={view === "ready"} onClick={() => setView(view === "ready" ? "open" : "ready")} icon={Play} />
         <KpiTile label="In progress" value={kpi.progress} active={view === "progress"} onClick={() => setView(view === "progress" ? "open" : "progress")} icon={Activity} tone="blue" />
         <KpiTile label="Blocked (materials)" value={kpi.blocked} active={view === "blocked"} onClick={() => setView(view === "blocked" ? "open" : "blocked")} icon={AlertTriangle} tone={kpi.blocked ? "amber" : undefined} />
+        <KpiTile label="Not scheduled" value={kpi.unscheduled} active={view === "unscheduled"} onClick={() => setView(view === "unscheduled" ? "open" : "unscheduled")} icon={Gauge} tone={kpi.unscheduled ? "amber" : undefined} />
         <KpiTile label="Completed today" value={kpi.today} active={view === "today"} onClick={() => setView(view === "today" ? "open" : "today")} icon={CheckCircle2} tone="green" />
         <KpiTile label="Active work orders" value={kpi.open} active={view === "open"} onClick={() => setView("open")} icon={Factory} />
       </div>
@@ -249,7 +268,7 @@ function WipBoard({ onOpen }: { onOpen: (row: any) => void }) {
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search order, product, customer order…" className="h-9 pl-8" aria-label="Search production orders" />
         </div>
-        <FilterSelect value={view} onChange={(v) => setView(v as View)} label="View" options={[["open", "Open orders"], ["ready", "Ready to start"], ["progress", "In progress"], ["blocked", "Blocked"], ["today", "Completed today"], ["all", "All, incl. completed"]]} />
+        <FilterSelect value={view} onChange={(v) => setView(v as View)} label="View" options={[["open", "Open orders"], ["ready", "Ready to start"], ["progress", "In progress"], ["blocked", "Blocked"], ["unscheduled", "Not scheduled"], ["today", "Completed today"], ["all", "All, incl. completed"]]} />
         <FilterSelect value={type} onChange={setType} label="Type" options={[["all", "All types"], ["final", "Final products"], ["sub", "Sub-products"]]} />
         <FilterSelect value={readiness} onChange={setReadiness} label="Materials" options={[["all", "All materials"], ["ready", "Ready"], ["partial", "Partially ready"], ["blocked", "Blocked"]]} />
         <FilterSelect value={priority} onChange={setPriority} label="Priority" options={[["all", "All priorities"], ["urgent", "Urgent"], ["high", "High"], ["normal", "Normal"], ["low", "Low"]]} />
@@ -258,7 +277,7 @@ function WipBoard({ onOpen }: { onOpen: (row: any) => void }) {
         <label className="flex h-9 items-center gap-2 rounded-md border border-border px-2 text-sm">
           <Checkbox checked={overdueOnly} onCheckedChange={(v) => setOverdueOnly(!!v)} aria-label="Overdue only" /> Overdue
         </label>
-        <FilterSelect value={sort} onChange={setSort} label="Sort" options={[["due", "Sort: due date"], ["priority", "Sort: priority"], ["progress", "Sort: progress"], ["number", "Sort: order no."]]} />
+        <FilterSelect value={sort} onChange={setSort} label="Sort" options={[["due", "Sort: due date"], ["priority", "Sort: priority"], ["progress", "Sort: progress"], ["number", "Sort: order no."], ["newest", "Sort: newest created"], ["oldest", "Sort: oldest created"]]} />
         {filtersOn && <Button variant="ghost" size="sm" className="h-9" onClick={reset}>Reset</Button>}
         <div className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
           <span>{dataUpdatedAt ? `Updated ${new Date(dataUpdatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}</span>
@@ -267,6 +286,17 @@ function WipBoard({ onOpen }: { onOpen: (row: any) => void }) {
           </Button>
         </div>
       </div>
+
+      {kpi.unscheduled > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+          <span><b>{kpi.unscheduled}</b> work order{kpi.unscheduled === 1 ? " is" : "s are"} not scheduled yet — no start time has been given.</span>
+          <Button size="sm" variant="outline" className="h-7 text-xs" disabled={autoSchedule.isPending} onClick={() => autoSchedule.mutate()}>
+            {autoSchedule.isPending ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Gauge className="mr-1 h-3.5 w-3.5" />}
+            Schedule all in next free slots
+          </Button>
+          <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { setView("unscheduled"); setSort("newest"); }}>Show them</Button>
+        </div>
+      )}
 
       {/* Queue */}
       {isLoading ? (
@@ -369,6 +399,12 @@ function QueueRow({ row: r, nested, onOpen, actions, expanded, toggle }: {
         <span className={`text-xs ${isOverdue(r) ? "font-medium text-red-700 dark:text-red-300" : "text-muted-foreground"}`}>
           {r.due_date ? `Due ${fmtDay(r.due_date)}` : r.planned_end ? `Plan end ${fmtDay(r.planned_end)}` : ""}
         </span>
+        {isUnscheduled(r) ? (
+          <span className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">Not scheduled</span>
+        ) : r.planned_start && !r.start_time ? (
+          <span className="text-xs text-muted-foreground">Starts {fmtDate(r.planned_start)}</span>
+        ) : null}
+        {r.created_at && <span className="text-[11px] text-muted-foreground" title="Created">Created {fmtDay(r.created_at)}</span>}
         <StatusBadge code={r.status} label={r.status_display} />
       </div>
 
@@ -547,7 +583,10 @@ function OrderSheet({ row: initial, onClose }: { row: any | null; onClose: () =>
   const row = (id && board.find((r: any) => r.id === id)) || initial;
   const ops = useQuery({ queryKey: ["ops", id], queryFn: async () => (await getOrderOperations(id)).data, enabled: !!id });
   const outputs = useQuery({ queryKey: ["outputs", id], queryFn: async () => (await getOrderOutputs(id)).data, enabled: !!id });
-  const cost = useQuery({ queryKey: ["cost", id], queryFn: async () => (await getOrderCosting(id)).data, enabled: !!id });
+  const cost = useQuery({
+    queryKey: ["cost", id], queryFn: async () => (await getOrderCosting(id)).data, enabled: !!id,
+    refetchInterval: initial && RUNNING.includes(initial.status) ? 10000 : false,
+  });
   const actions = useShopFloorActions();
   const qc = useQueryClient();
   const [reporting, setReporting] = useState<any | null>(null);
@@ -820,6 +859,12 @@ function OrderSheet({ row: initial, onClose }: { row: any | null; onClose: () =>
             </div>
           </Section>
         )}
+
+        {/* Running cost of the order */}
+        <Section title="Production cost" right={RUNNING.includes(row.status) ? <span className="flex items-center gap-1 text-[11px] text-emerald-600"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />Live</span> : undefined}>
+          {cost.data ? <LiveCostTracker cost={cost.data} running={RUNNING.includes(row.status)} />
+            : <p className="text-xs text-muted-foreground">{cost.isError ? "Cost could not be loaded." : "Loading cost…"}</p>}
+        </Section>
 
         {/* Documents, cost, history */}
         <Section title="Documents & cost">

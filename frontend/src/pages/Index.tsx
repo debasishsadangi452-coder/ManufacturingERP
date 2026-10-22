@@ -9,6 +9,7 @@ import { RecentOrders } from "@/components/dashboard/RecentOrders";
 import { InventoryTable } from "@/components/dashboard/InventoryTable";
 import { OeeBreakdown } from "@/components/dashboard/OeeBreakdown";
 import { RecentActivity } from "@/components/dashboard/RecentActivity";
+import { SalesOrderProfit } from "@/components/dashboard/SalesOrderProfit";
 import { getItems, getProductionOrders, getStock, getNotifications } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { format } from "date-fns";
@@ -112,6 +113,8 @@ const Index = () => {
 
         {/* Sales against production cost (cost figures are for management roles) */}
         {["admin", "finance", "sales", "production"].includes(user?.role || "") && <SalesCostChart />}
+
+        {user?.role === "admin" && <SalesOrderProfit />}
 
         {/* Inventory table + Recent Orders */}
         <div className="grid gap-6 lg:grid-cols-3">

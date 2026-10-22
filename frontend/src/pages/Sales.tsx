@@ -40,6 +40,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Progress } from '@/components/ui/progress';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { QuotationsTab } from '@/components/sales/QuotationsTab';
+import { OrderHandoffDialog, type HandoffKind } from '@/components/sales/OrderHandoffDialog';
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -54,6 +56,7 @@ import {
   markOrderReadyForProduction,
   createSalesOrderProductionPlan,
   partialFulfillOrder,
+  closeSalesOrder,
   updateSalesShipment,
   getInvoices,
   generateInvoice,
@@ -163,7 +166,7 @@ const Sales = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<'inventory' | 'orders' | 'billing' | 'crm' | 'logistics' | 'pricing'>('inventory');
+  const [activeTab, setActiveTab] = useState<'inventory' | 'orders' | 'billing' | 'crm' | 'logistics' | 'pricing' | 'quotations'>('inventory');
   // Price List: inline selling-price editing (itemId -> draft value)
   const [editingPrice, setEditingPrice] = useState<Record<number, string>>({});
   const [showCreateOrder, setShowCreateOrder] = useState(false);
@@ -176,6 +179,8 @@ const Sales = () => {
   // Optional additions to the order book: split delivery / production, discounts & tax, summary invoices.
   const [splitDeliveryOrder, setSplitDeliveryOrder] = useState<SalesOrderBookRow | null>(null);
   const [splitProductionOrder, setSplitProductionOrder] = useState<SalesOrderBookRow | null>(null);
+  // Full-or-partial choice shown when sending an order to production or delivery.
+  const [handoff, setHandoff] = useState<{ order: SalesOrderBookRow; kind: HandoffKind } | null>(null);
   const [adjustments, setAdjustments] = useState<OrderAdjustmentsValue>(emptyAdjustments);
   const [selectedInvoices, setSelectedInvoices] = useState<number[]>([]);
   const [payment, setPayment] = useState({ amount: "", method: "bank_transfer", reference: "" });
@@ -366,6 +371,15 @@ const Sales = () => {
 
   const [planningOrderId, setPlanningOrderId] = useState<number | null>(null);
 
+  const closeOrderMutation = useMutation({
+    mutationFn: (id: number) => closeSalesOrder(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['sales-orders'] });
+      toast.success("Order closed", { description: "What was delivered stands; the undelivered balance is dropped. You can now invoice the delivered part." });
+    },
+    onError: (e: any) => toast.error("Could not close order", { description: e?.response?.data?.error || e.message }),
+  });
+
   const createPlanMutation = useMutation({
     mutationFn: (id: number) => createSalesOrderProductionPlan(id),
     onMutate: (id: number) => { setPlanningOrderId(id); },
@@ -534,6 +548,7 @@ const Sales = () => {
            <div className="flex flex-wrap items-center gap-2 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl">
               {[
                 { id: 'inventory', label: 'Approved Stock', icon: Package },
+                { id: 'quotations', label: 'Quotations', icon: FileText },
                 { id: 'orders', label: 'Sales Orders', icon: ShoppingCart },
                 { id: 'billing', label: 'Invoices', icon: CreditCard },
                 { id: 'logistics', label: 'Market Logistics', icon: Truck },
@@ -627,6 +642,12 @@ const Sales = () => {
                    </div>
                 </Card>
               ))}
+            </motion.div>
+          )}
+
+          {activeTab === 'quotations' && (
+            <motion.div key="quotations" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+              <QuotationsTab search={searchQuery} />
             </motion.div>
           )}
 
@@ -816,35 +837,48 @@ const Sales = () => {
                                   {["pending", "pending_approval", "draft"].includes(o.status) && (
                                     <Button size="sm" variant="outline" className="h-8 text-xs" disabled={confirmOrderMutation.isPending} onClick={() => confirmOrderMutation.mutate(o.id)}>Confirm</Button>
                                   )}
-                                  {o.status === "confirmed" && !o.production_plans.length && (
-                                    <Button size="sm" variant="outline" className="h-8 text-xs" disabled={planningOrderId === o.id} onClick={() => createPlanMutation.mutate(o.id)}
-                                      title="Send this order to the production team for planning">
-                                      {planningOrderId === o.id ? "Sending…" : "Send to Production"}
-                                    </Button>
-                                  )}
-                                  {o.status === "confirmed" && o.production_plans.length > 0 && (
-                                    <span className="inline-flex h-8 items-center rounded-md bg-emerald-50 px-2 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                                      Sent to Production
-                                    </span>
-                                  )}
-                                  {["pending", "confirmed", "shipped"].includes(o.status) && o.fulfillment.some((l: any) => l.remaining > 0) && (
-                                    <Button size="sm" variant="outline" className="h-8 text-xs" title="Deliver part of this order from stock"
-                                      onClick={() => setSplitDeliveryOrder(o)}>Split delivery</Button>
-                                  )}
-                                  {["confirmed", "pending", "shipped"].includes(o.status) && (
-                                    <Button size="sm" variant="outline" className="h-8 text-xs" title="Plan production as several runs"
-                                      onClick={() => setSplitProductionOrder(o)}>Split production</Button>
-                                  )}
-                                  {o.status === "pending" && (
-                                    <Button size="sm" className="h-8 text-xs" disabled={fulfillingOrderId === o.id} onClick={() => initializeDeliveryMutation.mutate(o.id)}>
-                                      {fulfillingOrderId === o.id ? "Processing…" : "Initialize delivery"}
-                                    </Button>
-                                  )}
-                                  {o.status === "confirmed" && (
-                                    <Button size="sm" className="h-8 text-xs" disabled={fulfillingOrderId === o.id} onClick={() => fulfillOrderMutation.mutate(o.id)}>
-                                      {fulfillingOrderId === o.id ? "Shipping…" : "Ship"}
-                                    </Button>
-                                  )}
+                                  {(() => {
+                                    const lines: any[] = o.fulfillment || [];
+                                    const plannedFor = (itemId: number) => (o.production_plans || [])
+                                      .filter((p: any) => p.item_id === itemId && p.status !== "cancelled")
+                                      .reduce((s: number, p: any) => s + Number(p.planned_quantity || 0), 0);
+                                    const unplanned = lines.reduce((s: number, l: any) => {
+                                      const itemId = o.items?.find((i: any) => i.id === l.order_item_id)?.item;
+                                      return s + Math.max(l.ordered - l.dispatched - plannedFor(itemId), 0);
+                                    }, 0);
+                                    const pendingDelivery = lines.some((l: any) => l.ordered - l.dispatched > 1e-6);
+                                    const partlyDelivered = lines.some((l: any) => l.dispatched > 1e-6) && pendingDelivery;
+                                    return (
+                                      <>
+                                        {o.status === "confirmed" && unplanned > 0 && (
+                                          <Button size="sm" variant="outline" className="h-8 text-xs" disabled={planningOrderId === o.id}
+                                            onClick={() => setHandoff({ order: o, kind: "production" })}
+                                            title="Send this order to the production team — in full or in part">
+                                            {planningOrderId === o.id ? "Sending…" : o.production_plans.length > 0 ? "Partially sent to Production" : "Send to Production"}
+                                          </Button>
+                                        )}
+                                        {o.status === "confirmed" && unplanned <= 0 && o.production_plans.length > 0 && (
+                                          <span className="inline-flex h-8 items-center rounded-md bg-emerald-50 px-2 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                            Sent to Production
+                                          </span>
+                                        )}
+                                        {["pending", "confirmed", "shipped"].includes(o.status) && pendingDelivery && (
+                                          <Button size="sm" className="h-8 text-xs" disabled={fulfillingOrderId === o.id}
+                                            onClick={() => setHandoff({ order: o, kind: "delivery" })}
+                                            title={partlyDelivered ? "Part of this order has been delivered — deliver the rest" : "Send this order to delivery — in full or in part"}>
+                                            {fulfillingOrderId === o.id ? "Processing…" : partlyDelivered ? "Partially delivered" : "Send to Delivery"}
+                                          </Button>
+                                        )}
+                                        {["pending", "confirmed", "shipped"].includes(o.status) && partlyDelivered && (
+                                          <Button size="sm" variant="outline" className="h-8 text-xs" disabled={closeOrderMutation.isPending}
+                                            title="Stop here: keep what was delivered and drop the rest of the order"
+                                            onClick={() => { if (window.confirm(`Close SO-${o.id}? The undelivered balance will be dropped and cannot be delivered later.`)) closeOrderMutation.mutate(o.id); }}>
+                                            Close order
+                                          </Button>
+                                        )}
+                                      </>
+                                    );
+                                  })()}
                                   {o.status === "delivered" && (() => {
                                     const invoice = invoices.find((entry: any) => entry.sales_order === o.id && entry.status !== "cancelled");
                                     return invoice ? (
@@ -923,7 +957,7 @@ const Sales = () => {
                                     </div>
                                   )}
                                   <OrderFulfilmentPanel order={o} invoices={invoices}
-                                    onSplitDelivery={() => setSplitDeliveryOrder(o)} onSplitProduction={() => setSplitProductionOrder(o)} />
+                                  />
                                   <OrderDocumentsPanel order={o} invoices={invoices} />
                                   <div className="mt-4 flex justify-end border-t border-border pt-3">
                                     <Link to={`/order-trace?type=sales_order&value=${o.id}`} className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90">
@@ -1486,6 +1520,26 @@ const Sales = () => {
          )}
       </AnimatePresence>
 
+      {handoff && (
+        <OrderHandoffDialog
+          order={handoff.order}
+          kind={handoff.kind}
+          onClose={() => setHandoff(null)}
+          onFull={() => {
+            const { order, kind } = handoff;
+            setHandoff(null);
+            if (kind === "production") createPlanMutation.mutate(order.id);
+            else if (order.status === "pending") initializeDeliveryMutation.mutate(order.id);
+            else fulfillOrderMutation.mutate(order.id);
+          }}
+          onPartial={() => {
+            const { order, kind } = handoff;
+            setHandoff(null);
+            if (kind === "production") setSplitProductionOrder(order);
+            else setSplitDeliveryOrder(order);
+          }}
+        />
+      )}
       {splitDeliveryOrder && (
         <SplitDeliveryDialog order={splitDeliveryOrder} open onClose={() => setSplitDeliveryOrder(null)} />
       )}

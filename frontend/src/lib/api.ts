@@ -2700,3 +2700,7 @@ export const getApprovalAuditHistory = (document_type?: string, document_id?: st
 
 export const getApprovalSummaryMetrics = () =>
   api.get<ApprovalSummaryMetrics>('/api/accounting/approval-workflow/summary/');
+
+export const getItemHistory = (itemId: number) => api.get(`/api/inventory/items/${itemId}/history/`);
+export const closeSalesOrder = (id: number) => api.post(`/api/sales/sales-orders/${id}/close_order/`);
+export const getSalesProfitSummary = () => api.get('/api/sales/sales-orders/profit_summary/');
