@@ -134,6 +134,50 @@ export const transferDeleteWarehouse = (id: number, destinationId: number) =>
 export const procureRequest = (id: number) => api.post(`/api/inventory/requests/${id}/procure/`);
 
 // QuickBooks Onboarding
+export const getAccountingMode = () => api.get('/api/indian-accounting/mode/');
+export const setAccountingMode = (data: { mode: 'standard' | 'indian'; state_code?: string; gstin?: string; pan?: string }) =>
+  api.post('/api/indian-accounting/mode/', data);
+export const getIndianReport = (name: string, params: Record<string, string> = {}) =>
+  api.get(`/api/indian-accounting/reports/${name}/`, { params });
+export const getPostingEvents = () => api.get('/api/indian-accounting/posting-events/');
+export const retryPostingEvent = (id: number) => api.post(`/api/indian-accounting/posting-events/${id}/retry/`);
+export const updateIndianLedger = (id: number, data: { state_code?: string; gstin?: string }) =>
+  api.patch(`/api/indian-accounting/ledgers/${id}/`, data);
+export const getIndianTaxCodes = () => api.get('/api/indian-accounting/tax-codes/');
+export const setBillTax = (data: { bill: number; tax_code: number; taxable_value: string; supplier_state: string; itc_eligible?: boolean }) =>
+  api.post('/api/indian-accounting/bill-tax/', data);
+export const allocateIndianPayment = (data: { payment: number; invoice: number; amount: string }) =>
+  api.post('/api/indian-accounting/allocations/', data);
+export const releaseIndianAllocation = (id: number, reason: string) =>
+  api.post(`/api/indian-accounting/allocations/${id}/release/`, { reason });
+export const getIndianAllocations = (params: Record<string, string> = {}) =>
+  api.get('/api/indian-accounting/allocations/', { params });
+export const getIndianSettings = () => api.get('/api/indian-accounting/settings/');
+export const updateIndianSettings = (data: { cogs_on?: string; require_bill_gst?: boolean; costing_method?: string }) =>
+  api.patch('/api/indian-accounting/settings/', data);
+export const createIndianNote = (data: { against: number; taxable_value: string; voucher_date: string; reason: string }) =>
+  api.post('/api/indian-accounting/notes/', data);
+export const getIndianPeriods = () => api.get('/api/indian-accounting/periods/');
+export const indianPeriodAction = (kind: 'period' | 'year', id: number, action: string, reason = '') =>
+  api.post(`/api/indian-accounting/periods/${kind}/${id}/${action}/`, { reason });
+export const getImportBatch = (kind: string) => api.get(`/api/indian-accounting/import/${kind}/`);
+export const previewImport = (kind: string, file: File) => {
+  const fd = new FormData();
+  fd.append('file', file);
+  return api.post(`/api/indian-accounting/import/${kind}/`, fd);
+};
+export const commitImport = (kind: string, id: number) => api.post(`/api/indian-accounting/import/${kind}/${id}/commit/`);
+export const downloadIndianImportTemplate = (kind: string) =>
+  api.get(`/api/indian-accounting/import/${kind}/`, { params: { template: 1 }, responseType: 'blob' });
+export const getVoucherDetail = (id: number) => api.get(`/api/indian-accounting/vouchers/${id}/detail/`);
+export const getIndianStock = () => api.get('/api/indian-accounting/stock/');
+export const getIndianLedgers = () => api.get('/api/indian-accounting/ledgers/');
+export const createIndianVoucher = (data: any) => api.post('/api/indian-accounting/vouchers/', data);
+export const createIndianInvoice = (kind: 'sales' | 'purchase', data: any) =>
+  api.post(`/api/indian-accounting/invoices/${kind}/`, data);
+export const indianVoucherAction = (id: number, action: string, data: any = {}) =>
+  api.post(`/api/indian-accounting/vouchers/${id}/${action}/`, data);
+
 export const getOnboardingStatus = () => api.get('/api/inventory/onboarding/status/');
 export const getItemsToClassify = () => api.get('/api/inventory/onboarding/items_to_classify/');
 export const acknowledgeDisclaimer = () => api.post('/api/inventory/onboarding/acknowledge_disclaimer/');

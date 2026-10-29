@@ -43,7 +43,7 @@ import Fulfilment from "./pages/Fulfilment";
 import OrderTrace from "./pages/OrderTrace";
 import Executive from "./pages/Executive";
 import Operations from "./pages/Operations";
-import Accounting from "./pages/Accounting";
+import Accounting from "./pages/AccountingRouter";
 import AIReports from "./pages/AIReports";
 import SuperAdmin from "./pages/SuperAdmin";
 import NdaGate from "./pages/NdaGate";

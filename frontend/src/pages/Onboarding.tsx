@@ -12,6 +12,8 @@ import {
   connectQuickBooks,
   syncQuickBooks,
   getOnboardingStatus,
+  getAccountingMode,
+  setAccountingMode,
 } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSubscription } from "@/contexts/SubscriptionContext";
@@ -98,6 +100,22 @@ export default function Onboarding() {
     role: "production",
   });
   const [addingMember, setAddingMember] = useState(false);
+
+  // Accounting system choice (locked once chosen)
+  const [acctMode, setAcctMode] = useState<"standard" | "indian" | null>(null);
+  const [acctLocked, setAcctLocked] = useState(false);
+  const [stateCode, setStateCode] = useState("");
+  const [gstin, setGstin] = useState("");
+  useEffect(() => {
+    getAccountingMode()
+      .then((r) => {
+        if (r.data?.chosen) {
+          setAcctMode(r.data.mode);
+          setAcctLocked(true);
+        }
+      })
+      .catch(() => undefined);
+  }, []);
   const [finishing, setFinishing] = useState(false);
 
   // QuickBooks (development/sandbox account) integration state
@@ -245,8 +263,23 @@ export default function Onboarding() {
   };
 
   const handleFinish = async () => {
+    if (!acctMode) {
+      toast.error("Choose an accounting system to continue");
+      return;
+    }
+    if (!acctLocked && acctMode === "indian" && !/^\d{1,2}$/.test(stateCode.trim())) {
+      toast.error("Enter your GST state code (e.g. 27 for Maharashtra)");
+      return;
+    }
     setFinishing(true);
     try {
+      if (!acctLocked) {
+        await setAccountingMode({
+          mode: acctMode,
+          ...(acctMode === "indian" ? { state_code: stateCode.trim(), gstin: gstin.trim().toUpperCase() } : {}),
+        });
+        setAcctLocked(true);
+      }
       await completeOnboarding();
       await refresh();
       toast.success("Company setup complete. Welcome to VGT ERP AI!");
@@ -582,6 +615,46 @@ export default function Onboarding() {
                   )}
                 </div>
               </div>
+            </div>
+
+            <div className="mx-auto mt-8 max-w-3xl rounded-lg border bg-card p-5">
+              <h3 className="text-sm font-semibold">Accounting system</h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {acctLocked
+                  ? "Your accounting system has been chosen and cannot be changed."
+                  : "Choose how your company keeps its books. This cannot be changed later."}
+              </p>
+              <div className="mt-3 grid gap-3 md:grid-cols-2">
+                {([
+                  ["standard", "Existing accounting system", "The current chart of accounts, journals and reports."],
+                  ["indian", "Indian accounting system", "Tally-style groups & ledgers, vouchers, GST (CGST/SGST/IGST), INR, April–March year."],
+                ] as const).map(([id, title, desc]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    disabled={acctLocked}
+                    onClick={() => setAcctMode(id)}
+                    className={`rounded-lg border-2 p-4 text-left transition-all disabled:cursor-not-allowed ${
+                      acctMode === id ? "border-primary shadow-sm" : "border-border hover:border-primary/40"
+                    } ${acctLocked && acctMode !== id ? "opacity-40" : ""}`}
+                  >
+                    <p className="text-sm font-medium">{title}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{desc}</p>
+                  </button>
+                ))}
+              </div>
+              {acctMode === "indian" && !acctLocked && (
+                <div className="mt-3 grid gap-3 md:grid-cols-2">
+                  <div>
+                    <Label htmlFor="acct-state">GST state code *</Label>
+                    <Input id="acct-state" value={stateCode} maxLength={2} placeholder="27" onChange={(e) => setStateCode(e.target.value)} />
+                  </div>
+                  <div>
+                    <Label htmlFor="acct-gstin">GSTIN (optional)</Label>
+                    <Input id="acct-gstin" value={gstin} maxLength={15} onChange={(e) => setGstin(e.target.value)} />
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="mt-8 flex items-center justify-center gap-3">
