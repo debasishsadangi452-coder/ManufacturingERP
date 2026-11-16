@@ -16,6 +16,7 @@ import {
   MinusCircle,
   Info,
   ChevronDown,
+  Send,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -59,6 +60,9 @@ import {
   confirmVendorMapping,
   getVendors,
   syncQuickBooks,
+  pushAllToQuickBooks,
+  getQuickBooksOverview,
+  type QuickBooksPushType,
 } from "@/lib/api";
 
 // Shared metadata for the three item classifications — drives the explainer
@@ -223,6 +227,47 @@ export default function QuickBooksOnboarding() {
       ),
   });
  
+  // Send ERP records to QuickBooks. The server runs this in the background, so
+  // watch the run until it finishes, then refresh the lists on screen.
+  const [sendingRun, setSendingRun] = useState<{ id: number; label: string } | null>(null);
+  const sendMutation = useMutation({
+    mutationFn: ({ types }: { types?: QuickBooksPushType[]; label: string }) => pushAllToQuickBooks(types),
+    onSuccess: (res, { label }) => {
+      setSendingRun({ id: res.data.id, label });
+      toast.info(`Sending ${label} to QuickBooks…`, { description: "This runs in the background." });
+    },
+    onError: (error: any) =>
+      toast.error(
+        "Could not send to QuickBooks: " +
+          (error?.response?.data?.detail || error.message || "Unknown error")
+      ),
+  });
+  const { data: sendProgress } = useQuery({
+    queryKey: ["qb-send-progress", sendingRun?.id],
+    queryFn: async () => (await getQuickBooksOverview()).data,
+    enabled: !!sendingRun,
+    refetchInterval: 3000,
+  });
+  useEffect(() => {
+    if (!sendingRun || !sendProgress) return;
+    const run = (sendProgress.recent_sync_runs || []).find((r: any) => r.id === sendingRun.id);
+    if (!run || run.status === "running") return;
+    if (run.status === "success") {
+      toast.success(
+        `Sent ${sendingRun.label} to QuickBooks: ${run.records_created} created, ${run.records_updated} updated`
+      );
+    } else {
+      toast.error(`Sending ${sendingRun.label} finished with problems`, {
+        description: run.error_message || "See Accounting > QuickBooks for the records that were not sent.",
+      });
+    }
+    setSendingRun(null);
+    queryClient.invalidateQueries({ queryKey: ["customers"] });
+    queryClient.invalidateQueries({ queryKey: ["vendors"] });
+    queryClient.invalidateQueries({ queryKey: ["items"] });
+  }, [sendProgress, sendingRun, queryClient]);
+  const sending = sendMutation.isPending || !!sendingRun;
+
   // Optional one-time backfill of existing QuickBooks orders. Sales orders
   // arrive as Estimates and purchase orders as PurchaseOrders, so this runs
   // both pulls and reports the combined totals.
@@ -1124,26 +1169,42 @@ export default function QuickBooksOnboarding() {
                         record before they can be invoiced through this integration.
                       </p>
                     </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="gap-2 shrink-0"
-                      disabled={pullDataMutation.isPending}
-                      onClick={() => pullDataMutation.mutate("customers")}
-                    >
-                      <RefreshCw
-                        className={`h-4 w-4 ${pullDataMutation.isPending ? "animate-spin" : ""}`}
-                      />
-                      {pullDataMutation.isPending ? "Pulling..." : "Pull customers from QuickBooks"}
-                    </Button>
+                    <div className="flex shrink-0 flex-col items-end gap-2">
+                      <Button
+                        size="sm"
+                        className="gap-2"
+                        disabled={sending || customers.every((c: any) => !!c.quickbooks_id)}
+                        onClick={() => sendMutation.mutate({ types: ["customer"], label: "customers" })}
+                      >
+                        <Send className={`h-4 w-4 ${sending ? "animate-pulse" : ""}`} />
+                        {sending
+                          ? "Sending..."
+                          : customers.some((c: any) => !c.quickbooks_id)
+                            ? `Send all customers to QuickBooks (${customers.filter((c: any) => !c.quickbooks_id).length})`
+                            : "All customers sent"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="gap-2"
+                        disabled={pullDataMutation.isPending}
+                        onClick={() => pullDataMutation.mutate("customers")}
+                      >
+                        <RefreshCw
+                          className={`h-4 w-4 ${pullDataMutation.isPending ? "animate-spin" : ""}`}
+                        />
+                        {pullDataMutation.isPending ? "Pulling..." : "Pull customers from QuickBooks"}
+                      </Button>
+                    </div>
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded p-3">
                     <p className="text-sm text-amber-800 dark:text-amber-200">
                       <strong>Note:</strong> Customers not linked to QuickBooks cannot be invoiced
-                      through this integration. Link or create a QuickBooks customer record before
-                      selling to them.
+                      through this integration. Pull the matching customer from QuickBooks, or use
+                      “Send all customers to QuickBooks” to create them there, before selling to
+                      them.
                     </p>
                   </div>
 
@@ -1364,18 +1425,33 @@ export default function QuickBooksOnboarding() {
                         before they can be billed through this integration.
                       </p>
                     </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="gap-2 shrink-0"
-                      disabled={pullDataMutation.isPending}
-                      onClick={() => pullDataMutation.mutate("vendors")}
-                    >
-                      <RefreshCw
-                        className={`h-4 w-4 ${pullDataMutation.isPending ? "animate-spin" : ""}`}
-                      />
-                      {pullDataMutation.isPending ? "Pulling..." : "Pull vendors from QuickBooks"}
-                    </Button>
+                    <div className="flex shrink-0 flex-col items-end gap-2">
+                      <Button
+                        size="sm"
+                        className="gap-2"
+                        disabled={sending || vendors.every((v: any) => !!v.quickbooks_id)}
+                        onClick={() => sendMutation.mutate({ types: ["vendor"], label: "vendors" })}
+                      >
+                        <Send className={`h-4 w-4 ${sending ? "animate-pulse" : ""}`} />
+                        {sending
+                          ? "Sending..."
+                          : vendors.some((v: any) => !v.quickbooks_id)
+                            ? `Send all vendors to QuickBooks (${vendors.filter((v: any) => !v.quickbooks_id).length})`
+                            : "All vendors sent"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="gap-2"
+                        disabled={pullDataMutation.isPending}
+                        onClick={() => pullDataMutation.mutate("vendors")}
+                      >
+                        <RefreshCw
+                          className={`h-4 w-4 ${pullDataMutation.isPending ? "animate-spin" : ""}`}
+                        />
+                        {pullDataMutation.isPending ? "Pulling..." : "Pull vendors from QuickBooks"}
+                      </Button>
+                    </div>
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -1636,6 +1712,23 @@ export default function QuickBooksOnboarding() {
               <p className="text-muted-foreground mb-8">
                 Your inventory has been configured. You can now use the ERP system fully.
               </p>
+              <div className="mx-auto mb-8 flex max-w-md flex-col items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="lg"
+                  className="gap-2"
+                  disabled={sending}
+                  onClick={() => sendMutation.mutate({ label: "everything" })}
+                >
+                  <Send className={`h-5 w-5 ${sending ? "animate-pulse" : ""}`} />
+                  {sending ? "Sending..." : "Send everything to QuickBooks"}
+                </Button>
+                <p className="text-xs text-muted-foreground">
+                  Sends customers, vendors, items, orders, invoices, bills, payments and journal
+                  entries that are not in QuickBooks yet. It runs in the background; progress and
+                  anything that could not be sent show in Accounting &gt; QuickBooks.
+                </p>
+              </div>
               <Button
                 className="bg-primary hover:bg-primary/90"
                 size="lg"

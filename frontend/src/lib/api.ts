@@ -484,7 +484,10 @@ export const syncQuickBooks = (sync_type: 'all' | 'company' | 'customers' | 'ven
     api.post('/api/quickbooks/sync/', background ? { sync_type, background: true } : { sync_type });
 // Level 1 push: mirror ERP records into QuickBooks. Runs in the background on the
 // server (returns 202 with the sync run); progress shows in the sync history.
-export const pushAllToQuickBooks = () => api.post('/api/quickbooks/push-all/');
+// Pass entity types (e.g. ['customer']) to send only those; omit to send everything.
+export type QuickBooksPushType = 'customer' | 'vendor' | 'item' | 'sales_order' | 'purchase_order' | 'invoice' | 'bill' | 'payment' | 'bill_payment' | 'journal_entry';
+export const pushAllToQuickBooks = (entityTypes?: QuickBooksPushType[]) =>
+    api.post('/api/quickbooks/push-all/', entityTypes ? { entity_types: entityTypes } : {});
 // Accounting > QuickBooks tab (QuickBooks is the main set of books)
 export const getQuickBooksOverview = () => api.get('/api/quickbooks/overview/');
 export const getQuickBooksAccounts = () => api.get('/api/quickbooks/accounts/');
