@@ -30,12 +30,21 @@ if [ "${#PASSWORD}" -lt 10 ]; then
     exit 1
 fi
 
+print_logins() {
+    echo "   Login IDs (all share one password):"
+    python manage.py shell -c "from accounts.models import User
+for u in User.objects.filter(company__slug='biosole').order_by('id'):
+    print(f'     {u.role:<11} {u.username}')" | grep "^     "
+}
+
 echo ">> 1/3 Applying database migrations..."
 python manage.py migrate --noinput
 
 echo ">> 2/3 Checking for an existing Bio_Sole company..."
 if python manage.py shell -c "import sys; from accounts.models import Company; sys.exit(0 if Company.objects.filter(slug='biosole').exists() else 3)" >/dev/null 2>&1; then
     echo ">> Bio_Sole already exists. Nothing was changed."
+    print_logins
+    echo "   The password is the one printed when it was first created."
     exit 0
 fi
 
@@ -46,7 +55,7 @@ python manage.py seed_biosole_demo --password "$PASSWORD"
 echo
 echo "============================================================"
 echo " Bio_Sole demo is ready"
-echo "   Login    : admin@biosole"
+print_logins
 echo "   Password : $PASSWORD"
 echo " Save this password now: it is not stored anywhere readable."
 echo "============================================================"
