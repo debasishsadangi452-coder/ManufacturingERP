@@ -10,7 +10,7 @@ settings in the Vercel Dashboard:
   named `brewmaster-ui` in this repo — the app lives in `frontend/`, and  the
   root `vercel.json` already does `cd frontend` for you. Setting xcvRoot Directory
   to `frontend` *and* keeping the root `vercel.json`'s `cd frontend` step would
-  make the build look for `frontend/frontend` and fail, so don't do both.
+  make the build look for `frontend/frontend` and fail, so don't do both.wt
 - **Build Command / Output Directory / Install Comma nd**: lefffave these on
   "Override" using whatever `vercel.json` specifies — it already sets
   `buildCommand`, `installCommand`, and `outputDirectory: frontend/dist`.
