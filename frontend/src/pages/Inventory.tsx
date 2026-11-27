@@ -54,7 +54,7 @@ import {
   getSalesOrders, getRecipes, markOrderReadyForProduction, fulfillOrder,
   getAvailableInventory, getInventoryRequests, getProductionLines,
   transferStock, transferDeleteWarehouse, deleteWarehouse, procureRequest,
-  getItemHistory, getBOMs, createBOM, addBOMLine, removeBOMLine, explodeBOM,
+  getItemHistory, getBOMs, createBOM, addBOMLine, removeBOMLine, explodeBOM, updateItem,
 } from "@/lib/api";
 import api from "@/lib/api";
 import { OperationsPanel } from "./Operations";
@@ -135,6 +135,16 @@ const statusConfig = {
 // Semi-Finished goods are stored as "intermediate"; "semi_finished" is a legacy
 // alias for the same category. Treat both as semi-finished everywhere.
 const isSemiFinishedCat = (cat?: string) => cat === "intermediate" || cat === "semi_finished";
+
+// Item types in the order they are offered; "intermediate" is the stored value for Semi-Finished.
+const ITEM_TYPES: { value: string; label: string }[] = [
+  { value: "raw_material", label: "Raw Material" },
+  { value: "packaging", label: "Packaging / Other Material" },
+  { value: "intermediate", label: "Semi-Finished" },
+  { value: "finished_good", label: "Finished Good" },
+];
+const itemTypeLabel = (cat?: string) =>
+  ITEM_TYPES.find((t) => t.value === (isSemiFinishedCat(cat) ? "intermediate" : cat))?.label ?? String(cat ?? "").replace("_", " ");
 
 export default function Inventory() {
   const queryClient = useQueryClient();
@@ -257,6 +267,23 @@ export default function Inventory() {
     onError: () => {
       toast.error("Failed to add item", { description: "Please check the details and try again." });
     }
+  });
+
+  // Change what an existing item is (for example make an imported item Semi-Finished).
+  const changeTypeMutation = useMutation({
+    mutationFn: ({ id, category }: { id: number; category: string }) => updateItem(id, { category }),
+    onSuccess: (_res, { category }) => {
+      queryClient.invalidateQueries({ queryKey: ['items'] });
+      queryClient.invalidateQueries({ queryKey: ['stock'] });
+      queryClient.invalidateQueries({ queryKey: ['boms'] });
+      toast.success("Item type updated", { description: `Now ${itemTypeLabel(category)}.` });
+    },
+    onError: (err: any) => {
+      const detail = err?.response?.data?.category ?? err?.response?.data?.detail;
+      toast.error("Could not change the type", {
+        description: Array.isArray(detail) ? detail.join(" ") : String(detail ?? "Please try again."),
+      });
+    },
   });
 
   const addWarehouseMutation = useMutation({
@@ -726,8 +753,18 @@ export default function Inventory() {
                               </td>
                               <td className="px-6 py-5">
                                 <Badge variant="glass" className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-none font-bold text-[9px] uppercase tracking-wider">
-                                  {item.category.replace('_', ' ')}
+                                  {itemTypeLabel(item.category)}
                                 </Badge>
+                                <select
+                                  aria-label={`Change type of ${item.name}`}
+                                  title="Change what this item is"
+                                  value={isSemiFinishedCat(item.category) ? "intermediate" : item.category}
+                                  disabled={changeTypeMutation.isPending}
+                                  onChange={(e) => changeTypeMutation.mutate({ id: item.id, category: e.target.value })}
+                                  className="mt-1 block h-6 max-w-[11rem] rounded border border-border bg-background px-1 text-[10px] font-semibold uppercase text-slate-500"
+                                >
+                                  {ITEM_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                                </select>
                                 <div className="mt-1 text-[9px] font-bold uppercase tracking-wider text-slate-400">
                                   {item.procurement_policy}
                                 </div>

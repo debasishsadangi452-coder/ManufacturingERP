@@ -17,6 +17,7 @@ import {
   Info,
   ChevronDown,
   Send,
+  Layers,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -65,7 +66,7 @@ import {
   type QuickBooksPushType,
 } from "@/lib/api";
 
-// Shared metadata for the three item classifications — drives the explainer
+// Shared metadata for the four item classifications — drives the explainer
 // cards, the bulk buttons, and the per-row pills so everything stays consistent.
 const CLASS_META = {
   raw_material: {
@@ -80,6 +81,18 @@ const CLASS_META = {
     soft: "bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800",
     accent: "border-l-blue-500",
     dot: "bg-blue-500",
+  },
+  intermediate: {
+    label: "Semi-Finished",
+    short: "Semi-finished",
+    Icon: Layers,
+    blurb: "Made by you from raw materials, then used to make another product.",
+    detail:
+      "Made in-house (for example a baked cookie or a drawn wire) and consumed by another product's Bill of Materials. It has its own BOM and is not bought or sold directly.",
+    solid: "bg-amber-600 hover:bg-amber-700 text-white border-amber-600",
+    soft: "bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800",
+    accent: "border-l-amber-500",
+    dot: "bg-amber-500",
   },
   finished_good: {
     label: "Finished Good",
@@ -107,7 +120,16 @@ const CLASS_META = {
   },
 } as const;
 
-const CLASS_ORDER = ["raw_material", "finished_good", "out_of_scope"] as const;
+const CLASS_ORDER = ["raw_material", "intermediate", "finished_good", "out_of_scope"] as const;
+
+// What an item is for the BOM screens. Items created in the ERP carry only a
+// category; items classified here also carry erp_classification. "semi_finished"
+// is the legacy spelling of "intermediate".
+const kindOf = (item: any): string => {
+  const kind = item?.erp_classification || item?.category;
+  return kind === "semi_finished" ? "intermediate" : kind;
+};
+const isSemiFinished = (kind?: string) => kind === "intermediate" || kind === "semi_finished";
 
 // The ordered onboarding phases (excluding the terminal "completed" screen).
 // Drives the Back / Skip footer so a user can navigate without being forced to
@@ -505,6 +527,7 @@ export default function QuickBooksOnboarding() {
   // Per-class live counts for the summary badges
   const classCounts = {
     raw_material: Object.values(classifications).filter((c) => c === "raw_material").length,
+    intermediate: Object.values(classifications).filter((c) => c === "intermediate").length,
     finished_good: Object.values(classifications).filter((c) => c === "finished_good").length,
     out_of_scope: Object.values(classifications).filter((c) => c === "out_of_scope").length,
   };
@@ -542,13 +565,13 @@ export default function QuickBooksOnboarding() {
   };
 
   // TA-04: Two-Level BOM Architecture
-  // Eligible BOM parents: finished_good and semi_finished (SFG BOM & FG BOM)
+  // Eligible BOM parents: finished goods and semi-finished items (SFG BOM & FG BOM)
   const finishedGoods = items.filter(
-    (i: any) => i.erp_classification === "finished_good" || i.erp_classification === "semi_finished"
+    (i: any) => kindOf(i) === "finished_good" || isSemiFinished(kindOf(i))
   );
-  // Eligible BOM components: raw_material (including packaging/other materials) and semi_finished
+  // Eligible BOM components: raw materials (including packaging/other materials) and semi-finished items
   const rawMaterials = items.filter(
-    (i: any) => i.erp_classification === "raw_material" || i.erp_classification === "semi_finished"
+    (i: any) => ["raw_material", "packaging"].includes(kindOf(i)) || isSemiFinished(kindOf(i))
   );
 
   if (onboardingLoading) {
@@ -717,7 +740,7 @@ export default function QuickBooksOnboarding() {
                       exit={{ height: 0, opacity: 0 }}
                       className="overflow-hidden"
                     >
-                      <div className="grid gap-3 px-6 pb-5 sm:grid-cols-3">
+                      <div className="grid gap-3 px-6 pb-5 sm:grid-cols-2 lg:grid-cols-4">
                         {CLASS_ORDER.map((cls) => {
                           const m = CLASS_META[cls];
                           return (
@@ -964,7 +987,7 @@ export default function QuickBooksOnboarding() {
                           <div className="flex items-center gap-2">
                             <h4 className="font-medium">{bom.finished_good_name}</h4>
                             <Badge variant="outline" className="text-[10px]">
-                              {bom.finished_good_category === "semi_finished" ? "SFG (Level 1)" : "FG (Level 2)"}
+                              {isSemiFinished(bom.finished_good_category) ? "SFG (Level 1)" : "FG (Level 2)"}
                             </Badge>
                           </div>
                           {bom.lines.length > 0 && (
@@ -984,7 +1007,7 @@ export default function QuickBooksOnboarding() {
                                 <span className="flex items-center gap-1.5">
                                   <span>{line.quantity}x {line.raw_material_name}</span>
                                   <Badge variant="outline" className="text-[9px] px-1 py-0">
-                                    {line.raw_material_category === "semi_finished" ? "SFG" : "RM/Pack"}
+                                    {isSemiFinished(line.raw_material_category) ? "SFG" : "RM/Pack"}
                                   </Badge>
                                 </span>
                                 <span className="text-muted-foreground">{line.unit}</span>
@@ -1039,7 +1062,7 @@ export default function QuickBooksOnboarding() {
                               )
                               .map((m: any) => (
                                 <SelectItem key={m.id} value={m.id.toString()}>
-                                  {m.name} {m.erp_classification === "semi_finished" ? "(SFG)" : "(RM/Pack)"}
+                                  {m.name} {isSemiFinished(kindOf(m)) ? "(SFG)" : "(RM/Pack)"}
                                 </SelectItem>
                               ))}
                           </SelectContent>
@@ -1109,7 +1132,7 @@ export default function QuickBooksOnboarding() {
                               .filter((fg: any) => !boms.some((b: any) => b.finished_good === fg.id))
                               .map((fg: any) => (
                                 <SelectItem key={fg.id} value={fg.id.toString()}>
-                                  {fg.name} ({fg.erp_classification === "semi_finished" ? "SFG - Level 1" : "FG - Level 2"})
+                                  {fg.name} ({isSemiFinished(kindOf(fg)) ? "SFG - Level 1" : "FG - Level 2"})
                                 </SelectItem>
                               ))}
                           </SelectContent>

@@ -40,6 +40,7 @@ import OrdersFromEmail from "./pages/OrdersFromEmail";
 import UnitSetup from "./pages/UnitSetup";
 import Traceability from "./pages/Traceability";
 import Fulfilment from "./pages/Fulfilment";
+import SerialsReturns from "./pages/SerialsReturns";
 import OrderTrace from "./pages/OrderTrace";
 import Executive from "./pages/Executive";
 import Operations from "./pages/Operations";
@@ -284,6 +285,7 @@ const AuthWrapper = () => {
         <Route path="/orders-from-email" element={<ProtectedRoute roles={["admin", "sales", "store"]}><OrdersFromEmail /></ProtectedRoute>} />
         <Route path="/unit-setup" element={<ProtectedRoute roles={["admin", "store", "production"]}><UnitSetup /></ProtectedRoute>} />
         <Route path="/traceability" element={<ProtectedRoute roles={["admin", "quality", "store", "production"]}><Traceability /></ProtectedRoute>} />
+        <Route path="/serials" element={<ProtectedRoute roles={["admin", "sales", "store", "quality", "production", "finance"]}><SerialsReturns /></ProtectedRoute>} />
         <Route path="/fulfilment" element={<ProtectedRoute roles={["admin", "sales", "store"]}><Fulfilment /></ProtectedRoute>} />
         <Route path="/order-trace" element={<ProtectedRoute roles={["admin", "sales", "store", "production", "quality", "finance"]}><OrderTrace /></ProtectedRoute>} />
         <Route path="/executive" element={<ProtectedRoute roles={["admin", "finance"]}><Executive /></ProtectedRoute>} />
