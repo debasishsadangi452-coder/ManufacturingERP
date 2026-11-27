@@ -15,6 +15,7 @@ from django.db.models import Q
 
 from accounting.models import JournalEntry
 from fulfillment.models import Dispatch, FGAllocation
+from hardware.services import replacements
 from inventory.models import Batch, InventoryRequest, LotConsumption
 from procurement.models import GoodsReceipt, PurchaseOrder
 from production.models import ProductionMaterialRequirement, ProductionOrder, ProductionPlan
@@ -76,6 +77,8 @@ def resolve(company, search_type, value):
                 (sos.add(root.sales_order) if root.sales_order_id else standalone.add(root))
             for sl in lot.shipped_on.select_related("shipment__sales_order"):
                 sos.add(sl.shipment.sales_order)
+            for r in replacements(replacement_serial__lot=lot):
+                sos.add(r.replacement_serial.sales_order)
     elif search_type == "dispatch":
         number = str(value).strip()
         sos |= {d.sales_order for d in Dispatch.objects.filter(company=company).filter(
@@ -264,6 +267,11 @@ def trace_sales_order(company, order):
     for sh in order.shipment_set.filter(dispatches__isnull=True):
         dispatch_recs.append(_rec("shipment", sh.id, f"Shipment #{sh.id} (direct)", sh.status,
                                   lots=[f"{x.quantity:g} of {x.lot.batch_number}" for x in sh.shipment_lots.select_related("lot")]))
+    for r in replacements(replacement_serial__sales_order=order):
+        unit = r.replacement_serial
+        dispatch_recs.append(_rec(
+            "lot", unit.lot_id, f"Warranty replacement {unit.serial} · {r.rma_number}", "replaced",
+            quantity=1, date=unit.shipped_on))
     invoices = list(order.invoices.all())
     invoice_recs = [
         _rec("invoice", i.id, f"INV-{i.id}", i.status, amount=float(i.total_amount),

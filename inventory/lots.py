@@ -141,6 +141,7 @@ def trace_backward(lot):
 def trace_forward(lot):
     """From a raw lot, return the finished lots it fed and the shipments those
     finished lots left on — the full downstream reach for a recall."""
+    from hardware.services import replacements
     from sales.models import ShipmentLot
 
     finished = []
@@ -154,6 +155,11 @@ def trace_forward(lot):
                 for sl in ShipmentLot.objects.filter(lot=fl).select_related(
                     "shipment", "shipment__sales_order", "shipment__sales_order__customer"
                 )
+            ]
+            shipments += [
+                {"shipment_id": None, "quantity": 1, "customer": r.customer.name,
+                 "replacement": f"{r.replacement_serial.serial} for {r.rma_number}"}
+                for r in replacements(replacement_serial__lot=fl)
             ]
             finished.append({
                 "production_order_id": po.id,

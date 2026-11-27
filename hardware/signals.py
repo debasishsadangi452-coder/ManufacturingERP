@@ -13,9 +13,14 @@ from . import services
 def serialise_lot(sender, instance, created, raw=False, **kwargs):
     if raw:
         return
-    # A finished lot off the line (not a QA split of an existing lot).
-    if created and instance.source == "produced" and instance.parent_id is None:
-        services.generate_serials(instance)
+    if created and instance.source == "produced":
+        order = instance.production_order
+        if instance.parent_id:  # QA split part of an existing lot off
+            services.split_serials(instance)
+        elif order and order.rework_source_lot_id:  # output of a rework order
+            services.move_reworked_serials(instance, order.rework_source_lot_id)
+        else:  # new units off the line
+            services.generate_serials(instance)
     elif not created and instance.qa_status in ("rejected", "scrapped"):
         instance.serials.filter(status="in_stock").update(status="scrapped")
 

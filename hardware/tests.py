@@ -8,9 +8,14 @@ from rest_framework.test import APITestCase
 
 from accounts.models import Company, User
 from hardware import documents
-from hardware.models import ReturnAuthorization, SerialNumber
-from inventory.models import BOM, Item, Stock
-from production.models import ProductionOrder
+from hardware.models import ReturnAuthorization, SerialNumber, SerialRule
+from insights.traceability import trace
+from inventory.lots import create_finished_lot, trace_forward
+from inventory.models import BOM, Batch, Item, LotConsumption, Stock
+from production.execution import create_rework_order
+from production.models import ProductionOrder, ProductionOutput
+from quality.models import QualityCheck
+from quality.services import decide
 from sales.models import Invoice, SalesOrder
 
 
@@ -99,6 +104,64 @@ class BioSoleDemoTests(APITestCase):
         self.assertEqual(done.replacement_serial.status, "shipped")
         self.assertEqual(done.replacement_serial.warranty_expires, done.serial.warranty_expires)
         self.assertEqual(self.on_hand("FG-BS-ENT-HD"), 249)
+
+    def test_replacement_is_traced_but_not_invoiced(self):
+        done = ReturnAuthorization.objects.get(status="replaced")
+        unit = done.replacement_serial
+        invoice = self.invoice("Apex Logistics Corp")
+        listed = documents.invoice_data(invoice)["lines"][0]["serials"]
+        self.assertEqual(len(listed), 250)
+        self.assertIn(done.serial.serial, listed)
+        self.assertNotIn(unit.serial, listed)
+
+        raw = LotConsumption.objects.filter(
+            production_order=unit.production_order, lot__isnull=False).first().lot
+        sent = [s for row in trace_forward(raw) for s in row["shipments"] if s.get("replacement")]
+        self.assertEqual([(s["customer"], s["quantity"]) for s in sent], [("Apex Logistics Corp", 1)])
+        chain = trace(self.company, "sales_order", unit.sales_order_id)["results"][0]
+        dispatch = next(s for s in chain["stages"] if s["key"] == "dispatch")
+        self.assertTrue(any(unit.serial in r["label"] for r in dispatch["records"]))
+
+    def produce(self, quantity):
+        """A new serialised lot of the charger, waiting for QA."""
+        item = self.item("FG-BS-CHGPAD")
+        SerialRule.objects.create(company=self.company, item=item, prefix="T-")
+        warehouse = Stock.objects.filter(item=item).first().warehouse
+        order = ProductionOrder.objects.filter(recipe__product=item).first() or \
+            ProductionOrder.objects.filter(recipe__product__company=self.company).first()
+        lot = create_finished_lot(item, warehouse, quantity, order, company=self.company)
+        check = QualityCheck.objects.create(
+            inspection_type="production", production_order=order, lot=lot, item=item, warehouse=warehouse,
+            output=ProductionOutput.objects.create(production_order=order, quantity=quantity, lot=lot),
+            received_quantity=quantity, status="pending")
+        return lot, check
+
+    def numbers(self, lot, status="in_stock"):
+        return [int(s[2:]) for s in
+                lot.serials.filter(status=status).order_by("serial").values_list("serial", flat=True)]
+
+    def test_partial_qa_rejection_moves_serials(self):
+        lot, check = self.produce(10)
+        decide(check, {"accepted_quantity": 6, "rejected_quantity": 3, "quarantined_quantity": 1}, self.admin)
+        self.assertEqual(self.numbers(lot), [1, 2, 3, 4, 5, 6])
+        self.assertEqual(self.numbers(Batch.objects.get(parent=lot, qa_status="rejected"), "scrapped"), [8, 9, 10])
+        self.assertEqual(self.numbers(Batch.objects.get(parent=lot, qa_status="quarantine")), [7])
+        self.assertEqual(SerialNumber.objects.filter(serial__startswith="T-").count(), 10)
+
+    def test_nothing_accepted_keeps_held_units_alive(self):
+        lot, check = self.produce(5)
+        decide(check, {"accepted_quantity": 0, "rejected_quantity": 3, "quarantined_quantity": 2}, self.admin)
+        self.assertEqual(len(self.numbers(lot, "scrapped")), 3)
+        self.assertEqual(len(self.numbers(Batch.objects.get(parent=lot, qa_status="quarantine"))), 2)
+
+    def test_rework_keeps_the_same_serials(self):
+        lot, check = self.produce(5)
+        decide(check, {"accepted_quantity": 3, "rework_quantity": 2}, self.admin)
+        held = Batch.objects.get(parent=lot, qa_status="rework")
+        order = create_rework_order(held, self.admin)
+        output = create_finished_lot(held.item, held.warehouse, 2, order, company=self.company)
+        self.assertEqual(self.numbers(output), [4, 5])
+        self.assertEqual(SerialNumber.objects.filter(serial__startswith="T-").count(), 5)
 
     def test_api(self):
         self.client.force_authenticate(self.admin)

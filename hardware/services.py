@@ -42,6 +42,36 @@ def generate_serials(lot):
     ])
 
 
+@transaction.atomic
+def split_serials(child):
+    """QA moved part of a lot into `child`: the same number of units follow it.
+
+    QA records quantities, not serial numbers, so the highest numbers still on
+    the parent lot are taken (shipping draws the lowest first)."""
+    serials = SerialNumber.objects.filter(
+        lot_id=child.parent_id, status__in=["in_stock", "scrapped"])
+    ids = list(serials.order_by("-serial").values_list("id", flat=True)[: int(round(child.quantity or 0))])
+    status = "scrapped" if child.qa_status in ("rejected", "scrapped") else "in_stock"
+    SerialNumber.objects.filter(id__in=ids).update(lot=child, status=status)
+
+
+@transaction.atomic
+def move_reworked_serials(lot, source_lot_id):
+    """Reworked units are the same physical units, so they keep their numbers."""
+    serials = SerialNumber.objects.filter(lot_id=source_lot_id, status="in_stock")
+    ids = list(serials.order_by("serial").values_list("id", flat=True)[: int(round(lot.quantity or 0))])
+    SerialNumber.objects.filter(id__in=ids).update(lot=lot)
+
+
+def replacements(**filters):
+    """Returns that sent out a replacement unit. A replacement leaves stock
+    without a shipment record, so traceability has to ask for it here."""
+    return (
+        ReturnAuthorization.objects.filter(replacement_serial__isnull=False, **filters)
+        .select_related("replacement_serial", "customer").order_by("id")
+    )
+
+
 def _ship(serials, order, day):
     for serial in serials:
         rule = getattr(serial.item, "serial_rule", None)

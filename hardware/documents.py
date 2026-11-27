@@ -66,7 +66,9 @@ def invoice_data(invoice, language=None):
             price = Decimal(str(fixed)) if fixed else (line.unit_price / rate).quantize(CENT, ROUND_HALF_UP)
         amount = (price * Decimal(str(line.quantity))).quantize(CENT, ROUND_HALF_UP)
         total += amount
-        serials = list(order.serials.filter(item=line.item).values_list("serial", flat=True)) if order else []
+        # Warranty replacements share the order but were never billed on it.
+        serials = list(order.serials.filter(item=line.item, replaces__isnull=True)
+                       .values_list("serial", flat=True)) if order else []
         lines.append({"name": line.item.name, "sku": line.item.sku, "quantity": line.quantity,
                       "unit_price": price, "amount": amount, "serials": serials})
     # Discounts and tax are held in USD on the invoice; convert the difference.
