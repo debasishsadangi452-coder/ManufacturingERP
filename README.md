@@ -8,7 +8,7 @@ FreshFizz is a state-of-the-art Enterprise Resource Planning (ERP) and Manufactu
 - **Quality Control**: Automated quality tests to ensure product excelle  xfgh
 - **Logistics & Fleet**: Real-time tracking of shipments and delivery optimization. s
 - **Workforce Management**: Employee scheduling, performance tracking, and self-s zxervice pdcfhvghnfc
-- **AI & Automtion**: Built-in AI engine for demand forecasting and automated order fulfillmen 
+- **AI & Automtion**: Built-in AI engine for demand forecasting and automated asd order fulfillmen 
 - **Finance**: Integrated budgeting and spend analysis by departmce
 ## 🚀 Getting Start
 ### Prerequ
