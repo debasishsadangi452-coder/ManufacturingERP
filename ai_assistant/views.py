@@ -8,7 +8,7 @@ import json
 from .tools import TOOLS_DEFINITION, TOOL_MAP
 from .agents import get_agent, get_agent_tools, build_system_prompt, agents_public_list, DEFAULT_AGENT
 from .agent_tools import get_digital_twin_snapshot
-from . import rules
+from . import budget, rules
 from .permissions import HasPremiumAIPlan
 from .quota import get_company_subscription, quota_exceeded, consume_ai_message
 from django.conf import settings
@@ -149,6 +149,8 @@ def extract_po_from_image(client, image_data: str, config: dict) -> str | None:
                 ],
             }],
             max_tokens=600,
+            **budget.reasoning_options(
+                vision_model, bool(gemini_api_key(config)), config.get("REASONING_EFFORT", "low")),
         )
         return response.choices[0].message.content
     except Exception as exc:
@@ -264,19 +266,14 @@ class ChatView(APIView):
         messages = [{"role": "system", "content": system_prompt}]
         
         import re
-        legacy_pattern = re.compile(r'<function=.*?>.*?</function>', re.DOTALL)
 
-        # Keep only the last 3 turns of history to save tokens
-        for turn in history[-3:]:
-            role = turn.get('role')
-            content = turn.get('content', '')
-            if role in ('user', 'assistant') and content:
-                # Sanitize content: remove legacy function calls from history to avoid AI confusion
-                clean_content = legacy_pattern.sub('', content).strip()
-                if clean_content:
-                    messages.append({"role": role, "content": clean_content})
-
+        # Token budget: recent history only, and only the tools this message needs.
+        messages.extend(budget.trim_history(history))
         messages.append({"role": "user", "content": user_message})
+        offered_tools = budget.select_tools(agent_tools_definition, user_message, history)
+        context = budget.context_text(user_message, history or [])
+        reasoning = budget.reasoning_options(model, bool(gemini_key), config.get("REASONING_EFFORT", "low"))
+        tokens_used = 0
 
         try:
             # Track if any data-altering tool was successfully executed
@@ -288,19 +285,20 @@ class ChatView(APIView):
                 "approve_expense_request", "update_production_status", "update_purchase_order_status",
                 "delete_warehouse", "delete_item", "delete_vendor", "delete_customer",
                 "record_quality_check", "create_recipe", "submit_leave_request", 
-                "update_vehicle_status", "create_goods_receipt"
+                "update_vehicle_status", "create_goods_receipt", "create_work_order"
             }
 
             # Agentic loop: resolve tool calls until the AI produces a final text reply
             all_actions = []
-            for _ in range(8):
+            for _ in range(budget.MAX_ROUNDS):
                 try:
                     response = client.chat.completions.create(
                         model=model,
                         messages=messages,
-                        tools=agent_tools_definition,
+                        tools=offered_tools,
                         tool_choice="auto",
                         max_tokens=512,
+                        **reasoning,
                     )
                 except Exception as e:
                     error_msg = str(e)
@@ -315,6 +313,8 @@ class ChatView(APIView):
                     logger.error(f"LLM primary model error: {e}")
                     raise e
 
+                tokens_used += budget.token_count(response)
+                logger.info(f"AI tokens so far: {tokens_used} ({len(offered_tools)} tools offered)")
                 response_message = response.choices[0].message
                 tool_calls = getattr(response_message, 'tool_calls', None)
 
@@ -457,7 +457,7 @@ class ChatView(APIView):
                         "tool_call_id": tool_call.id,
                         "role": "tool",
                         "name": function_name,
-                        "content": function_response,
+                        "content": budget.compact_result(function_response, context),
                     })
 
             return Response({

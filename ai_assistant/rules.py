@@ -20,7 +20,7 @@ from datetime import timedelta
 
 from django.utils import timezone
 
-from . import rules_actions, rules_reads
+from . import rules_actions, rules_reads, rules_workflow
 from .agents import FULL_TOOL_MAP, AGENTS, get_agent_tools
 
 UNITS = (
@@ -389,16 +389,29 @@ def answer(user, message, agent_slug="plant-manager", history=None):
     acted = rules_actions.handle(user, text, history)
     if acted is not None:
         return acted
-    result = _answer_read(user, text, agent_slug)
+    result = _answer_records(user, text, agent_slug)
     if result is None:
         fixed = normalise(text)
         if fixed != text:
-            result = rules_actions.handle(user, fixed) or _answer_read(user, fixed, agent_slug)
+            result = rules_actions.handle(user, fixed) or _answer_records(user, fixed, agent_slug)
             # A repaired command is confirmed against the words actually typed,
             # so only read answers and corrections are taken from the repair.
             if result and rules_actions.CONFIRM_MARK in result["response"]:
                 result = {"response": f"Did you mean: “{fixed}”? Send that to continue.",
                           "refresh": False, "actions": [], "mode": "rules"}
+    return result
+
+
+def _answer_records(user, text, agent_slug):
+    """A read answer with the next steps as buttons; records that no read rule
+    covers get their own card."""
+    result = _answer_read(user, text, agent_slug)
+    if result is None:
+        own = rules_workflow.record_card(user, text) or rules_workflow.listing(user, text)
+        if own:
+            result = {"response": own[0], "refresh": False, "actions": own[1], "mode": "rules"}
+    elif not result.get("actions"):
+        result["actions"] = rules_workflow.options_for(user, text)
     return result
 
 

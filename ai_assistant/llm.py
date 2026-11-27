@@ -78,7 +78,8 @@ class _Completions:
 
     def create(self, model, messages, **kwargs):
         payload = {"model": model, "messages": [_message_to_dict(m) for m in messages]}
-        for key in ("tools", "tool_choice", "max_tokens", "temperature", "response_format"):
+        for key in ("tools", "tool_choice", "max_tokens", "temperature", "response_format",
+                    "reasoning_effort"):
             if kwargs.get(key) is not None:
                 payload[key] = kwargs[key]
         # Gemini rejects tool_choice without tools.

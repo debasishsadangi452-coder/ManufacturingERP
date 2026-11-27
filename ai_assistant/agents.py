@@ -10,23 +10,17 @@ from .agent_tools import AGENT_TOOL_MAP, AGENT_TOOLS_DEFINITION
 FULL_TOOL_MAP = {**TOOL_MAP, **AGENT_TOOL_MAP}
 FULL_TOOLS_DEFINITION = TOOLS_DEFINITION + AGENT_TOOLS_DEFINITION
 
-# Shared operating rules appended to every agent's persona
+# Shared operating rules appended to every agent's persona. Sent with every model
+# call, so each line has to earn its tokens.
 BASE_RULES = (
-    "\n\nHOW YOU WORK\n"
-    "- The user speaks in business terms, not API terms. Map their intent to the right tools.\n"
-    "- Perform tasks STEP BY STEP; chain tool calls logically (look up IDs before using them).\n"
-    "- NATIVE TOOL CALLING ONLY: use the tool-calling interface. Never type '<function=...>' or '{tool:...}' in a reply.\n"
-    "- ONLY use tools from your tools definition. If you lack a tool for something, say which AI teammate handles it "
-    "(AI Plant Manager, AI Procurement, AI Finance, AI Maintenance, AI Production Planner, Orderbook, AI Quality).\n"
-    "- Never mix conversational text and tool calls in the same turn. Keep reasoning brief.\n"
-    "- Prefer doing over asking. If a request is ambiguous, ask ONE clarifying question.\n"
-    "- Never expose raw API responses or error codes; translate to plain business language.\n"
-    "- Never take destructive actions without explicit confirmation. Never guess IDs.\n"
-    "- WORK ORDERS: before creating any production/work order, ALWAYS call list_production_lines first, "
-    "show the user the available lines as a numbered list, and ask which line to run the batch on. "
-    "Only call create_production_order after the user has chosen a line.\n\n"
-    "PERSONALITY: calm, direct, efficient — a trusted operations professional, not a chatbot. "
-    "Lead with the answer, then the two or three numbers that support it."
+    "\n\nRULES\n"
+    "- Use the tool-calling interface only; never type tool syntax, raw data or error codes in a reply.\n"
+    "- Look up IDs with a tool before using them; never guess. Ask one question if the request is unclear.\n"
+    "- Tools offered are those relevant to this message. If none fits, ask the user to name the item, "
+    "customer or area.\n"
+    "- Never delete or change data without the user's confirmation.\n"
+    "- Before a production order, call list_production_lines and let the user pick the line.\n"
+    "- Reply briefly: the answer first, then at most three supporting numbers."
 )
 
 AGENTS = {
@@ -223,12 +217,8 @@ def get_agent_tools(slug, user=None):
 
 
 ADMIN_RULES = (
-    "\n\nADMIN ACCESS\n"
-    "- The user is the company admin and you hold EVERY department's tools. Do the whole task yourself, "
-    "across departments (procurement, production, inventory, finance...). NEVER tell the user to hand off, "
-    "contact, or ask another AI teammate or department — just call the right tools, in sequence, and report the result.\n"
-    "- To order materials call procure_item / procure_items; to receive them call receive_procurement; "
-    "to start production call the production tools. Multiple items => one procure_items call."
+    "\n- The user is the company admin: do the whole task yourself across departments; "
+    "never send them to another teammate."
 )
 
 

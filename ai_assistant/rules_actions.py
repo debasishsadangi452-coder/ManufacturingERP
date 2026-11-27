@@ -11,6 +11,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 
+from . import rules_workflow
 from .rules_common import allowed, clean_name, denied, find_one
 
 CONFIRM_MARK = "Reply **yes** to confirm, or **no** to cancel."
@@ -259,41 +260,10 @@ def _production_order(user, m):
     def run():
         order = ProductionOrder.objects.create(recipe=recipe, quantity=quantity, warehouse=warehouse,
                                                line=line, status="scheduled")
-        return f"✅ {order.order_number} created. Start it with “start production order {order.id}”."
+        return (f"✅ {order.order_number} created.",
+                [{"label": "Start work", "action": "send_command",
+                  "data": {"command": f"start {order.order_number}"}}])
     return summary, run
-
-
-def _find_production(user, ref):
-    from production.models import ProductionOrder
-    qs = ProductionOrder.objects.filter(recipe__product__company=user.company)
-    ref = ref.upper()
-    order = qs.filter(order_number=ref).first() or qs.filter(
-        pk=int(re.sub(r"\D", "", ref) or 0)).first()
-    if not order:
-        raise Problem(f"Production order {ref} was not found.")
-    return order
-
-
-def _production_status(verb):
-    def build(user, m):
-        from rest_framework.exceptions import ValidationError
-        from production import execution
-        _need(user, f"{verb} production orders", "production")
-        order = _find_production(user, m.group("ref"))
-        summary = (f"{verb.title()} production order {order.order_number}:\n• Product: {order.recipe.product.name}\n"
-                   f"• Quantity: {order.quantity:g}\n• Status now: {order.get_status_display()}")
-
-        def run():
-            try:
-                if verb == "start":
-                    execution.start_order(order, user)
-                else:
-                    execution.cancel_order(order, user, "Cancelled from chat")
-            except ValidationError as exc:
-                raise Problem(" ".join(str(d) for d in exc.detail))
-            return f"✅ {order.order_number} {'started' if verb == 'start' else 'cancelled'}."
-        return summary, run
-    return build
 
 
 def _expense(user, m):
@@ -383,8 +353,6 @@ ACTIONS = [
     (r"(?:book|take|place)\s+(?:an?\s+)?(?:new\s+)?(?:sales\s+)?order\s+(?P<rest>for\s+.*)$", _sales_order),
     (rf"(?:{_CREATE}|schedule|start)\s+(?:a\s+)?(?:new\s+)?(?:production|work)\s+order\s+(?:for\s+|of\s+)?(?P<qty>{NUM})\s+(?P<rest>.+)$", _production_order),
     (rf"(?:produce|manufacture)\s+(?P<qty>{NUM})\s+(?P<rest>.+)$", _production_order),
-    (r"(?P<_v>start|begin)\s+(?:production|work)\s*(?:order)?\s*#?(?P<ref>(?:PRD-)?\d+)\s*$", _production_status("start")),
-    (r"cancel\s+(?:production|work)\s*(?:order)?\s*#?(?P<ref>(?:PRD-)?\d+)\s*$", _production_status("cancel")),
     (rf"{_CREATE}\s+(?:a\s+)?(?:new\s+)?(?:item|product|material)\b\s*(?P<rest>.*)$", _create_item),
     (rf"(?:add|receive|increase)\s+(?P<qty>{NUM})\s+(?P<item>.+?)(?:\s+(?:to|in|into|at)\s+(?!stock$)(?P<wh>.+?))?(?:\s+(?:to|in)\s+stock)?\s*[.!]*$", _adjust_stock("add")),
     (rf"(?:remove|reduce|deduct|decrease|issue)\s+(?P<qty>{NUM})\s+(?P<item>.+?)(?:\s+(?:from|in|at)\s+(?!stock$)(?P<wh>.+?))?(?:\s+from\s+stock)?\s*[.!]*$", _adjust_stock("remove")),
@@ -406,7 +374,7 @@ def _match(user, text):
         m = pattern.match(text)
         if m:
             return build(user, m)
-    return None
+    return rules_workflow.command(user, re.sub(POLITE, "", text, flags=re.I))
 
 
 def _payload(text, refresh=False, actions=None):
@@ -432,7 +400,9 @@ def handle(user, text, history=None):
             return None
         summary, run = found
         if confirming:
-            return _payload(run(), refresh=True)
+            done = run()
+            reply, options = done if isinstance(done, tuple) and isinstance(done[1], list) else (done, [])
+            return _payload(reply, refresh=True, actions=options)
         return _payload(f"{summary}\n\n{CONFIRM_MARK}", actions=list(ACTIONS_BUTTONS))
     except Problem as exc:
         return _payload(str(exc))

@@ -303,6 +303,8 @@ AI_CONFIG = {
     # that is the spelling currently used in the local .env file.
     "GEMINI_API_KEY": os.getenv("GEMINI_API_KEY") or os.getenv("GIMINI_API_KEY"),
     "GEMINI_MODEL": os.getenv("GEMINI_MODEL", "gemini-flash-latest"),
+    # Hidden "thinking" tokens: "minimal", "low", "medium", "high"; empty = model default.
+    "REASONING_EFFORT": os.getenv("AI_REASONING_EFFORT", "low"),
     # Set GROQ_API_KEY in the environment (Railway) or in the local .env file.
     "GROQ_API_KEY": os.getenv("GROQ_API_KEY"),
     # gpt-oss-20b: same family as the 120b we tuned prompts for, but a
