@@ -562,7 +562,11 @@ class QuickBooksOnboardingViewSet(viewsets.ViewSet):
 
     @action(detail=False, methods=['post'])
     def classify_items(self, request):
-        """Bulk classify items. Payload: [{'item_id': 1, 'classification': 'raw_material'}, ...]"""
+        """Bulk classify items. Payload: [{'item_id': 1, 'classification': 'raw_material'}, ...]
+
+        Classifications: raw_material, intermediate (semi-finished: made in-house from
+        other materials and used in another product's BOM), finished_good, out_of_scope.
+        """
         from django.utils import timezone
         company = request.user.company
         classifications = request.data.get('classifications', [])
@@ -571,7 +575,9 @@ class QuickBooksOnboardingViewSet(viewsets.ViewSet):
         for cls in classifications:
             item_id = cls.get('item_id')
             classification = cls.get('classification')
-            if classification not in ['raw_material', 'finished_good', 'out_of_scope']:
+            if classification == 'semi_finished':  # legacy spelling of "intermediate"
+                classification = 'intermediate'
+            if classification not in ['raw_material', 'intermediate', 'finished_good', 'out_of_scope']:
                 continue
 
             try:
@@ -582,7 +588,7 @@ class QuickBooksOnboardingViewSet(viewsets.ViewSet):
                 # onboarding decision. `category` has no "out_of_scope" value, so
                 # out-of-scope items keep their category but are excluded from ERP
                 # flows via `erp_classification`.
-                if classification in ("raw_material", "finished_good"):
+                if classification in ("raw_material", "intermediate", "finished_good"):
                     item.category = classification
                 item.save()
                 updated_count += 1
@@ -754,7 +760,7 @@ class BOMViewSet(CompanyScopedMixin, viewsets.ModelViewSet):
         try:
             raw_material = Item.objects.get(
                 id=raw_material_id, company=bom.finished_good.company,
-                category__in=['raw_material', 'intermediate'],
+                category__in=['raw_material', 'packaging', 'intermediate', 'semi_finished'],
             )
 
             if bom.finished_good_id == raw_material.id:

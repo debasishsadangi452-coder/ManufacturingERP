@@ -8,12 +8,17 @@ import json
 from .tools import TOOLS_DEFINITION, TOOL_MAP
 from .agents import get_agent, get_agent_tools, build_system_prompt, agents_public_list, DEFAULT_AGENT
 from .agent_tools import get_digital_twin_snapshot
+from . import rules
 from .permissions import HasPremiumAIPlan
 from .quota import get_company_subscription, quota_exceeded, consume_ai_message
 from django.conf import settings
+from django.core.cache import cache
 from rest_framework.permissions import IsAuthenticated
 
 logger = logging.getLogger(__name__)
+
+LLM_DOWN_KEY = "ai_llm_unavailable"
+LLM_RETRY_SECONDS = 300
 
 def get_erp_state_summary(company=None):
     """Helper to gather critical data points for AI analysis (per company)."""
@@ -171,38 +176,62 @@ class ChatView(APIView):
         if not user_message and not image_data:
             return Response({"error": "Message or image is required"}, status=status.HTTP_400_BAD_REQUEST)
 
+        # RULE-BASED FIRST: common questions and procurement are answered
+        # straight from the tools, with no LLM call and no AI quota used.
+        if user_message and not image_data:
+            ruled = rules.answer(request.user, user_message, agent_slug, history)
+            if ruled is not None:
+                ruled.update({"agent": agent_slug, "agent_name": agent["name"]})
+                return Response(ruled, status=status.HTTP_200_OK)
+
+        def rules_fallback(note):
+            """No LLM available (or it failed): show the rule-based help."""
+            return Response({
+                "response": rules.help_text(agent_slug, note),
+                "refresh": False,
+                "actions": [],
+                "mode": "rules",
+                "agent": agent_slug,
+                "agent_name": agent["name"],
+            }, status=status.HTTP_200_OK)
+
         # Monthly AI message quota (Premium AI plan)
         subscription = get_company_subscription(request.user)
         if quota_exceeded(subscription):
-            return Response({
-                "error": "AI quota exceeded",
-                "detail": (
-                    f"Your company has used all {subscription.ai_monthly_message_limit} "
-                    "AI messages for this billing period. The quota resets when the "
-                    "period renews."
-                ),
-            }, status=status.HTTP_429_TOO_MANY_REQUESTS)
+            # The paid AI allowance is used up: the assistant keeps working on
+            # rules instead of refusing the message.
+            return rules_fallback(
+                f"I didn't recognise that, and your {subscription.ai_monthly_message_limit} AI messages "
+                "for this billing period are used up (they reset when the period renews). "
+            )
 
         config = getattr(settings, 'AI_CONFIG', {})
         gemini_key = gemini_api_key(config)
         api_key = gemini_key or config.get('GROQ_API_KEY')
         if not api_key:
-            return Response({
-                "response": (
-                    f"⚙️ {agent['name']} is not connected to an AI model yet. "
-                    "Add GEMINI_API_KEY to the backend .env file and restart the server to enable the AI Team."
-                ),
-                "refresh": False,
-                "actions": [],
-                "agent": agent_slug,
-                "agent_name": agent["name"],
-            }, status=status.HTTP_200_OK)
+            if image_data:
+                return Response({
+                    "response": "Reading photos needs the AI model, which is not connected. "
+                                "Ask a question in words instead, or add GEMINI_API_KEY to enable it.",
+                    "refresh": False, "actions": [], "mode": "rules",
+                    "agent": agent_slug, "agent_name": agent["name"],
+                }, status=status.HTTP_200_OK)
+            return rules_fallback(
+                "I didn't recognise that, and the AI model is not connected "
+                "(add GEMINI_API_KEY to enable open-ended chat). "
+            )
         if gemini_key:
             client = GeminiClient(gemini_key)
             model = config.get('GEMINI_MODEL') or DEFAULT_GEMINI_MODEL
         else:
             client = Groq(api_key=api_key)
             model = config.get('MODEL', "llama-3.1-8b-instant")
+
+        # After a failed AI call (no credit, bad key, outage) skip the model for
+        # a few minutes, so users are not kept waiting and quota is not spent.
+        if not image_data and cache.get(LLM_DOWN_KEY):
+            return rules_fallback(
+                "I didn't recognise that, and the AI model is unavailable right now. ")
 
         # Count the message once we know a real AI call will be made
         consume_ai_message(subscription)
@@ -213,10 +242,12 @@ class ChatView(APIView):
         if image_data:
             extracted = extract_po_from_image(client, image_data, config)
             if extracted is None:
-                return Response(
-                    {"error": "Could not read the image. Please try again with a clearer photo."},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
+                return Response({
+                    "response": "I couldn't read that photo. Try a clearer one, or type the order, e.g. "
+                                "“create sales order for Acme: 10 Cola”.",
+                    "refresh": False, "actions": [], "mode": "rules",
+                    "agent": agent_slug, "agent_name": agent["name"],
+                }, status=status.HTTP_200_OK)
             user_message = (
                 f"The user uploaded a photo of a client purchase order. "
                 f"Here is the information extracted from the image:\n\n{extracted}\n\n"
@@ -438,10 +469,26 @@ class ChatView(APIView):
 
         except Exception as e:
             logger.exception("AI Integration Error")
-            return Response({
-                "error": "AI Assistant error",
-                "details": str(e)
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            cache.set(LLM_DOWN_KEY, True, LLM_RETRY_SECONDS)
+            if data_changed:
+                return Response({
+                    "response": "The action was completed, but the AI model stopped before it could reply. "
+                                "Please check the module page.",
+                    "refresh": True, "actions": [], "mode": "rules",
+                    "agent": agent_slug, "agent_name": agent["name"],
+                }, status=status.HTTP_200_OK)
+            if image_data:
+                return Response({
+                    "response": "I couldn't read that photo because the AI model is unavailable. "
+                                "Type the order instead, e.g. “create sales order for Acme: 10 Cola”.",
+                    "refresh": False, "actions": [], "mode": "rules",
+                    "agent": agent_slug, "agent_name": agent["name"],
+                }, status=status.HTTP_200_OK)
+            # The AI model is down, rate-limited or misconfigured: keep the
+            # chat useful by falling back to the rule-based assistant.
+            return rules_fallback(
+                "The AI model is unavailable right now, so I'm answering in rule-based mode. "
+            )
 
 
 class AgentListView(APIView):

@@ -146,6 +146,8 @@ INSTALLED_APPS = [
     'fulfillment',
     'insights',
     'documents',
+    # Serial numbers, multi-currency prices, returns
+    'hardware',
 ]
 
 REST_FRAMEWORK = {

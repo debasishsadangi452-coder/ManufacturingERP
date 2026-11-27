@@ -35,6 +35,7 @@ urlpatterns = [
     path('api/fulfillment/', include('fulfillment.urls')),
     path('api/insights/', include('insights.urls')),
     path('api/documents/', include('documents.urls')),
+    path('api/hardware/', include('hardware.urls')),
 
     # ⭐ REQUIRED FOR SWAGGER
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),

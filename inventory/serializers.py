@@ -204,6 +204,19 @@ class ItemSerializer(serializers.ModelSerializer):
                 Q(company=company) | Q(company__isnull=True), pk=initial_warehouse_id
             ).exists():
                 raise serializers.ValidationError({"warehouse_id": "Pick a warehouse belonging to your company."})
+        new_category = attrs.get("category")
+        if self.instance is not None and new_category and new_category != self.instance.category:
+            # Changing an item's type must not break the BOMs it is already part of.
+            if new_category in ("raw_material", "packaging") and BOM.objects.filter(finished_good=self.instance).exists():
+                raise serializers.ValidationError({
+                    "category": f"{self.instance.name} has a BOM, so it must stay a finished or semi-finished item. "
+                                "Delete its BOM first to make it a material."
+                })
+            if new_category == "finished_good" and BOMLine.objects.filter(raw_material=self.instance).exists():
+                raise serializers.ValidationError({
+                    "category": f"{self.instance.name} is used as a component in another BOM, so it must stay a "
+                                "material or semi-finished item. Remove it from those BOMs first."
+                })
         return attrs
 
     def create(self, validated_data):
@@ -211,6 +224,16 @@ class ItemSerializer(serializers.ModelSerializer):
         validated_data.pop('warehouse_id', None)
         validated_data.pop('initial_quantity', None)
         return super().create(validated_data)
+
+    def update(self, instance, validated_data):
+        # The ERP classification mirrors the category (the QuickBooks setup wizard and
+        # the BOM screens read it), so a change of type keeps them in step. An item the
+        # owner put out of scope stays out of scope.
+        new_category = validated_data.get("category")
+        if new_category and new_category != instance.category and "erp_classification" not in validated_data \
+                and instance.erp_classification != "out_of_scope":
+            validated_data["erp_classification"] = new_category
+        return super().update(instance, validated_data)
 
 
 class StockEntrySerializer(serializers.ModelSerializer):

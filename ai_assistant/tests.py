@@ -159,7 +159,7 @@ class AIQuotaTests(APITestCase):
     @patch("ai_assistant.views.Groq")
     def test_chat_message_consumes_quota(self, mock_groq):
         mock_groq_client(mock_groq)
-        res = self.client.post(CHAT_URL, {"message": "hello"})
+        res = self.client.post(CHAT_URL, {"message": "write me a poem"})
         self.assertEqual(res.status_code, 200, res.data)
         self.assertEqual(self.refresh().ai_messages_used, 1)
 
@@ -168,9 +168,11 @@ class AIQuotaTests(APITestCase):
         mock_groq_client(mock_groq)
         self.subscription.ai_messages_used = self.subscription.ai_monthly_message_limit
         self.subscription.save()
-        res = self.client.post(CHAT_URL, {"message": "hello"})
-        self.assertEqual(res.status_code, 429)
-        self.assertIn("quota", res.data.get("error", "").lower())
+        res = self.client.post(CHAT_URL, {"message": "write me a poem"})
+        # The assistant keeps answering from rules instead of refusing.
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(res.data["mode"], "rules")
+        self.assertIn("used up", res.data["response"])
         # The blocked request must not call the LLM at all
         mock_groq.return_value.chat.completions.create.assert_not_called()
 
@@ -181,7 +183,7 @@ class AIQuotaTests(APITestCase):
         self.subscription.current_period_end = timezone.now() - timedelta(days=1)
         self.subscription.save()
 
-        res = self.client.post(CHAT_URL, {"message": "hello"})
+        res = self.client.post(CHAT_URL, {"message": "write me a poem"})
         self.assertEqual(res.status_code, 200, res.data)
 
         sub = self.refresh()
@@ -190,14 +192,14 @@ class AIQuotaTests(APITestCase):
 
     @override_settings(AI_CONFIG={})
     def test_no_api_key_does_not_consume_quota(self):
-        res = self.client.post(CHAT_URL, {"message": "hello"})
+        res = self.client.post(CHAT_URL, {"message": "write me a poem"})
         self.assertEqual(res.status_code, 200)
         self.assertEqual(self.refresh().ai_messages_used, 0)
 
     @patch("ai_assistant.views.Groq")
     def test_remaining_quota_visible_in_subscription_status(self, mock_groq):
         mock_groq_client(mock_groq)
-        self.client.post(CHAT_URL, {"message": "hello"})
+        self.client.post(CHAT_URL, {"message": "write me a poem"})
         res = self.client.get("/api/auth/subscription/")
         self.assertEqual(res.status_code, 200)
         sub = res.data.get("subscription") or {}
@@ -206,3 +208,114 @@ class AIQuotaTests(APITestCase):
             sub.get("ai_monthly_message_limit"),
             PLAN_CONFIG["premium_ai"]["ai_monthly_message_limit"],
         )
+
+
+class RuleBasedChatTests(APITestCase):
+    """Common questions are answered by rules, with no LLM and no quota use."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        from inventory.models import Item, Warehouse, Stock
+        cache.clear()
+        self.company = make_company_on_plan("Rule Co", "premium_ai")
+        self.user = make_user(self.company, "admin@rule")
+        self.client.force_authenticate(user=self.user)
+        self.wh = Warehouse.objects.create(name="Main", company=self.company)
+        self.item = Item.objects.create(name="Sugar", category="raw_material", unit="kg", company=self.company)
+        Stock.objects.create(item=self.item, warehouse=self.wh, quantity=40)
+
+    def ask(self, message, **extra):
+        return self.client.post(CHAT_URL, {"message": message, **extra})
+
+    def used(self):
+        sub = self.company.subscription
+        sub.refresh_from_db()
+        return sub.ai_messages_used
+
+    @override_settings(AI_CONFIG={})
+    def test_stock_question_answered_without_llm(self):
+        res = self.ask("stock of sugar")
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(res.data["mode"], "rules")
+        self.assertIn("Sugar", res.data["response"])
+        self.assertIn("40", res.data["response"])
+
+    @patch("ai_assistant.views.Groq")
+    @override_settings(AI_CONFIG={"GROQ_API_KEY": "k", "MODEL": "m"})
+    def test_rule_answers_never_call_llm_or_use_quota(self, mock_groq):
+        res = self.ask("how much stock of sugar do we have?")
+        self.assertEqual(res.data["mode"], "rules")
+        mock_groq.return_value.chat.completions.create.assert_not_called()
+        self.assertEqual(self.used(), 0)
+
+    @override_settings(AI_CONFIG={})
+    def test_unmatched_message_shows_help_when_llm_off(self):
+        res = self.ask("write me a poem")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["mode"], "rules")
+        self.assertIn("without the AI model", res.data["response"])
+        self.assertEqual(self.used(), 0)
+
+    @override_settings(AI_CONFIG={"GROQ_API_KEY": "k", "MODEL": "m"})
+    @patch("ai_assistant.views.Groq")
+    def test_llm_failure_falls_back_to_rules(self, mock_groq):
+        mock_groq.return_value.chat.completions.create.side_effect = RuntimeError("rate limited")
+        res = self.ask("write me a poem")
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(res.data["mode"], "rules")
+        self.assertIn("unavailable", res.data["response"])
+
+    @override_settings(AI_CONFIG={})
+    def test_procurement_order_and_receive_without_llm(self):
+        from procurement.models import Vendor, VendorPriceList, PurchaseOrder
+        vendor = Vendor.objects.create(name="Sweet Co", company=self.company)
+        VendorPriceList.objects.create(vendor=vendor, item=self.item, unit_price=2, is_active=True)
+        res = self.ask("Order 500 kg sugar")
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertIn("PURCHASE ORDER PREPARED", res.data["response"])
+        po = PurchaseOrder.objects.get(vendor=vendor)
+        res = self.ask(f"receive PO {po.id}")
+        self.assertIn("GOODS RECEIVED", res.data["response"])
+        self.assertTrue(res.data["refresh"])
+
+    @override_settings(AI_CONFIG={})
+    def test_order_without_vendor_price_returns_inline_form(self):
+        res = self.ask("order 100 kg sugar")
+        self.assertIn("form", res.data)
+        self.assertEqual(res.data["form"]["kind"], "vendor_price")
+
+    @override_settings(AI_CONFIG={})
+    @override_settings(AI_CONFIG={})
+    def test_role_checks_still_apply(self):
+        store = make_user(self.company, "store@rule", role="sales")
+        self.client.force_authenticate(user=store)
+        res = self.ask("stock of sugar")
+        self.assertIn("Unauthorized", res.data["response"])
+
+    def test_intent_matching(self):
+        from ai_assistant import rules
+        cases = {
+            "What's running on the lines right now?": "check_production_status",
+            "Which production line is losing money?": "analyze_line_profitability",
+            "What is our cash flow next month?": "forecast_cash_flow",
+            "Which machines are likely to fail soon?": "predict_equipment_failure",
+            "Which line has the highest rejection rate?": "analyze_quality_performance",
+            "Which customers haven't ordered in 90 days?": "find_dormant_customers",
+            "What do we need to reorder?": "detect_reorder_needs",
+            "Give me a full factory snapshot": "get_digital_twin",
+        }
+        seen = []
+        orig = rules.FULL_TOOL_MAP
+        rules.FULL_TOOL_MAP = {k: (lambda user, _k=k, **kw: seen.append(_k) or "[]") for k in orig}
+        try:
+            for text, tool in cases.items():
+                seen.clear()
+                rules.answer(self.user, text)
+                self.assertEqual(seen[:1], [tool], text)
+        finally:
+            rules.FULL_TOOL_MAP = orig
+
+    def test_parse_order_items(self):
+        from ai_assistant.rules import parse_order_items
+        self.assertEqual(parse_order_items("Order 5000 Amber Glass Bottles"), [("Amber Glass Bottles", 5000.0)])
+        self.assertEqual(parse_order_items("order 500 kg sugar and 200 bottles"), [("sugar", 500.0), ("bottles", 200.0)])
