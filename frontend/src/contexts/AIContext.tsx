@@ -334,6 +334,10 @@ export function AIProvider({ children }: { children: ReactNode }) {
         }
         break;
       }
+      case "send_command":
+        // A rule-based next step: the button types the command.
+        if (data?.command) sendChatMessage(String(data.command));
+        break;
       case "confirm_suggested_action":
         sendChatMessage("Yes, please proceed with that action.");
         break;
