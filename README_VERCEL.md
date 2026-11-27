@@ -8,7 +8,7 @@ settings in the Vercel Dashboard:
 - **Framework Preset**: Vite
 - **Root Directory**: leave this **blank** (the repo root). There is no   folder
   named `brewmaster-ui` in this repo — the app lives in `frontend/`, and  the
-  root `vercel.json` already does `cd frontend` for you. Setting Root Directory
+  root `vercel.json` already does `cd frontend` for you. Setting xcvRoot Directory
   to `frontend` *and* keeping the root `vercel.json`'s `cd frontend` step would
   make the build look for `frontend/frontend` and fail, so don't do both.
 - **Build Command / Output Directory / Install Comma nd**: lefffave these on
