@@ -5,7 +5,8 @@
     "dockerfilePath": "Dockerfile"
   },
   "deploy": {
-    "startCommand": "sh -c \"python manage.py migrate --noinput && gunicorn freshfizz_erp.wsgi:application --bind 0.0.0.0:$PORT\"",
+    "startCommand": "sh -c \"python manage.py ensure_schema && python manage.py migrate --noinput && gunicorn freshfizz_erp.wsgi:application --bind 0.0.0.0:$PORT\"",
+    "healthcheckPath": "/api/health/",
     "restartPolicyType": "ON_FAILURE",
     "restartPolicyMaxRetries": 10
   }

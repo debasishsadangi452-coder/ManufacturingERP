@@ -36,6 +36,7 @@ urlpatterns = [
     path('api/insights/', include('insights.urls')),
     path('api/documents/', include('documents.urls')),
     path('api/hardware/', include('hardware.urls')),
+    path('api/solinst/', include('solinst.urls')),
 
     # ⭐ REQUIRED FOR SWAGGER
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
@@ -46,3 +47,19 @@ urlpatterns = [
         name='swagger-ui'
     ),
 ]
+
+
+# Single-page app: any non-API path falls through to the React build's index.html.
+from django.conf import settings as _settings
+from django.http import FileResponse, Http404
+from django.urls import re_path
+
+
+def spa(request, path=""):
+    index = _settings.FRONTEND_DIST / "index.html"
+    if not index.is_file():
+        raise Http404("Frontend build not present")
+    return FileResponse(open(index, "rb"), content_type="text/html")
+
+
+urlpatterns += [re_path(r"^(?!api/|admin/|static/|media/).*$", spa)]

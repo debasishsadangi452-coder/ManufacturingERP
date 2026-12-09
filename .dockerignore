@@ -1,0 +1,9 @@
+.git
+.env
+**/node_modules
+**/dist
+frontend_dist
+db.sqlite3*
+**/__pycache__
+*.log
+ERP_DOCS

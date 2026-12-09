@@ -148,6 +148,7 @@ INSTALLED_APPS = [
     'documents',
     # Serial numbers, multi-currency prices, returns
     'hardware',
+    'solinst',
 ]
 
 REST_FRAMEWORK = {
@@ -220,7 +221,13 @@ if DATABASE_URL:
             ssl_require=True if any(h in DATABASE_URL for h in ("railway.app", "rlwy.net", "amazonaws.com")) else False,
         )
     }
-    DATABASES["default"].setdefault("OPTIONS", {})["options"] = "-c search_path=public"
+    # Schema isolation: this branch lives in its own Postgres schema inside the
+    # shared database, so the production tables in "public" are never read or
+    # written. search_path deliberately lists ONLY this schema: if "public" were
+    # on it, Django's introspection would see public.django_migrations and treat
+    # production's tables as its own. Run `manage.py ensure_schema` before migrate.
+    DB_SCHEMA = os.getenv("DB_SCHEMA", "solinst").strip()
+    DATABASES["default"].setdefault("OPTIONS", {})["options"] = f"-c search_path={DB_SCHEMA}"
 else:
     DATABASES = {
         "default": {
@@ -350,3 +357,10 @@ CONTACT_RECIPIENT_EMAILS = [
     if e.strip()
 ]
 
+
+
+# Frontend (React build) is served by Django itself on this branch: one Railway
+# service, same origin, so the browser needs no CORS or API-URL configuration.
+FRONTEND_DIST = Path(os.getenv("FRONTEND_DIST", BASE_DIR / "frontend_dist"))
+if FRONTEND_DIST.is_dir():
+    WHITENOISE_ROOT = FRONTEND_DIST

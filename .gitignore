@@ -219,3 +219,7 @@ __marimo__/
 .streamlit/secrets.toml
 # Frontend (Excluded per user request)
 frontend/
+frontend_dist/
+
+# The merged React app lives in brewmaster-ui/frontend; keep it tracked.
+!/brewmaster-ui/frontend/

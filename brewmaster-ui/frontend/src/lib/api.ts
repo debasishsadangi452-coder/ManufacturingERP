@@ -1,8 +1,10 @@
 import axios from 'axios';
 
-export const BASE_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV 
-    ? 'http://127.0.0.1:8000' 
-    : 'https://manufacturingerp-production.up.railway.app');
+// Solinst branch: the build is served by Django, so production calls the same
+// origin ('' = relative /api/...). VITE_API_URL still overrides it if set.
+export const BASE_URL: string = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV
+    ? 'http://127.0.0.1:8000'
+    : '');
 
 const api = axios.create({
     baseURL: BASE_URL,
