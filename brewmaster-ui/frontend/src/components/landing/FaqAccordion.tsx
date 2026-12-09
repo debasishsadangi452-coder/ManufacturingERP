@@ -1,0 +1,120 @@
+import React, { useState } from 'react';
+import { ChevronDown, MessageSquare, ArrowRight, Sparkles } from 'lucide-react';
+import { useContent } from '@/i18n';
+
+export const FaqAccordion: React.FC = () => {
+  const { faq } = useContent();
+  const faqs = faq.items;
+
+  const [openId, setOpenId] = useState<string>(faqs[0]?.id ?? '');
+
+  const toggleFaq = (id: string) => {
+    setOpenId(openId === id ? '' : id);
+  };
+
+  const scrollToContact = () => {
+    const contactElement = document.getElementById('contact');
+    if (contactElement) {
+      contactElement.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
+  // overflow-x-clip, not overflow-hidden: `hidden` makes the section a scroll
+  // container and silently breaks position:sticky on the left column, while
+  // `clip` still contains the decorative glows.
+  return (
+    <section id="faq" className="w-full py-24 sm:py-32 bg-white relative overflow-x-clip scroll-mt-20">
+      {/* Lustrous edge glows */}
+      <div className="absolute top-10 left-0 -translate-x-1/2 w-[260px] h-[260px] bg-[radial-gradient(circle,rgba(129,140,248,0.25)_0%,rgba(244,114,182,0.08)_45%,transparent_75%)] blur-[70px] rounded-full pointer-events-none z-0" />
+      <div className="absolute bottom-10 right-0 translate-x-1/2 w-[260px] h-[260px] bg-[radial-gradient(circle,rgba(244,114,182,0.25)_0%,rgba(232,121,249,0.12)_45%,transparent_75%)] blur-[70px] rounded-full pointer-events-none z-0" />
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 relative z-10">
+        
+        {/* Left & Right 2-Column Grid Layout */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
+          
+          {/* LEFT COLUMN: Sticky Header & Enterprise Support Card (5 Cols).
+              self-start keeps it top-aligned with the right column instead of
+              stretching to full grid-row height, which sticky needs to travel. */}
+          <div className="lg:col-span-5 lg:sticky lg:top-28 lg:self-start space-y-8">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-widest text-[#0066CC] bg-blue-50 px-4 py-1.5 rounded-full border border-blue-200 mb-6 inline-flex items-center gap-2">
+                <Sparkles className="w-3.5 h-3.5" /> {faq.eyebrow}
+              </span>
+              <h2 className="text-3xl sm:text-5xl font-extrabold text-[#1D1D1F] tracking-tight leading-tight mb-5">
+                {faq.headline}{' '}
+                <span className="bg-gradient-to-r from-[#0066CC] via-[#5E5CE6] to-[#00C7BE] bg-clip-text text-transparent">
+                  {faq.headlineAccent}
+                </span>
+              </h2>
+              <p className="text-slate-600 text-base sm:text-lg leading-relaxed font-normal">
+                {faq.subhead}
+              </p>
+            </div>
+
+            {/* Direct Engineering Support Box */}
+            <div className="p-7 rounded-3xl bg-[#F5F5F7] border border-slate-200/80 space-y-4 shadow-xs">
+              <div className="w-10 h-10 rounded-2xl bg-white border border-slate-200 flex items-center justify-center text-[#0066CC]">
+                <MessageSquare className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-[#1D1D1F]">{faq.supportTitle}</h3>
+                <p className="text-sm text-slate-600 mt-1">
+                  {faq.supportBody}
+                </p>
+              </div>
+              <button
+                onClick={scrollToContact}
+                className="inline-flex items-center gap-2 text-sm font-bold text-[#0066CC] hover:text-[#0071E3] transition-colors pt-2"
+              >
+                <span>{faq.supportCta}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* RIGHT COLUMN: Interactive Hairline Accordion List (7 Cols) */}
+          <div className="lg:col-span-7 space-y-4">
+            {faqs.map((item) => {
+              const isOpen = openId === item.id;
+              return (
+                <div
+                  key={item.id}
+                  className={`rounded-2xl border transition-all duration-300 overflow-hidden ${
+                    isOpen
+                      ? 'bg-white border-[#0066CC] shadow-md ring-1 ring-[#0066CC]/20'
+                      : 'bg-white border-slate-200/90 hover:border-slate-300'
+                  }`}
+                >
+                  <button
+                    onClick={() => toggleFaq(item.id)}
+                    className="w-full p-6 text-left flex items-center justify-between gap-6 font-bold text-lg sm:text-xl text-[#1D1D1F] transition-colors"
+                  >
+                    <span className={isOpen ? 'text-[#0066CC]' : 'text-[#1D1D1F]'}>
+                      {item.question}
+                    </span>
+                    <div
+                      className={`p-2 rounded-full transition-all shrink-0 ${
+                        isOpen ? 'bg-blue-50 text-[#0066CC] rotate-180' : 'bg-[#F5F5F7] text-slate-500'
+                      }`}
+                    >
+                      <ChevronDown className="w-5 h-5" />
+                    </div>
+                  </button>
+
+                  {isOpen && (
+                    <div className="px-6 pb-6 pt-0 text-slate-600 text-base leading-relaxed font-normal border-t border-slate-100 mt-2 pt-4">
+                      {item.answer}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+  );
+};

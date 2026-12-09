@@ -1,0 +1,369 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* FreshFizz Enterprise ERP - Light Theme */
+    --background: 210 17% 98%;
+    --foreground: 215 25% 13%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 215 25% 13%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 215 25% 13%;
+
+    /* Primary: Deep Teal (Beverage Brand) */
+    --primary: 172 100% 21%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 210 17% 95%;
+    --secondary-foreground: 215 25% 13%;
+
+    --muted: 210 17% 96%;
+    --muted-foreground: 215 16% 47%;
+
+    --accent: 172 40% 94%;
+    --accent-foreground: 172 100% 21%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 214 20% 88%;
+    --input: 214 20% 88%;
+    --ring: 172 100% 21%;
+
+    --radius: 0.375rem;
+
+    /* Status Colors */
+    --success: 142 71% 45%;
+    --success-foreground: 0 0% 100%;
+    --warning: 38 92% 50%;
+    --warning-foreground: 0 0% 100%;
+    --info: 214 89% 52%;
+    --info-foreground: 0 0% 100%;
+
+    /* Sidebar */
+    --sidebar-background: 221 83% 45%;
+    --sidebar-foreground: 0 0% 100%;
+    --sidebar-primary: 0 0% 100%;
+    --sidebar-primary-foreground: 221 83% 45%;
+    --sidebar-accent: 221 83% 35%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 221 83% 35%;
+    --sidebar-ring: 0 0% 100%;
+  }
+
+  .dark {
+    --background: 215 28% 8%;
+    --foreground: 210 20% 92%;
+
+    --card: 215 28% 11%;
+    --card-foreground: 210 20% 92%;
+
+    --popover: 215 28% 11%;
+    --popover-foreground: 210 20% 92%;
+
+    --primary: 172 70% 42%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 215 28% 16%;
+    --secondary-foreground: 210 20% 92%;
+
+    --muted: 215 28% 16%;
+    --muted-foreground: 215 16% 55%;
+
+    --accent: 172 40% 18%;
+    --accent-foreground: 172 70% 60%;
+
+    --destructive: 0 63% 45%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 215 28% 20%;
+    --input: 215 28% 20%;
+    --ring: 172 70% 42%;
+
+    --sidebar-background: 222 47% 11%;
+    --sidebar-foreground: 0 0% 100%;
+    --sidebar-primary: 0 0% 100%;
+    --sidebar-primary-foreground: 222 47% 11%;
+    --sidebar-accent: 222 47% 15%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 222 47% 15%;
+    --sidebar-ring: 0 0% 100%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  h1 {
+    @apply text-3xl font-bold tracking-tight;
+  }
+
+  h2 {
+    @apply text-2xl font-semibold tracking-tight;
+  }
+
+  h3 {
+    @apply text-lg font-semibold;
+  }
+
+  h4 {
+    @apply text-base font-semibold;
+  }
+}
+
+@layer components {
+
+  /* Enterprise Card */
+  .erp-card {
+    @apply bg-white dark:bg-card border border-border rounded-lg shadow-sm;
+  }
+
+  /* Section Header Bar */
+  .erp-section-header {
+    @apply flex items-center justify-between px-5 py-4 border-b border-border bg-muted/40;
+  }
+
+  /* Table Styles */
+  .erp-table {
+    @apply w-full text-sm border-collapse;
+  }
+
+  .erp-table thead tr {
+    @apply bg-muted/50 border-b border-border;
+  }
+
+  .erp-table thead th {
+    @apply px-5 py-3 text-left text-xs font-bold text-muted-foreground uppercase tracking-wider;
+  }
+
+  .erp-table tbody tr {
+    @apply border-b border-border last:border-0 hover:bg-primary/5 transition-colors;
+  }
+
+  .erp-table tbody td {
+    @apply px-5 py-4 text-sm text-foreground;
+  }
+
+  /* Status badges */
+  .status-badge {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold;
+  }
+
+  .status-badge-success {
+    @apply status-badge bg-emerald-50 text-emerald-700 border border-emerald-200;
+  }
+
+  .status-badge-warning {
+    @apply status-badge bg-amber-50 text-amber-700 border border-amber-200;
+  }
+
+  .status-badge-danger {
+    @apply status-badge bg-red-50 text-red-700 border border-red-200;
+  }
+
+  .status-badge-info {
+    @apply status-badge bg-blue-50 text-blue-700 border border-blue-200;
+  }
+
+  .status-badge-neutral {
+    @apply status-badge bg-slate-100 text-slate-600 border border-slate-200;
+  }
+
+  /* KPI Metric */
+  .kpi-value {
+    @apply text-3xl font-semibold tracking-tight tabular-nums;
+    font-family: 'IBM Plex Mono', 'JetBrains Mono', monospace;
+  }
+
+  /* Nav Item */
+  .nav-item {
+    @apply flex items-center gap-2.5 px-3 py-2 rounded text-sm font-medium transition-colors;
+  }
+
+  .nav-item-active {
+    @apply nav-item bg-primary text-primary-foreground;
+  }
+
+  .nav-item-inactive {
+    @apply nav-item text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground;
+  }
+
+  /* Toolbar */
+  .erp-toolbar {
+    @apply flex flex-wrap items-center gap-2 p-4 bg-white dark:bg-card border-b border-border;
+  }
+
+  /* Form field label */
+  .field-label {
+    @apply text-xs font-medium text-muted-foreground mb-1 block;
+  }
+
+  /* Gradient accent bar for page headers */
+  .erp-page-header-accent {
+    @apply h-1 w-12 rounded-full bg-gradient-to-r from-primary to-emerald-400 mb-1;
+  }
+
+  /* Pill badge for numbers */
+  .erp-count-badge {
+    @apply inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full text-xs font-bold bg-primary text-primary-foreground;
+  }
+}
+
+@layer utilities {
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border)) transparent;
+  }
+
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* VGT ERP AI marketing site (landing + subpages) */
+@font-face {
+  font-family: 'Absans';
+  src: url('/fonts/Absans-Regular.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --font-absans: 'Absans', 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sf-display: 'Absans', 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sf-text: 'Absans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.hero-display-text {
+  font-family: var(--font-sf-display);
+  font-size: clamp(42px, 7.5vw, 96px);
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+}
+
+.display-lg-text {
+  font-family: var(--font-sf-display);
+  font-size: clamp(32px, 5vw, 64px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.display-md-text {
+  font-family: var(--font-sf-display);
+  font-size: clamp(24px, 3.5vw, 40px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.lead-text {
+  font-family: var(--font-sf-text);
+  font-size: clamp(18px, 2.2vw, 26px);
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.giant-metric {
+  font-family: 'IBM Plex Mono', 'JetBrains Mono', monospace;
+  font-size: clamp(36px, 5vw, 64px);
+  font-weight: 800;
+  line-height: 1.0;
+  letter-spacing: -0.04em;
+}
+
+.glass-panel {
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-12px) rotate(1deg); }
+}
+
+@keyframes pulseGlow {
+  0%, 100% { opacity: 0.6; transform: scale(1); }
+  50% { opacity: 0.9; transform: scale(1.06); }
+}
+
+@keyframes cursorBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+@keyframes bounceIn {
+  0% { opacity: 0; transform: translateY(16px) scale(0.95); }
+  60% { opacity: 1; transform: translateY(-4px) scale(1.02); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.animate-float {
+  animation: floatSlow 6s ease-in-out infinite;
+}
+
+.animate-glow {
+  animation: pulseGlow 4s ease-in-out infinite;
+}
+
+.animate-cursor {
+  animation: cursorBlink 0.8s step-end infinite;
+}
+
+.animate-bounce-in {
+  animation: bounceIn 0.4s ease-out;
+}
+
+@keyframes industryMarquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.animate-industry-marquee {
+  animation: industryMarquee 34s linear infinite;
+}
+
+.animate-industry-marquee:hover {
+  animation-play-state: paused;
+}
+
+.hero-grid-pattern {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-size: 72px 72px;
+  background-image:
+    linear-gradient(to right, rgba(0, 102, 204, 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 102, 204, 0.09) 1px, transparent 1px);
+  mask-image: radial-gradient(ellipse 95% 85% at 50% 32%, #000 60%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 95% 85% at 50% 32%, #000 60%, transparent 100%);
+  filter: drop-shadow(0 0 6px rgba(0, 102, 204, 0.10));
+}
