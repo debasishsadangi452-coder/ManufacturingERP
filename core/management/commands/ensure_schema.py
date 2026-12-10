@@ -8,13 +8,17 @@ import re
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
-from django.db import connection
+from django.db import DEFAULT_DB_ALIAS, connections
 
 
 class Command(BaseCommand):
     help = "CREATE SCHEMA IF NOT EXISTS <DB_SCHEMA> (Postgres only)."
 
+    def add_arguments(self, parser):
+        parser.add_argument("--database", default=DEFAULT_DB_ALIAS)
+
     def handle(self, *args, **options):
+        connection = connections[options["database"]]
         if connection.vendor != "postgresql":
             self.stdout.write("Not Postgres - nothing to do.")
             return

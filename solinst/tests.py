@@ -139,7 +139,8 @@ class SolinstTests(TestCase):
 
 class SchemaGuardTests(TestCase):
     def run_command(self, schema, vendor="postgresql"):
-        with override_settings(DB_SCHEMA=schema), mock.patch("core.management.commands.ensure_schema.connection") as conn:
+        with override_settings(DB_SCHEMA=schema), mock.patch("core.management.commands.ensure_schema.connections") as conns:
+            conn = conns.__getitem__.return_value
             conn.vendor = vendor
             call_command("ensure_schema", stdout=StringIO())
             return conn
