@@ -32,6 +32,27 @@ Solinst Cloud ingestion, email and manual retrieval for technical support, suppl
 the item lead times. The standard ERP modules (production, procurement, quality, sales, accounting, QuickBooks)
 come from the shared codebase.
 
+## HR and business suite (Infor-style coverage, simplified)
+Compared with the product areas listed on infor.com/apac. "Simple register" means one list with a few fields and a
+status flow (`suite/registry.py`), not a full module.
+
+| Infor area | Here |
+|---|---|
+| Core HR, payroll, workforce management | Existing Workforce page: employees, shifts, attendance, leave, training, safety, payroll records |
+| Talent: recruitment, onboarding, performance, succession | HR & People registers; hiring creates the employee and checklist |
+| Compensation, benefits, HR service delivery | HR & People registers; helpdesk is self-service |
+| Financials, supply chain, manufacturing, WMS, quality, asset maintenance | Existing ERP pages (Business Suite > All modules) |
+| CPQ, demand planning, multi-site | Intelligence and Factories pages |
+| CRM, project management, service, PLM, ESG | Simple registers in Business Suite |
+| Analytics | Business Suite > Insights |
+
+Not covered: payroll tax calculation, benefits carrier integration, learning content, talent assessments,
+AI hiring analytics, labour-forecast scheduling, a full WMS (bins, picking waves), MES machine connection,
+full PLM/CAD, and Infor's platform products (OS, RPA, process mining).
+
+Support answers are a keyword search over the knowledge base. The seeded notes are invented examples and must be
+replaced with real manuals.
+
 ## Isolation guarantees
 * `search_path` is set to **only** the app schema, never `public`; Django therefore sees no production table,
   including `django_migrations`.

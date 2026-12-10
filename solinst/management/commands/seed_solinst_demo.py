@@ -14,6 +14,7 @@ import random
 from datetime import date, timedelta
 from decimal import Decimal
 
+from django.core.management import call_command
 from django.utils import timezone
 
 from inventory.management.commands.seed_welding_wire_demo import Command as DemoCommand
@@ -301,6 +302,10 @@ class Command(DemoCommand):
                     rows.append(SellThrough(company=self.company, distributor=dist, region=region,
                                             item=products[key], month=date(y, m, 1), units=units))
         SellThrough.objects.bulk_create(rows)
+
+    def handle(self, *args, **options):
+        super().handle(*args, **options)
+        call_command("seed_solinst_suite", slug=self.slug, password=options["password"], stdout=self.stdout)
 
     def _report(self, password):
         super()._report(password)

@@ -95,6 +95,8 @@ const navGroups: NavGroup[] = [
   {
     label: "Administration",
     items: [
+      { title: "HR & People", icon: Users, path: "/people" },
+      { title: "Business Suite", icon: LineChart, path: "/business" },
       { title: "Workforce", icon: Users, path: "/workforce" },
       { title: "Unit Setup", icon: Ruler, path: "/unit-setup", roles: ["admin", "store", "production"] },
       { title: "Finance", icon: DollarSign, path: "/finance", roles: ["admin", "finance"] },

@@ -29,7 +29,8 @@ python manage.py migrate --noinput
 
 echo ">> 3/4 Checking for an existing demo company..."
 if python manage.py shell -c "import sys; from accounts.models import Company; sys.exit(0 if Company.objects.filter(slug='solinstdemo').exists() else 3)" >/dev/null 2>&1; then
-    echo ">> The Solinst demo already exists. Nothing was changed."
+    echo ">> The Solinst demo already exists. Adding any missing HR and business data..."
+    python manage.py seed_solinst_suite
     exit 0
 fi
 

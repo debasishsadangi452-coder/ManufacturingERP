@@ -155,6 +155,7 @@ INSTALLED_APPS = [
     # Serial numbers, multi-currency prices, returns
     'hardware',
     'solinst',
+    'suite',
 ]
 
 REST_FRAMEWORK = {
