@@ -50,6 +50,11 @@ SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "django-insecure-xydi-hi0o#%xi+-b5=k
 DEBUG = os.getenv("DEBUG", "False") == "True"
 
 ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "localhost 127.0.0.1 .railway.app").split()
+# Always trust this service's own Railway domain (injected by Railway) and the
+# healthcheck probe, so an ALLOWED_HOSTS value copied from another service
+# cannot lock the deployment out.
+if os.getenv("RAILWAY_PUBLIC_DOMAIN"):
+    ALLOWED_HOSTS += [os.environ["RAILWAY_PUBLIC_DOMAIN"], "healthcheck.railway.app"]
 
 def _clean_origin(origin):
     """Reduce a value to scheme://host[:port]. django-cors-headers raises a
@@ -94,6 +99,7 @@ PRODUCTION = os.getenv("PRODUCTION", "False") == "True"
 if PRODUCTION:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_SSL_REDIRECT = True
+    SECURE_REDIRECT_EXEMPT = [r"^api/health/$"]  # the healthcheck probes over http
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_BROWSER_XSS_FILTER = True
