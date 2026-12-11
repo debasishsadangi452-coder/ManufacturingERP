@@ -149,7 +149,7 @@ def supplier_risk(company):
     for i in items:
         have, point, lead = stock.get(i.id, 0), float(i.reorder_point or 0), i.lead_time_days or 0
         if point and (have < point or (lead >= 30 and have < point * 1.5)):
-            out.append({"material": i.name, "on_hand": have, "reorder_point": point, "lead_time_days": lead,
+            out.append({"item_id": i.id, "material": i.name, "on_hand": have, "reorder_point": point, "lead_time_days": lead,
                         "advice": f"Order now; {lead} days to arrive" if have < point else "Plan next order"})
     return sorted(out, key=lambda r: r["on_hand"] / r["reorder_point"])
 
@@ -232,13 +232,34 @@ def failure_modes(company):
     return sorted(rows, key=lambda v: -v["count"])
 
 
+def subscriptions(company):
+    """Recurring device revenue by tier, and what renews in the next 60 days."""
+    soon = timezone.localdate() + timedelta(days=60)
+    tiers = {}
+    for r in Record.objects.filter(company=company, kind="subscription").exclude(status="cancelled"):
+        row = tiers.setdefault(r.data.get("tier") or "Standard", {"tier": r.data.get("tier") or "Standard",
+                                                                   "plans": 0, "devices": 0, "revenue": 0.0, "renewing_60_days": 0})
+        row["plans"] += 1
+        row["devices"] += int(Decimal(r.data.get("devices") or 0))
+        row["revenue"] += float(r.amount or 0)
+        row["renewing_60_days"] += bool(r.due and r.due <= soon)
+    return sorted(tiers.values(), key=lambda v: -v["revenue"])
+
+
 def insights(user):
+    from solinst import planning
+
     company = user.company
     out = {"delivery_risk": delivery_risk(company), "supplier_risk": supplier_risk(company),
-           "transitions": transitions(company), "failure_modes": failure_modes(company)}
+           "capacity": planning.capacity_check(company), "transitions": transitions(company),
+           "failure_modes": failure_modes(company)}
+    if user.role in ("admin", "finance", "sales"):
+        out["subscriptions"] = subscriptions(company)
     if user.role in ("admin", "finance"):
         out["margins"] = margins(company)
         out["cash_flow"] = cash_flow(company)
+        out["entities"] = planning.entity_margins(company)
+        out["intercompany"] = planning.intercompany(company)
     return out
 
 

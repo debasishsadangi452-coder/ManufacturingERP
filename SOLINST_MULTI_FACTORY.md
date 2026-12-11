@@ -67,3 +67,20 @@ replaced with real manuals.
 4. Log in as `admin@solinstdemo` with the printed password.
 
 Product names, SKUs, prices and the six factory sites are illustrative demo data, not Solinst's real catalogue.
+
+## Order-to-plan additions
+
+| Capability | Where | Notes |
+|---|---|---|
+| Configured quote or RFQ becomes a sales order | Intelligence page, "Create order for approval" | Order is created as `pending_approval`; a person approves it on the Sales page. A configured sonde becomes a `CFG-` finished good. |
+| RFQ from inbound email | Intelligence, RFQ tab, "Load from an inbound email" | Reads the existing `InboundOrderEmail` inbox. |
+| Procurement assistant | Business Suite, Insights, "Raise a draft purchase requisition" | Draft only. Nothing is ordered until a person submits and approves it. |
+| Capacity check | Insights, "Production line load" | Queued units against units per hour × 8 h; flags a backlog over 5 days or an order that will miss its planned end. |
+| Intercompany and entity margin | Insights (admin and finance) | A transfer between sites of different entities records a transfer price (cost + 15 %). |
+| Subscription tiers | Subscription register, Insights | Standard and Premium analytics. |
+| Printable monitoring report | Instruments, "Printable report" | HTML to print or save as PDF. |
+| Chat | Chatbot | Calibration due, factories, "<item> by factory", replenishment, supplier risk, late orders, line capacity, transitions, executive summary, intercompany, entity margins, headcount, troubleshooting. Rule-based, no LLM. |
+
+Existing deployments pick up the new demo data by running `python manage.py seed_solinst_suite` (idempotent). The migration `solinst/0002` adds `transfer_price`.
+
+Still not built: a live connector to Solinst's own systems (needs credentials), real manuals (need the content), an LLM over manuals (needs working AI credits), and measured impact targets (need baselines).

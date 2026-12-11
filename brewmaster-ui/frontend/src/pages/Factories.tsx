@@ -20,11 +20,20 @@ const NEXT: Record<string, { action: string; label: string }[]> = {
   in_transit: [{ action: "receive", label: "Receive" }],
 };
 
+const SITE_FIELDS: [string, string][] = [
+  ["code", "Code"], ["name", "Factory name"], ["entity", "Company / entity"],
+  ["city", "City"], ["country", "Country"], ["focus", "What it makes"],
+];
+const BLANK: Record<string, string> = Object.fromEntries(SITE_FIELDS.map(([k]) => [k, ""]));
+
 export default function Factories() {
   const { user } = useAuth();
   const canOperate = ["admin", "store", "production"].includes(user?.role ?? "");
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState<number | null>(null);
+  const isAdmin = user?.role === "admin";
+  // null = no factory form; {id: null} = adding a new one.
+  const [editing, setEditing] = useState<{ id: number | null; values: Record<string, string> } | null>(null);
   const [form, setForm] = useState({ item: "", quantity: "", from_site: "", to_site: "", note: "" });
 
   const overview = useQuery({ queryKey: ["sl-overview"], queryFn: () => get("overview/") });
@@ -49,6 +58,20 @@ export default function Factories() {
     onError: (e) => toast.error(apiError(e)),
   });
 
+  const saveSite = useMutation({
+    mutationFn: () => (editing!.id == null
+      ? api.post("/api/solinst/sites/", editing!.values)
+      : api.patch(`/api/solinst/sites/${editing!.id}/`, editing!.values)),
+    onSuccess: () => { toast.success("Factory saved."); setEditing(null); refresh(); },
+    onError: (e) => toast.error(apiError(e)),
+  });
+  const setOpen = useMutation({
+    mutationFn: ({ id, active }: { id: number; active: boolean }) => api.post(`/api/solinst/sites/${id}/status/`, { active }),
+    onSuccess: (_, v) => { toast.success(v.active ? "Factory reopened." : "Factory closed."); if (!v.active) setSelected(null); refresh(); },
+    onError: (e) => toast.error(apiError(e)),
+  });
+  const closed: any[] = overview.data?.closed ?? [];
+
   return (
     <MainLayout title="Factories" subtitle="Every plant, one administrator">
       <div className="mx-auto w-full max-w-6xl space-y-6 p-4 sm:p-6">
@@ -67,6 +90,26 @@ export default function Factories() {
                 <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Transfers in transit</p><p className="text-2xl font-semibold">{totals.transfers_in_flight}</p></CardContent></Card>
               </div>
             )}
+            {isAdmin && !editing && (
+              <Button onClick={() => setEditing({ id: null, values: { ...BLANK } })}>Add factory</Button>
+            )}
+            {editing && (
+              <Card>
+                <CardHeader><CardTitle className="text-base">{editing.id == null ? "Add a factory" : "Edit factory"}</CardTitle></CardHeader>
+                <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {SITE_FIELDS.map(([key, title]) => (
+                    <label key={key} className="text-xs text-muted-foreground">{title}
+                      <Input className="mt-1 text-foreground" value={editing.values[key]}
+                        onChange={(e) => setEditing({ ...editing, values: { ...editing.values, [key]: e.target.value } })} />
+                    </label>
+                  ))}
+                  <div className="flex gap-2 sm:col-span-2 lg:col-span-3">
+                    <Button disabled={saveSite.isPending} onClick={() => saveSite.mutate()}>Save</Button>
+                    <Button variant="outline" onClick={() => setEditing(null)}>Cancel</Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
             {overview.isError && <p className="text-sm text-destructive">Could not load factories.</p>}
             <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
               {sites.map((s) => (
@@ -76,6 +119,17 @@ export default function Factories() {
                       <span>{s.name}</span><Badge variant="outline">{s.code}</Badge>
                     </CardTitle>
                     <p className="text-xs text-muted-foreground">{s.entity} · {s.city}, {s.country}</p>
+                    {isAdmin && (
+                      <div className="flex gap-2 pt-2" onClick={(e) => e.stopPropagation()}>
+                        <Button size="sm" variant="outline" onClick={() => {
+                          setEditing({ id: s.id, values: Object.fromEntries(SITE_FIELDS.map(([k]) => [k, s[k] ?? ""])) });
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}>Edit</Button>
+                        <Button size="sm" variant="ghost" disabled={setOpen.isPending}
+                          onClick={() => window.confirm(`Close ${s.name}? Its history is kept and you can reopen it.`)
+                            && setOpen.mutate({ id: s.id, active: false })}>Close</Button>
+                      </div>
+                    )}
                   </CardHeader>
                   <CardContent className="space-y-1 text-sm">
                     <p className="text-xs text-muted-foreground">{s.focus}</p>
@@ -86,6 +140,19 @@ export default function Factories() {
                 </Card>
               ))}
             </div>
+            {closed.length > 0 && (
+              <Card>
+                <CardHeader><CardTitle className="text-base">Closed factories</CardTitle></CardHeader>
+                <CardContent className="space-y-2 text-sm">
+                  {closed.map((s) => (
+                    <div key={s.id} className="flex items-center justify-between gap-2">
+                      <span>{s.code} · {s.name}, {s.city}</span>
+                      <Button size="sm" variant="outline" onClick={() => setOpen.mutate({ id: s.id, active: true })}>Reopen</Button>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            )}
             {selected != null && detail.data && (
               <Card>
                 <CardHeader><CardTitle className="text-base">{detail.data.name}: stock by item</CardTitle>

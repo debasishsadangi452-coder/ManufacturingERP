@@ -97,7 +97,8 @@ REGISTERS = {
     "subscription": register(
         "business", "Device subscriptions", "Cloud and SIM data plans to renew.", "SUB",
         {"active": ["renewal_due", "cancelled"], "renewal_due": ["active", "cancelled"], "cancelled": []},
-        [title("Plan"), f("customer", "Customer", required=True), f("devices", "Devices", "number"),
+        [title("Plan"), f("customer", "Customer", required=True),
+         f("tier", "Tier", "select", ["Standard", "Premium analytics"]), f("devices", "Devices", "number"),
          f("amount", "Revenue / year", "number"), f("due", "Renews", "date")],
         ("admin", "sales", "finance"), ("admin", "sales")),
     "sustainability": register(

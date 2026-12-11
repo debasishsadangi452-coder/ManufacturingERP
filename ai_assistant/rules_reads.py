@@ -346,4 +346,7 @@ EARLY = [
     (r"\bhow many\s+(?P<what>customers?|vendors?|suppliers?|warehouses?|items?|products?)\b(?!.*\b(?:of|in stock)\b)", counts),
     (r"(?:\b(?:details?|info|information|profile|account)\s+(?:of|for|on|about)\s+(?:customer\s+)?|\b(?:orders?|history)\s+(?:of|for|from)\s+(?:customer\s+)?|\bshow customer\s+)(?P<name>(?!\d).+)", record_lookup),
 ]
+from . import rules_solinst  # noqa: E402  (factory, calibration and planning answers)
+
+EARLY = rules_solinst.RULES + EARLY
 EARLY = [(re.compile(p, re.I), h) for p, h in EARLY]

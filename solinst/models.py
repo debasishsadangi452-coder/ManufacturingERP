@@ -59,6 +59,8 @@ class StockTransfer(models.Model):
     from_warehouse = models.ForeignKey("inventory.Warehouse", on_delete=models.PROTECT, related_name="+")
     to_warehouse = models.ForeignKey("inventory.Warehouse", on_delete=models.PROTECT, related_name="+")
     status = models.CharField(max_length=12, choices=STATUS, default="requested")
+    transfer_price = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True,
+                                         help_text="Unit price when the sites belong to different entities.")
     note = models.CharField(max_length=200, blank=True, default="")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)

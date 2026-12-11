@@ -8,6 +8,18 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import api from "@/lib/api";
 import { MainLayout } from "@/components/layout/MainLayout";
 
+async function openReport(id: number) {
+  const win = window.open("", "_blank");
+  try {
+    const res = await api.get(`/api/solinst/instruments/${id}/report/`, { responseType: "text" });
+    const url = URL.createObjectURL(new Blob([res.data], { type: "text/html" }));
+    if (win) win.location.href = url;
+    else window.location.href = url;
+  } catch {
+    win?.close();
+  }
+}
+
 const get = async (path: string, params?: Record<string, string>) => (await api.get(`/api/solinst/${path}`, { params })).data;
 const CAL: Record<string, string> = { valid: "default", due_soon: "secondary", overdue: "destructive", failed: "destructive", uncalibrated: "outline" };
 
@@ -68,7 +80,8 @@ export default function Instruments() {
                   )}
                   {d.readings.length > 0 && (
                     <div>
-                      <p className="mb-1 font-medium">Field monitoring</p>
+                      <p className="mb-1 flex items-center gap-3 font-medium">Field monitoring
+                        <Button size="sm" variant="outline" onClick={() => openReport(open as number)}>Printable report</Button></p>
                       <p>{d.monitoring.summary}</p>
                       <Sparkline points={d.readings.map((r: any) => r.level)} />
                       {d.anomalies.anomalies.map((a: any) => <p key={a.taken_at} className="text-destructive">Anomaly: {a.kind} of {a.level_m} m at {new Date(a.taken_at).toLocaleString()} (z {a.z})</p>)}

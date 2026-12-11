@@ -154,7 +154,15 @@ function HROverview() {
 }
 
 function Insights() {
+  const { user } = useAuth();
+  const role = user?.role ?? "";
+  const qc = useQueryClient();
   const data = useQuery({ queryKey: ["suite", "insights"], queryFn: () => get("insights/") }).data;
+  const raise = useMutation({
+    mutationFn: () => api.post("/api/solinst/supplier-risk/requisition/", {}).then((r) => r.data),
+    onSuccess: (d) => { toast.success(`Draft requisition ${d.requisition} with ${d.lines} line(s)`); qc.invalidateQueries({ queryKey: ["suite", "insights"] }); },
+    onError: (e) => toast.error(apiError(e)),
+  });
   if (!data) return <p className="text-sm text-muted-foreground">Loading…</p>;
   const cash = data.cash_flow;
   return (
@@ -170,6 +178,17 @@ function Insights() {
         columns={[["order", "Order"], ["customer", "Customer"], ["product", "Product"], ["needed", "Needed"], ["available", "Available"], ["short", "Short"]]} />
       <Grid title="Supplier and material risk" rows={data.supplier_risk} empty="No material at risk."
         columns={[["material", "Material"], ["on_hand", "On hand"], ["reorder_point", "Reorder point"], ["lead_time_days", "Lead days"], ["advice", "Advice"]]} />
+      {data.supplier_risk?.length > 0 && ["admin", "store"].includes(role) && (
+        <Button variant="outline" disabled={raise.isPending} onClick={() => raise.mutate()}>Raise a draft purchase requisition for these</Button>
+      )}
+      <Grid title="Production line load" rows={data.capacity} empty="No queued work."
+        columns={[["line", "Line"], ["site", "Factory"], ["queued_units", "Queued units"], ["units_per_day", "Units per day"], ["backlog_days", "Backlog days"], ["late_orders", "Will miss date"], ["advice", "Advice"]]} />
+      <Grid title="Margin by legal entity" rows={data.entities} empty="No delivered orders yet."
+        columns={[["entity", "Entity"], ["revenue", "Sales"], ["material_cost", "Material cost"], ["margin_pct", "Margin %"], ["intercompany_sales", "Intercompany sales"], ["intercompany_purchases", "Intercompany purchases"]]} />
+      <Grid title="Intercompany transfers" rows={data.intercompany} empty="No transfers between entities."
+        columns={[["seller", "Seller"], ["buyer", "Buyer"], ["units", "Units"], ["value", "Value at transfer price"]]} />
+      <Grid title="Subscriptions by tier" rows={data.subscriptions} empty="No subscriptions."
+        columns={[["tier", "Tier"], ["plans", "Plans"], ["devices", "Devices"], ["revenue", "Revenue"], ["renewing_60_days", "Renewing in 60 days"]]} />
       <Grid title="Product transitions" rows={data.transitions} empty="No transition planned."
         columns={[["old_product", "Old product"], ["replacement", "Replacement"], ["launch", "Launch"], ["on_hand", "On hand"], ["demand_to_launch", "Demand to launch"], ["advice", "Advice"]]} />
       <Grid title="Repairs by failure mode" rows={data.failure_modes} empty="No classified repairs."

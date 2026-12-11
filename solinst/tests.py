@@ -158,3 +158,145 @@ class SchemaGuardTests(TestCase):
     def test_noop_on_sqlite(self):
         conn = self.run_command("solinst", vendor="sqlite")
         conn.cursor.assert_not_called()
+
+
+class ManageFactoryTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_solinst_demo", password="Demo-12345-x", stdout=StringIO())
+        cls.admin = User.objects.get(username="admin@solinstdemo")
+
+    def setUp(self):
+        self.client = APIClient()
+        self.client.force_authenticate(self.admin)
+
+    def site(self, code):
+        return Site.objects.get(company=self.admin.company, code=code)
+
+    def new(self, **over):
+        return {"code": "uk-01", "name": "Solinst UK", "entity": "Solinst UK", "city": "Fareham",
+                "country": "United Kingdom", **over}
+
+    def test_admin_adds_a_factory_ready_to_use(self):
+        r = self.client.post("/api/solinst/sites/", self.new(), format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        site = self.site("UK-01")
+        self.assertEqual((site.warehouses.count(), site.lines.count()), (2, 1))
+        self.assertEqual(len(self.client.get("/api/solinst/overview/").json()["sites"]), 7)
+
+    def test_admin_renames_a_factory_everywhere(self):
+        site = self.site("GTN-LL")
+        r = self.client.patch(f"/api/solinst/sites/{site.id}/",
+                              {"code": "GEO", "name": "Georgetown Main", "city": "Acton"}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        site.refresh_from_db()
+        self.assertEqual((site.code, site.name), ("GEO", "Georgetown Main"))
+        self.assertTrue(all(w.name.startswith("GEO ") and w.location == "Acton" for w in site.warehouses.all()))
+        from workforce.models import Department
+        self.assertTrue(Department.objects.filter(code="GEO", name="Georgetown Main").exists())
+
+    def test_bad_values_are_rejected(self):
+        for bad in (self.new(code="GTN-LL"), self.new(name=""), self.new(code="a b"), self.new(city="x" * 81), {}):
+            self.assertEqual(self.client.post("/api/solinst/sites/", bad, format="json").status_code, 400, bad)
+
+    def test_close_and_reopen(self):
+        busy, quiet = self.site("GTN-MT"), self.site("HAL-EL")  # GTN-MT has a transfer on the road
+        self.assertEqual(self.client.post(f"/api/solinst/sites/{busy.id}/status/", {"active": False},
+                                          format="json").status_code, 400)
+        url = f"/api/solinst/sites/{quiet.id}/status/"
+        self.assertEqual(self.client.post(url, {"active": False}, format="json").status_code, 200)
+        data = self.client.get("/api/solinst/overview/").json()
+        self.assertEqual((len(data["sites"]), [s["code"] for s in data["closed"]]), (5, ["HAL-EL"]))
+        self.assertEqual(self.client.post(url, {"active": True}, format="json").status_code, 200)
+        self.assertEqual(len(self.client.get("/api/solinst/overview/").json()["sites"]), 6)
+
+    def test_only_admin_can_change_factories(self):
+        self.client.force_authenticate(User.objects.get(username="victor.production@solinstdemo"))
+        site = self.site("GTN-LL")
+        self.assertEqual(self.client.post("/api/solinst/sites/", self.new(), format="json").status_code, 403)
+        self.assertEqual(self.client.patch(f"/api/solinst/sites/{site.id}/", {"name": "x"}, format="json").status_code, 403)
+        self.assertEqual(self.client.post(f"/api/solinst/sites/{site.id}/status/", {"active": False},
+                                          format="json").status_code, 403)
+
+
+class PlanningAndOrdersTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_solinst_demo", password="Demo-12345-x", stdout=StringIO())
+        cls.admin = User.objects.get(username="admin@solinstdemo")
+        cls.company = cls.admin.company
+
+    def api(self, user=None):
+        c = APIClient()
+        c.force_authenticate(user or self.admin)
+        return c
+
+    def customer(self):
+        from sales.models import Customer
+        return Customer.objects.filter(company=self.company).first()
+
+    def test_quote_becomes_order_awaiting_approval(self):
+        r = self.api().post("/api/solinst/quote-config/order/", {
+            "customer": self.customer().id, "sonde": "Manta+ 20", "sensors": ["pH"], "cable_m": 10, "quantity": 2},
+            format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        from sales.models import SalesOrder
+        so = SalesOrder.objects.get(pk=r.json()["order_id"])
+        self.assertEqual(so.status, "pending_approval")
+        self.assertEqual(so.salesorderitem_set.count(), 1)
+
+    def test_invalid_quote_is_refused_and_creates_nothing(self):
+        from sales.models import SalesOrder
+        before = SalesOrder.objects.count()
+        r = self.api().post("/api/solinst/quote-config/order/", {
+            "customer": self.customer().id, "sonde": "No such sonde", "sensors": [], "cable_m": 1, "quantity": 1},
+            format="json")
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(SalesOrder.objects.count(), before)
+
+    def test_rfq_text_becomes_order(self):
+        r = self.api().post("/api/solinst/rfq/order/", {
+            "customer": self.customer().id, "text": "5 x Levelogger 5 M10"}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+
+    def test_requisition_is_a_draft(self):
+        r = self.api().post("/api/solinst/supplier-risk/requisition/", {}, format="json")
+        self.assertIn(r.status_code, (200, 201), r.content)
+
+    def test_capacity_flags_and_entity_views(self):
+        from solinst import planning
+        call_command("seed_solinst_suite", stdout=StringIO())
+        rows = planning.capacity_check(self.company)
+        self.assertTrue(rows)
+        self.assertTrue(any(r["advice"] != "Within capacity" for r in rows))
+        self.assertGreaterEqual(len(planning.entity_margins(self.company)), 2)
+        self.assertTrue(planning.intercompany(self.company))
+
+    def test_seed_extras_are_idempotent(self):
+        from production.models import ProductionOrder
+        call_command("seed_solinst_suite", stdout=StringIO())
+        n = ProductionOrder.objects.count()
+        call_command("seed_solinst_suite", stdout=StringIO())
+        self.assertEqual(ProductionOrder.objects.count(), n)
+
+    def test_printable_report(self):
+        ins = Instrument.objects.filter(company=self.company, serial="LL5-M10-260002").first()
+        r = self.api().get(f"/api/solinst/instruments/{ins.id}/report/")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("LL5-M10-260002", r.content.decode())
+
+    def test_chat_answers_new_questions(self):
+        from ai_assistant import rules
+        for q in ("which calibrations are overdue", "show me the factories", "supplier risk",
+                  "line capacity", "intercompany", "margin by entity"):
+            out = rules.answer(self.admin, q)
+            self.assertIsNotNone(out, q)
+        call_command("seed_solinst_suite", stdout=StringIO())
+        self.assertIn("Intercompany", rules.answer(self.admin, "intercompany")["response"])
+
+    def test_chat_finance_rules_deny_store_role(self):
+        from ai_assistant import rules
+        store = User.objects.filter(company=self.company, role="store").first()
+        if store:
+            out = rules.answer(store, "executive summary")
+            self.assertNotIn("What needs attention", out["response"])

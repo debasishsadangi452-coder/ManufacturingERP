@@ -35,6 +35,28 @@ export default function Intelligence() {
     mutationFn: () => api.post("/api/solinst/rfq/", { text: rfqText }).then((r) => r.data),
     onError: (e) => toast.error(apiError(e)),
   });
+  const canOrder = ["admin", "sales"].includes(user?.role ?? "");
+  const customers = useQuery({ queryKey: ["sl-customers"], queryFn: async () => (await api.get("/api/sales/customers/")).data, enabled: canOrder });
+  const emails = useQuery({ queryKey: ["sl-rfq-emails"], queryFn: () => get("rfq/emails/"), enabled: canOrder });
+  const [customer, setCustomer] = useState("");
+  const [created, setCreated] = useState<any>(null);
+  const makeOrder = useMutation({
+    mutationFn: (kind: "quote" | "rfq") =>
+      kind === "quote"
+        ? api.post("/api/solinst/quote-config/order/", { customer, sonde, sensors, cable_m: cable, quantity: qty }).then((r) => r.data)
+        : api.post("/api/solinst/rfq/order/", { customer, text: rfqText }).then((r) => r.data),
+    onSuccess: (d) => { setCreated(d); toast.success(`${d.reference} created, waiting for approval`); },
+    onError: (e) => toast.error(apiError(e)),
+  });
+  const customerPicker = canOrder && (
+    <div className="flex flex-wrap items-center gap-2">
+      <select className="h-9 rounded-md border bg-background px-2 text-sm" value={customer} onChange={(e) => setCustomer(e.target.value)}>
+        <option value="">Customer for the order…</option>
+        {((customers.data?.results ?? customers.data) ?? []).map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+      </select>
+      {created && <span className="text-xs text-muted-foreground">{created.reference} for {created.customer}: {created.next}</span>}
+    </div>
+  );
   const toggle = (s: string) => setSensors((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s]));
 
   return (
@@ -86,7 +108,11 @@ export default function Intelligence() {
                     <Button key={s} size="sm" variant={sensors.includes(s) ? "default" : "outline"} onClick={() => toggle(s)}>{s}</Button>
                   ))}
                 </div>
-                <Button onClick={() => quote.mutate()} disabled={quote.isPending}>Validate &amp; price</Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button onClick={() => quote.mutate()} disabled={quote.isPending}>Validate &amp; price</Button>
+                  {canOrder && <Button variant="outline" disabled={!customer || !quote.data?.valid || makeOrder.isPending} onClick={() => makeOrder.mutate("quote")}>Create order for approval</Button>}
+                </div>
+                {customerPicker}
                 {quote.data && (
                   <div className="space-y-1 text-sm">
                     {quote.data.problems.map((p: string) => <p key={p} className="text-destructive">{p}</p>)}
@@ -100,8 +126,21 @@ export default function Intelligence() {
           <TabsContent value="rfq">
             <Card><CardHeader><CardTitle className="text-base">Paste an RFQ</CardTitle></CardHeader>
               <CardContent className="space-y-3">
+                {canOrder && (emails.data?.length ?? 0) > 0 && (
+                  <select className="h-9 rounded-md border bg-background px-2 text-sm" defaultValue="" onChange={(e) => {
+                    const m = emails.data.find((x: any) => String(x.id) === e.target.value);
+                    if (m) setRfqText(m.body);
+                  }}>
+                    <option value="">Load from an inbound email…</option>
+                    {emails.data.map((m: any) => <option key={m.id} value={m.id}>{m.sender}: {m.subject}</option>)}
+                  </select>
+                )}
                 <textarea className="h-32 w-full rounded-md border bg-background p-2 text-sm" value={rfqText} onChange={(e) => setRfqText(e.target.value)} />
-                <Button onClick={() => rfq.mutate()} disabled={rfq.isPending}>Draft quotation</Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button onClick={() => rfq.mutate()} disabled={rfq.isPending}>Draft quotation</Button>
+                  {canOrder && <Button variant="outline" disabled={!customer || !rfq.data || makeOrder.isPending} onClick={() => makeOrder.mutate("rfq")}>Create order for approval</Button>}
+                </div>
+                {customerPicker}
                 {rfq.data && (
                   <div className="space-y-1 text-sm">
                     {rfq.data.lines.map((l: any) => <p key={l.sku}>{l.quantity} × {l.item} ({l.sku}) = {usd(l.amount)}</p>)}

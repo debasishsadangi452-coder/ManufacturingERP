@@ -5,13 +5,14 @@ import re
 import statistics
 from collections import defaultdict
 from datetime import date, timedelta
+from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import Q, Sum
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from inventory.models import Item, Stock
+from inventory.models import Item, Stock, Warehouse
 from inventory.services import decrease_stock, increase_stock
 
 from .models import CalibrationCert, Instrument, Reading, SellThrough, Site, SiteAccess, StockTransfer
@@ -80,6 +81,91 @@ def item_by_site(user, item):
     return out
 
 
+# ---------------------------------------------------------------- managing factories (admin)
+
+SITE_FIELDS = {"code": 12, "name": 100, "entity": 80, "city": 80, "country": 60, "focus": 160}
+
+
+def _site_values(company, data, site=None):
+    """Validate the editable factory fields; a new factory needs all but `focus`."""
+    values = {}
+    for field, limit in SITE_FIELDS.items():
+        if field not in data:
+            if site is None and field != "focus":
+                raise ValidationError({field: "This field is required."})
+            continue
+        value = str(data[field] or "").strip()
+        if not value and field != "focus":
+            raise ValidationError({field: "This field is required."})
+        if len(value) > limit:
+            raise ValidationError({field: f"Use at most {limit} characters."})
+        values[field] = value
+    if "code" in values:
+        values["code"] = values["code"].upper()
+        if not re.fullmatch(r"[A-Z0-9-]+", values["code"]):
+            raise ValidationError({"code": "Use letters, numbers and hyphens only."})
+    # The HR department of a factory shares its code and name, so both must stay unique.
+    from workforce.models import Department
+
+    others = Site.objects.filter(company=company)
+    departments = Department.objects.filter(company=company)
+    if site:
+        others, departments = others.exclude(pk=site.pk), departments.exclude(code=site.code)
+    for field in ("code", "name"):
+        if field in values and (others.filter(**{f"{field}__iexact": values[field]}).exists()
+                                or departments.filter(**{f"{field}__iexact": values[field]}).exists()):
+            raise ValidationError({field: f"Another factory or department already uses this {field}."})
+    return values
+
+
+@transaction.atomic
+def create_site(company, data):
+    """A new factory gets its own warehouses, a production line and an HR department."""
+    from production.models import ProductionLine
+    from workforce.models import Department
+
+    site = Site.objects.create(company=company, **_site_values(company, data))
+    for suffix, kind in (("Components", "raw_material"), ("Finished Goods", "finished_goods")):
+        site.warehouses.add(Warehouse.objects.create(
+            company=company, name=f"{site.code} {suffix}", location=site.city, warehouse_type=kind))
+    site.lines.add(ProductionLine.objects.create(company=company, name=f"{site.code} Line 1", capacity=100))
+    Department.objects.create(company=company, name=site.name, code=site.code)
+    return site
+
+
+@transaction.atomic
+def update_site(site, data):
+    """Edit a factory and carry a new code, name or city to what is labelled with it."""
+    from workforce.models import Department
+
+    old_code = site.code
+    for field, value in _site_values(site.company, data, site).items():
+        setattr(site, field, value)
+    site.save()
+    Department.objects.filter(company=site.company, code=old_code).update(code=site.code, name=site.name)
+    for related in (site.warehouses.all(), site.lines.all()):
+        for obj in related:
+            if obj.name.startswith(f"{old_code} "):
+                obj.name = site.code + obj.name[len(old_code):]
+            if hasattr(obj, "location"):
+                obj.location = site.city
+            obj.save()
+    return site
+
+
+def set_site_active(site, active):
+    """Closing hides a factory but keeps its stock and history; it can be reopened."""
+    if not active:
+        if StockTransfer.objects.filter(Q(from_site=site) | Q(to_site=site),
+                                        status__in=["requested", "in_transit"]).exists():
+            raise ValidationError("Finish or cancel this factory's open transfers first.")
+        if not Site.objects.filter(company=site.company, is_active=True).exclude(pk=site.pk).exists():
+            raise ValidationError("At least one factory must stay open.")
+    site.is_active = active
+    site.save(update_fields=["is_active"])
+    return site
+
+
 # ---------------------------------------------------------------- transfers
 
 def _warehouse(site, item, qty=None):
@@ -119,6 +205,10 @@ def advance_transfer(user, transfer, action):
     if action == "send" and transfer.status == "requested":
         decrease_stock(transfer.item, transfer.from_warehouse, transfer.quantity, user=user, reference=ref)
         transfer.status, transfer.shipped_at = "in_transit", timezone.now()
+        if transfer.from_site.entity != transfer.to_site.entity:  # intercompany sale at cost plus markup
+            from .planning import INTERCOMPANY_MARKUP
+
+            transfer.transfer_price = ((transfer.item.purchase_cost or 0) * (1 + INTERCOMPANY_MARKUP)).quantize(Decimal("0.01"))
     elif action == "receive" and transfer.status == "in_transit":
         increase_stock(transfer.item, transfer.to_warehouse, transfer.quantity, user=user, reference=ref)
         transfer.status, transfer.received_at = "received", timezone.now()

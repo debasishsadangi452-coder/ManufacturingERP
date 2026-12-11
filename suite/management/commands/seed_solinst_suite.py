@@ -42,14 +42,15 @@ class Command(BaseCommand):
         company = Company.objects.filter(slug=options["slug"]).first()
         if not company or not Site.objects.filter(company=company).exists():
             raise CommandError("Seed the factory demo first: python manage.py seed_solinst_demo")
-        if Record.objects.filter(company=company).exists():
-            self.stdout.write("HR and business-suite data already present. Nothing changed.")
-            return
         self.company = company
         self.admin = User.objects.filter(company=company, role="admin").order_by("id").first()
         self.rng = random.Random(7)
         self.today = timezone.localdate()
         self.sites = list(Site.objects.filter(company=company).order_by("code"))
+        self._planning_extras()  # guarded, so existing deployments pick these up too
+        if Record.objects.filter(company=company).exists():
+            self.stdout.write("HR and business-suite data already present. Nothing changed.")
+            return
         if options["password"] and not User.objects.filter(company=company, role="hr").exists():
             User.objects.create_user(username=generate_username("Hana", "hr", company), password=options["password"],
                                      role="hr", company=company, first_name="Hana")
@@ -60,6 +61,53 @@ class Command(BaseCommand):
         self._registers(people)
         self.stdout.write(self.style.SUCCESS(
             f"Added {len(people)} employees and {Record.objects.filter(company=company).count()} HR/business records."))
+
+    def _planning_extras(self):
+        """Intercompany transfer, a loaded line, RFQ emails and subscription tiers. Each step runs once."""
+        from datetime import datetime
+
+        from production.models import ProductionLine, ProductionOrder
+        from sales.models import InboundOrderEmail
+        from solinst import services as site_services
+        from solinst.models import StockTransfer
+
+        company, by_code = self.company, {s.code: s for s in self.sites}
+        if "AUS-EU" in by_code and "KIT-SV" in by_code and not StockTransfer.objects.filter(
+                company=company, transfer_price__isnull=False).exists():
+            aus_stock = site_services.site_stock(by_code["AUS-EU"])
+            for item in Item.objects.filter(company=company, category="finished_good").order_by("id"):
+                if aus_stock.get(item.id, 0) < 2:
+                    continue
+                try:
+                    t = site_services.request_transfer(self.admin, item, 2, by_code["AUS-EU"], by_code["KIT-SV"],
+                                                       "Stock for distributors (intercompany)")
+                    site_services.advance_transfer(self.admin, t, "send")
+                    site_services.advance_transfer(self.admin, t, "receive")
+                    break
+                except Exception:  # noqa: BLE001  (demo data only: try the next item)
+                    continue
+        line = ProductionLine.objects.filter(company=company, name__startswith="AUS-EU").order_by("id").first()
+        template = ProductionOrder.objects.filter(line__company=company).order_by("id").first()
+        if line and template and not ProductionOrder.objects.filter(line=line, status="scheduled").exists():
+            line.capacity = 20
+            line.save(update_fields=["capacity"])
+            template.pk = template.id = None
+            template.line, template.status, template.quantity = line, "scheduled", 900
+            template.order_number = ""
+            template.planned_end = timezone.now() + timedelta(days=6)
+            template.save()
+        if not InboundOrderEmail.objects.filter(company=company, sender="buyer@boreal-consulting.example").exists():
+            for sender, subject, body in (
+                    ("buyer@boreal-consulting.example", "RFQ: loggers for the spring programme",
+                     "Hello,\nPlease quote:\n10 x Levelogger 5 M10\n4 x Barologger 5 M5\nThanks, Boreal Environmental"),
+                    ("procurement@hydro-prairie.example", "Quote request",
+                     "Please quote 3 x Manta+ 20 sonde and 2 x Water Level Meter 101.")):
+                InboundOrderEmail.objects.create(company=company, sender=sender, subject=subject, raw_body=body,
+                                                 status="received")
+        for r in Record.objects.filter(company=company, kind="subscription"):
+            if not r.data.get("tier"):
+                r.data = {**r.data, "tier": "Premium analytics" if int(r.data.get("devices") or 0) >= 20 else "Standard"}
+                r.save(update_fields=["data"])
 
     def _day(self, offset):
         return self.today + timedelta(days=offset)

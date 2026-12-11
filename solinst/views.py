@@ -1,4 +1,5 @@
 from django.shortcuts import get_object_or_404
+from django.http import HttpResponse
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -6,8 +7,8 @@ from rest_framework.views import APIView
 
 from inventory.models import Item
 
-from . import services
-from .models import Instrument, StockTransfer
+from . import orders, planning, reports, services
+from .models import Instrument, Site, StockTransfer
 
 READ = ("admin", "sales", "store", "quality", "production", "finance")
 OPERATE = ("admin", "store", "production")
@@ -29,10 +30,37 @@ class _Base(APIView):
 
 class OverviewView(_Base):
     def get(self, request):
-        return Response(services.company_overview(self.user()))
+        u = self.user()
+        data = services.company_overview(u)
+        if u.role == "admin":
+            data["closed"] = list(Site.objects.filter(company=u.company, is_active=False)
+                                  .values("id", "code", "name", "city"))
+        return Response(data)
+
+
+class SiteListView(_Base):
+    def post(self, request):
+        u = self.user(("admin",))
+        return Response(services.site_summary(services.create_site(u.company, request.data)), status=201)
+
+
+class SiteStatusView(_Base):
+    def post(self, request, pk):
+        u = self.user(("admin",))
+        site = get_object_or_404(Site, pk=pk, company=u.company)
+        active = request.data.get("active")
+        if not isinstance(active, bool):
+            raise ValidationError({"active": "Send true or false."})
+        services.set_site_active(site, active)
+        return Response({"id": site.id, "active": site.is_active})
 
 
 class SiteDetailView(_Base):
+    def patch(self, request, pk):
+        u = self.user(("admin",))
+        site = get_object_or_404(Site, pk=pk, company=u.company)
+        return Response(services.site_summary(services.update_site(site, request.data)))
+
     def get(self, request, pk):
         u = self.user()
         site = self.site(u, pk)
@@ -112,6 +140,13 @@ class InstrumentDetailView(_Base):
         return Response(data)
 
 
+class InstrumentReportView(_Base):
+    def get(self, request, pk):
+        u = self.user()
+        ins = get_object_or_404(Instrument, pk=pk, company=u.company, site__in=services.accessible_sites(u))
+        return HttpResponse(reports.instrument_report_html(ins), content_type="text/html; charset=utf-8")
+
+
 class CalibrationDueView(_Base):
     def get(self, request):
         return Response(services.calibration_due(self.user().company))
@@ -138,6 +173,39 @@ class QuoteConfigView(_Base):
                                                      float(d.get("cable_m", 0)), int(d.get("quantity", 1))))
         except (TypeError, ValueError):
             raise ValidationError("cable_m and quantity must be numbers.")
+
+
+class QuoteOrderView(_Base):
+    roles = ("admin", "sales")
+
+    def post(self, request):
+        u, d = self.user(self.roles), request.data
+        try:
+            return Response(orders.order_from_quote(u, d.get("customer"), d.get("sonde", ""), list(d.get("sensors", [])),
+                                                    float(d.get("cable_m", 0)), int(d.get("quantity", 1))), status=201)
+        except (TypeError, ValueError):
+            raise ValidationError("cable_m and quantity must be numbers.")
+
+
+class RFQOrderView(_Base):
+    def post(self, request):
+        u = self.user(("admin", "sales"))
+        return Response(orders.order_from_rfq(u, request.data.get("customer"), str(request.data.get("text", ""))),
+                        status=201)
+
+
+class RFQEmailsView(_Base):
+    def get(self, request):
+        return Response(orders.inbound_emails(self.user(("admin", "sales", "store")).company))
+
+
+class RequisitionView(_Base):
+    def post(self, request):
+        u = self.user(("admin", "store"))
+        ids = request.data.get("materials")
+        if ids is not None and not (isinstance(ids, list) and all(isinstance(i, int) for i in ids)):
+            raise ValidationError({"materials": "Send a list of item ids."})
+        return Response(orders.requisition_from_risk(u, ids), status=201)
 
 
 class RFQView(_Base):
