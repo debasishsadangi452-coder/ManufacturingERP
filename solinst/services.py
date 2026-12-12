@@ -20,13 +20,23 @@ from .models import CalibrationCert, Instrument, Reading, SellThrough, Site, Sit
 
 # ---------------------------------------------------------------- access
 
-def accessible_sites(user):
-    """Admins (and users with no restriction rows) see every site of the company."""
+def active_site(user):
+    """The factory an admin has picked in the selector, or None for all factories."""
+    return getattr(user, "_active_site", None)
+
+
+def accessible_sites(user, scoped=True):
+    """Admins (and users with no restriction rows) see every site of the company.
+
+    With scoped=True an admin's chosen factory narrows the list to that one. Pass scoped=False where the user
+    must still be able to name any of their factories, such as the two ends of a stock transfer.
+    """
     sites = Site.objects.filter(company=user.company, is_active=True)
-    if user.role == "admin":
-        return sites
-    ids = list(SiteAccess.objects.filter(user=user).values_list("site_id", flat=True))
-    return sites.filter(id__in=ids) if ids else sites
+    if user.role != "admin":
+        ids = list(SiteAccess.objects.filter(user=user).values_list("site_id", flat=True))
+        sites = sites.filter(id__in=ids) if ids else sites
+    chosen = active_site(user) if scoped else None
+    return sites.filter(pk=chosen.pk) if chosen else sites
 
 
 # ---------------------------------------------------------------- sites
@@ -236,10 +246,13 @@ def calibration_status(instrument, today=None):
     return "valid", cert
 
 
-def calibration_due(company, within_days=30):
+def calibration_due(company, within_days=30, site=None):
     today = timezone.localdate()
     rows = []
-    for ins in Instrument.objects.filter(company=company).exclude(status="retired").select_related("item", "site"):
+    instruments = Instrument.objects.filter(company=company).exclude(status="retired").select_related("item", "site")
+    if site:
+        instruments = instruments.filter(site=site)
+    for ins in instruments:
         state, cert = calibration_status(ins, today)
         if state in ("overdue", "due_soon", "uncalibrated", "failed"):
             rows.append({"serial": ins.serial, "item": ins.item.name, "site": ins.site.code, "customer": ins.customer,
@@ -460,7 +473,7 @@ def parse_rfq(company, text):
 
 def executive_summary(user):
     over = company_overview(user)
-    cal = calibration_due(user.company)
+    cal = calibration_due(user.company, site=active_site(user))
     advice = [a for a in replenishment_advice(user) if a["shortfall"] > 0][:5]
     worst = sorted(over["sites"], key=lambda s: -s["low_stock"])[:1]
     headlines = [f"{over['totals']['sites']} factories, inventory value {over['totals']['inventory_value']:,.0f}.",

@@ -3,6 +3,8 @@
 Each handler answers only when the company actually has that data, and returns
 None otherwise so the normal rules (or the model) still get the message.
 """
+from solinst.services import active_site
+
 from .rules_common import allowed, denied, find_one
 
 MANAGERS = ("sales", "store", "production", "quality", "finance")
@@ -19,7 +21,7 @@ def calibration(user, text, m):
 
     if not Instrument.objects.filter(company=user.company).exists():
         return None
-    rows = services.calibration_due(user.company)
+    rows = services.calibration_due(user.company, site=services.active_site(user))
     if not rows:
         return "Every instrument's calibration is valid."
     return _list("Calibration attention", [
@@ -102,7 +104,7 @@ def capacity(user, text, m):
 
     if not Site.objects.filter(company=user.company).exists():
         return None
-    rows = planning.capacity_check(user.company)
+    rows = planning.capacity_check(user.company, active_site(user))
     if not rows:
         return "No production line has queued work."
     return _list("Line load", [f"{r['line']}: {r['queued_units']:g} units queued, {r['backlog_days']} days"
@@ -212,7 +214,7 @@ def abc(user, text, m):
         return None
     if not allowed(user, "store", "finance"):
         return denied("see the ABC analysis")
-    rows = [r for r in mrp.abc_analysis(user.company) if r["class"] == "A"]
+    rows = [r for r in mrp.abc_analysis(user.company, active_site(user)) if r["class"] == "A"]
     return _list("Class A items (about 80% of stock value)", [f"{r['item']}: {r['value']:,.0f} ({r['share_pct']}%)" for r in rows]) if rows else None
 
 
@@ -221,7 +223,7 @@ def assets(user, text, m):
 
     if not allowed(user, "finance", "production"):
         return denied("see fixed assets")
-    rows = suite.fixed_assets(user.company)
+    rows = suite.fixed_assets(user.company, active_site(user))
     return _list("Fixed assets", [f"{r['asset']} ({r['site']}): net book value {r['net_book_value']:,.0f} of {r['cost']:,.0f}"
                                   for r in rows]) if rows else None
 
@@ -229,7 +231,7 @@ def assets(user, text, m):
 def quality_actions(user, text, m):
     from suite import services as suite
 
-    rows = suite.quality_actions(user.company)
+    rows = suite.quality_actions(user.company, active_site(user))
     if not rows:
         return None
     return _list("Open quality actions", [f"{r['number']} {r['title']} ({r['site']})" + (" - OVERDUE" if r["overdue"] else "")

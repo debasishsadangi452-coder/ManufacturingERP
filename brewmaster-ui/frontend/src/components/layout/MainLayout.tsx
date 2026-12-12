@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useState } from "react";
 import { Sidebar } from "./Sidebar";
 import { Header } from "./Header";
+import { FactorySelector } from "./FactorySelector";
 import { cn } from "@/lib/utils";
 
 import { LoadingScreen } from "../ui/loading-screen";
@@ -35,6 +36,7 @@ export function MainLayout({ children, title, subtitle, isLoading }: MainLayoutP
         )}
       >
         <Header title={title} subtitle={subtitle} />
+        <FactorySelector />
 
         <main className="relative flex-1 p-7">
           {/* Scoped to the content area so the sidebar stays usable while loading. */}

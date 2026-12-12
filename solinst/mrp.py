@@ -19,8 +19,11 @@ OPEN_PO = ("approved", "ordered", "partially_received")
 MAX_DEPTH = 10
 
 
-def _on_hand(company):
-    rows = Stock.objects.filter(item__company=company).values("item_id").annotate(q=Sum("quantity"))
+def _on_hand(company, site=None):
+    stock = Stock.objects.filter(item__company=company)
+    if site:
+        stock = stock.filter(warehouse__in=site.warehouses.all())
+    rows = stock.values("item_id").annotate(q=Sum("quantity"))
     return {r["item_id"]: float(r["q"] or 0) for r in rows}
 
 
@@ -100,9 +103,9 @@ def atp(user, item, quantity):
             "can_promise_now": ok, "verdict": verdict, "by_site": sorted(per_site, key=lambda r: -r["available"])}
 
 
-def abc_analysis(company):
+def abc_analysis(company, site=None):
     """Pareto classes by stock value: A = first 80 % of value, B = next 15 %, C = the rest."""
-    stock = _on_hand(company)
+    stock = _on_hand(company, site)
     rows = []
     for item in Item.objects.filter(company=company):
         qty = stock.get(item.id, 0.0)

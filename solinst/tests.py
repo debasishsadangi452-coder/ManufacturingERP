@@ -390,3 +390,74 @@ class InforParityTests(TestCase):
         item = Item.objects.filter(company=self.company, category="finished_good").first()
         out = rules.answer(self.admin, f"can we promise 1 {item.name}")
         self.assertIsNotNone(out)
+
+
+class FactorySelectorTests(TestCase):
+    """The admin's X-Factory header narrows the view to one factory, for admins only."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_solinst_demo", password="Demo-12345-x", stdout=StringIO())
+        cls.admin = User.objects.get(username="admin@solinstdemo")
+        cls.company = cls.admin.company
+        cls.prod = User.objects.get(username="victor.production@solinstdemo")
+
+    def call(self, user, path, factory=None, method="get", data=None):
+        from rest_framework_simplejwt.tokens import AccessToken
+        c = APIClient()
+        extra = {"HTTP_AUTHORIZATION": f"Bearer {AccessToken.for_user(user)}"}
+        if factory is not None:
+            extra["HTTP_X_FACTORY"] = str(factory)
+        return getattr(c, method)(path, data, format="json", **extra) if data is not None else getattr(c, method)(path, **extra)
+
+    def site(self, code):
+        return Site.objects.get(company=self.company, code=code)
+
+    def test_overview_and_instruments_narrow_to_the_chosen_factory(self):
+        aus = self.site("AUS-EU")
+        data = self.call(self.admin, "/api/solinst/overview/", aus.id).json()
+        self.assertEqual([s["code"] for s in data["sites"]], ["AUS-EU"])
+        every = self.call(self.admin, "/api/solinst/overview/").json()
+        self.assertEqual(len(every["sites"]), 6)
+        rows = self.call(self.admin, "/api/solinst/instruments/", aus.id).json()["results"]
+        self.assertTrue(rows)
+        self.assertEqual({r["site"] for r in rows}, {"AUS-EU"})
+
+    def test_selector_list_is_never_narrowed(self):
+        rows = self.call(self.admin, "/api/solinst/sites/", self.site("AUS-EU").id).json()
+        self.assertEqual(len(rows), 6)
+
+    def test_calibration_and_line_load_are_scoped(self):
+        call_command("seed_solinst_suite", stdout=StringIO())
+        gtn = self.site("GTN-LL")
+        cal = self.call(self.admin, "/api/solinst/calibration-due/", gtn.id).json()
+        self.assertTrue(all(r["site"] == "GTN-LL" for r in cal))
+        lines = self.call(self.admin, "/api/suite/insights/", gtn.id).json()["capacity"]
+        self.assertTrue(all(r["site"] == "GTN-LL" for r in lines))
+
+    def test_transfer_between_two_factories_still_works_while_one_is_chosen(self):
+        item = Item.objects.filter(company=self.company, category="finished_good").first()
+        r = self.call(self.admin, "/api/solinst/transfers/", self.site("GTN-LL").id, "post", {
+            "item": item.id, "quantity": 1, "from_site": self.site("GTN-LL").id, "to_site": self.site("KIT-SV").id})
+        self.assertEqual(r.status_code, 201, r.content)
+
+    def test_bad_ids_are_ignored_and_never_widen_access(self):
+        for bad in ("abc", "999999", "-1"):
+            self.assertEqual(len(self.call(self.admin, "/api/solinst/overview/", bad).json()["sites"]), 6, bad)
+        # A restricted plant user cannot pick another factory with the header.
+        other = self.site("AUS-EU")
+        seen = {s["code"] for s in self.call(self.prod, "/api/solinst/overview/", other.id).json()["sites"]}
+        self.assertEqual(seen, {s["code"] for s in self.call(self.prod, "/api/solinst/overview/").json()["sites"]})
+
+    def test_closed_factory_choice_is_ignored(self):
+        kit = self.site("KIT-SV")
+        kit.is_active = False
+        kit.save(update_fields=["is_active"])
+        self.assertEqual(len(self.call(self.admin, "/api/solinst/overview/", kit.id).json()["sites"]), 5)
+
+    def test_chat_uses_the_chosen_factory(self):
+        from ai_assistant import rules
+        self.admin._active_site = self.site("AUS-EU")
+        out = rules.answer(self.admin, "show me the factories")
+        self.assertIn("AUS-EU", out["response"])
+        self.assertNotIn("GTN-LL", out["response"])

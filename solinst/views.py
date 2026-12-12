@@ -25,7 +25,7 @@ class _Base(APIView):
         return u
 
     def site(self, user, pk):
-        return get_object_or_404(services.accessible_sites(user), pk=pk)
+        return get_object_or_404(services.accessible_sites(user, scoped=False), pk=pk)
 
 
 class OverviewView(_Base):
@@ -39,6 +39,11 @@ class OverviewView(_Base):
 
 
 class SiteListView(_Base):
+    def get(self, request):
+        """Every open factory, for the admin's selector. It is not narrowed by the current choice."""
+        u = self.user(("admin",))
+        return Response(list(services.accessible_sites(u, scoped=False).order_by("code").values("id", "code", "name")))
+
     def post(self, request):
         u = self.user(("admin",))
         return Response(services.site_summary(services.create_site(u.company, request.data)), status=201)
@@ -98,7 +103,7 @@ class TransferListView(_Base):
             qty = float(d.get("quantity"))
         except (Item.DoesNotExist, TypeError, ValueError):
             raise ValidationError("Choose an item and a numeric quantity.")
-        sites = services.accessible_sites(u)
+        sites = services.accessible_sites(u, scoped=False)
         t = services.request_transfer(u, item, qty, get_object_or_404(sites, pk=d.get("from_site")),
                                       get_object_or_404(sites, pk=d.get("to_site")), d.get("note", ""))
         return Response(_transfer_row(t), status=201)
@@ -149,7 +154,7 @@ class InstrumentReportView(_Base):
 
 class CalibrationDueView(_Base):
     def get(self, request):
-        return Response(services.calibration_due(self.user().company))
+        return Response(services.calibration_due(self.user().company, site=services.active_site(self.request.user)))
 
 
 class ForecastView(_Base):

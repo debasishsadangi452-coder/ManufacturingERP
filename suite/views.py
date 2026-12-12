@@ -38,7 +38,7 @@ class RegisterListView(_Base):
         if u.role in HR:
             employees = [{"id": e.id, "label": e.name} for e in Employee.objects.filter(company=u.company)]
         return Response({"registers": registers, "employees": employees,
-                         "sites": [{"id": s.id, "label": s.code} for s in accessible_sites(u)]})
+                         "sites": [{"id": s.id, "label": s.code} for s in accessible_sites(u, scoped=False)]})
 
 
 class RecordListView(_Base):

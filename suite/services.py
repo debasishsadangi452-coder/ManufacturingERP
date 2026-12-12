@@ -10,7 +10,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from inventory.models import Item, Stock
 from solinst.models import Instrument, Site
-from solinst.services import accessible_sites, seasonal_forecast
+from solinst.services import accessible_sites, active_site, seasonal_forecast
 from workforce.models import Department, Employee, LeaveRequest, SafetyIncident
 
 from .models import Record
@@ -35,7 +35,8 @@ def visible(kind, user):
         return qs.filter(owner=user)
     if user.role != "admin":
         return qs.filter(site__isnull=True) | qs.filter(site__in=accessible_sites(user))
-    return qs
+    chosen = active_site(user)
+    return qs.filter(site__isnull=True) | qs.filter(site=chosen) if chosen else qs
 
 
 def _clean(field, raw, user):
@@ -56,7 +57,7 @@ def _clean(field, raw, user):
                 raise ValueError
             return value
         if kind == "site":
-            return accessible_sites(user).get(pk=raw)
+            return accessible_sites(user, scoped=False).get(pk=raw)
         if kind == "employee":
             return Employee.objects.get(pk=raw, company=user.company)
     except (InvalidOperation, ValueError, TypeError, Site.DoesNotExist, Employee.DoesNotExist):
@@ -122,6 +123,9 @@ def _hire(record, user):
 def hr_overview(user):
     company = user.company
     people = Employee.objects.filter(company=company).exclude(status__in=["resigned", "terminated"])
+    chosen = active_site(user)
+    if chosen:
+        people = people.filter(department__code=chosen.code)
     openings = Record.objects.filter(company=company, kind="job_opening", status="open")
     return {
         "headcount": people.count(),
@@ -232,11 +236,12 @@ def failure_modes(company):
     return sorted(rows, key=lambda v: -v["count"])
 
 
-def fixed_assets(company):
+def fixed_assets(company, site=None):
     """Straight-line depreciation to today: cost, charge so far and net book value per asset."""
     today = timezone.localdate()
     out = []
-    for r in Record.objects.filter(company=company, kind="fixed_asset").select_related("site").order_by("number"):
+    records = Record.objects.filter(company=company, kind="fixed_asset").select_related("site").order_by("number")
+    for r in (records.filter(site=site) if site else records):
         try:
             start = date.fromisoformat(r.data.get("in_service_on", ""))
             life = max(float(r.data.get("life_years") or 0), 0.1)
@@ -252,11 +257,12 @@ def fixed_assets(company):
     return out
 
 
-def quality_actions(company):
+def quality_actions(company, site=None):
     """Open NCRs and CAPAs, with the ones past their date first."""
     today = timezone.localdate()
     rows = []
-    for r in Record.objects.filter(company=company, kind__in=["ncr", "capa"]).exclude(status="closed").select_related("site"):
+    records = Record.objects.filter(company=company, kind__in=["ncr", "capa"]).exclude(status="closed").select_related("site")
+    for r in (records.filter(site=site) if site else records):
         rows.append({"number": r.number, "title": r.title, "site": r.site.code if r.site else "-", "status": r.status,
                      "severity": r.data.get("severity", ""), "due": r.due.isoformat() if r.due else "",
                      "overdue": bool(r.due and r.due < today)})
@@ -280,15 +286,15 @@ def subscriptions(company):
 def insights(user):
     from solinst import mrp, planning
 
-    company = user.company
+    company, site = user.company, active_site(user)
     out = {"delivery_risk": delivery_risk(company), "supplier_risk": supplier_risk(company),
-           "capacity": planning.capacity_check(company), "transitions": transitions(company),
-           "failure_modes": failure_modes(company), "quality_actions": quality_actions(company)}
+           "capacity": planning.capacity_check(company, site), "transitions": transitions(company),
+           "failure_modes": failure_modes(company), "quality_actions": quality_actions(company, site)}
     if user.role in ("admin", "store", "production", "finance"):
         out["mrp"] = mrp.mrp(company)
-        out["abc"] = mrp.abc_analysis(company)[:25]
+        out["abc"] = mrp.abc_analysis(company, site)[:25]
     if user.role in ("admin", "finance", "production"):
-        out["fixed_assets"] = fixed_assets(company)
+        out["fixed_assets"] = fixed_assets(company, site)
     if user.role in ("admin", "finance", "sales"):
         out["subscriptions"] = subscriptions(company)
     if user.role in ("admin", "finance"):

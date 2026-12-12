@@ -14,12 +14,15 @@ BACKLOG_DAYS = 5  # a queue longer than this is flagged
 INTERCOMPANY_MARKUP = Decimal("0.15")  # transfer price between entities = cost + 15%
 
 
-def capacity_check(company):
+def capacity_check(company, site=None):
     """Queued work against each line's capacity, and which orders will miss their planned end."""
     site_of = {line.id: site.code for site in Site.objects.filter(company=company) for line in site.lines.all()}
     now = timezone.now()
     out = []
-    for line in ProductionLine.objects.filter(company=company):
+    lines = ProductionLine.objects.filter(company=company)
+    if site:
+        lines = lines.filter(pk__in=site.lines.values_list("pk", flat=True))
+    for line in lines:
         orders = list(ProductionOrder.objects.filter(line=line).exclude(status__in=["completed", "cancelled"])
                       .order_by("planned_start", "id"))
         if not orders:

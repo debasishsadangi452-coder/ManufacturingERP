@@ -100,3 +100,24 @@ Still not built: a live connector to Solinst's own systems (needs credentials), 
 | CPQ, RFQ to order, approval | Built |
 | Financials (GL, AP, AR, bank, tax) | Existing accounting, procurement and sales modules |
 | Not built | Multi-currency and exchange rates, finite-capacity scheduling (APS), warehouse bins and picking waves, MES machine data, PLM/CAD, Infor OS/ION connectors |
+
+## Factory selector (admin)
+
+An admin sees a **Factory** bar at the top of every page. Choose one factory and the pages narrow to it; choose
+**All factories** to remove the filter. The choice is remembered in the browser.
+
+How it works: the browser sends the chosen factory id in the `X-Factory` header. `solinst/auth.py` reads it after
+login and only for admins; it can narrow what is shown and never widens access. A closed, unknown or non-numeric id
+is ignored. Non-admins are never affected (they stay limited by their `SiteAccess` rows).
+
+| Narrowed to the chosen factory | Stays company-wide |
+|---|---|
+| Factory overview and stock, transfers, instruments, calibration due, available to promise | Sales orders, MRP, supplier and material risk, late-order check |
+| Line load, fixed assets, NCR and CAPA, ABC analysis, headcount, executive summary, register lists | Margins, cash flow, entity margins, intercompany, subscriptions, demand forecast |
+| Chat answers for the same items | |
+
+Why company-wide: orders, purchase orders and reorder points belong to the company, not to one factory, so a
+per-factory version would be misleading.
+
+The **Factories** page always lists every factory (so the admin can add, edit, close and switch). Choosing a
+factory there takes effect on the other pages. Stock transfers can still name any two factories while one is chosen.
