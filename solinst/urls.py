@@ -15,6 +15,8 @@ urlpatterns = [
     path("forecast/", views.ForecastView.as_view()),
     path("quote-config/", views.QuoteConfigView.as_view()),
     path("rfq/", views.RFQView.as_view()),
+    path("mrp/", views.MRPView.as_view()),
+    path("atp/", views.ATPView.as_view()),
     path("rfq/order/", views.RFQOrderView.as_view()),
     path("rfq/emails/", views.RFQEmailsView.as_view()),
     path("quote-config/order/", views.QuoteOrderView.as_view()),

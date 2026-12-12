@@ -106,6 +106,23 @@ REGISTERS = {
         {"draft": ["verified"], "verified": []},
         [title("Period"), SITE, f("energy_kwh", "Energy (kWh)", "number"), f("water_m3", "Water (m3)", "number"),
          f("waste_kg", "Waste (kg)", "number")], ("admin", "finance", "production", "quality")),
+    "fixed_asset": register(
+        "business", "Fixed assets", "Machines and equipment with straight-line depreciation.", "FA",
+        {"in_service": ["disposed"], "disposed": []},
+        [title("Asset"), SITE, f("amount", "Cost", "number", required=True),
+         f("in_service_on", "In service from", "date", required=True),
+         f("life_years", "Useful life (years)", "number", required=True)], ("admin", "finance", "production")),
+    "ncr": register(
+        "business", "Non-conformances (NCR)", "Defects found in goods or processes, to contain and fix.", "NCR",
+        {"open": ["contained", "closed"], "contained": ["closed", "open"], "closed": []},
+        [title("What went wrong"), SITE, f("product", "Product"), f("batch", "Batch or serial"),
+         f("severity", "Severity", "select", ["Minor", "Major", "Critical"]), f("due", "Contain by", "date")],
+        ("admin", "quality", "production", "store")),
+    "capa": register(
+        "business", "Corrective actions (CAPA)", "Root cause and the fix that stops it happening again.", "CAPA",
+        {"open": ["verifying"], "verifying": ["closed", "open"], "closed": []},
+        [title("Action"), SITE, f("ncr", "Related NCR number"), f("root_cause", "Root cause", "textarea"),
+         f("due", "Due", "date")], ("admin", "quality", "production")),
     "article": register(
         "business", "Knowledge base", "Troubleshooting notes used to answer support questions.", "KB",
         {"published": ["archived"], "archived": ["published"]},

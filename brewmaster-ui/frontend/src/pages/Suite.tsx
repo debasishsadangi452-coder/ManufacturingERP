@@ -163,6 +163,11 @@ function Insights() {
     onSuccess: (d) => { toast.success(`Draft requisition ${d.requisition} with ${d.lines} line(s)`); qc.invalidateQueries({ queryKey: ["suite", "insights"] }); },
     onError: (e) => toast.error(apiError(e)),
   });
+  const mrpReq = useMutation({
+    mutationFn: () => api.post("/api/solinst/mrp/", {}).then((r) => r.data),
+    onSuccess: (d) => { toast.success(`Draft requisition ${d.requisition} with ${d.lines} line(s)`); qc.invalidateQueries({ queryKey: ["suite", "insights"] }); },
+    onError: (e) => toast.error(apiError(e)),
+  });
   if (!data) return <p className="text-sm text-muted-foreground">Loading…</p>;
   const cash = data.cash_flow;
   return (
@@ -181,6 +186,17 @@ function Insights() {
       {data.supplier_risk?.length > 0 && ["admin", "store"].includes(role) && (
         <Button variant="outline" disabled={raise.isPending} onClick={() => raise.mutate()}>Raise a draft purchase requisition for these</Button>
       )}
+      <Grid title="MRP: what to buy or make" rows={data.mrp} empty="Stock and open purchase orders cover every order."
+        columns={[["action", "Action"], ["item", "Item"], ["gross", "Needed"], ["on_hand", "On hand"], ["on_order", "On order"], ["net", "Net to get"], ["lead_time_days", "Lead days"], ["arrives_by", "Arrives by"]]} />
+      {data.mrp?.some((r: any) => r.action === "Buy") && ["admin", "store"].includes(role) && (
+        <Button variant="outline" disabled={mrpReq.isPending} onClick={() => mrpReq.mutate()}>Raise a draft requisition for the MRP purchases</Button>
+      )}
+      <Grid title="Open quality actions (NCR and CAPA)" rows={data.quality_actions} empty="No open quality actions."
+        columns={[["number", "Number"], ["title", "Subject"], ["site", "Factory"], ["status", "Status"], ["severity", "Severity"], ["due", "Due"], ["overdue", "Overdue"]]} />
+      <Grid title="Fixed assets" rows={data.fixed_assets} empty="No fixed assets."
+        columns={[["number", "Number"], ["asset", "Asset"], ["site", "Factory"], ["cost", "Cost"], ["depreciated", "Depreciated"], ["net_book_value", "Net book value"], ["annual_charge", "Charge per year"]]} />
+      <Grid title="ABC analysis by stock value" rows={data.abc} empty="No valued stock."
+        columns={[["class", "Class"], ["item", "Item"], ["quantity", "Quantity"], ["value", "Value"], ["share_pct", "Share %"]]} />
       <Grid title="Production line load" rows={data.capacity} empty="No queued work."
         columns={[["line", "Line"], ["site", "Factory"], ["queued_units", "Queued units"], ["units_per_day", "Units per day"], ["backlog_days", "Backlog days"], ["late_orders", "Will miss date"], ["advice", "Advice"]]} />
       <Grid title="Margin by legal entity" rows={data.entities} empty="No delivered orders yet."

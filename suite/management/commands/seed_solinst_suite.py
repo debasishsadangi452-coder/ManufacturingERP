@@ -47,8 +47,10 @@ class Command(BaseCommand):
         self.rng = random.Random(7)
         self.today = timezone.localdate()
         self.sites = list(Site.objects.filter(company=company).order_by("code"))
+        already = Record.objects.filter(company=company).exists()
         self._planning_extras()  # guarded, so existing deployments pick these up too
-        if Record.objects.filter(company=company).exists():
+        if already:
+            self._assets_and_quality()
             self.stdout.write("HR and business-suite data already present. Nothing changed.")
             return
         if options["password"] and not User.objects.filter(company=company, role="hr").exists():
@@ -59,8 +61,26 @@ class Command(BaseCommand):
         self._maintenance()
         self._sales_and_cash()
         self._registers(people)
+        self._assets_and_quality()
         self.stdout.write(self.style.SUCCESS(
             f"Added {len(people)} employees and {Record.objects.filter(company=company).count()} HR/business records."))
+
+    def _assets_and_quality(self):
+        company, by_code = self.company, {s.code: s for s in self.sites}
+        if not Record.objects.filter(company=company, kind="fixed_asset").exists():
+            def day_(n):
+                return self.today + timedelta(days=n)
+            for title_, code, cost, years_ago, life in (
+                    ("SMT pick-and-place line", "HAL-EL", 420000, 3, 10), ("Sonde calibration bath", "AUS-EU", 85000, 2, 8),
+                    ("Cable extrusion line", "GTN-MT", 310000, 5, 12), ("Liner welding station", "SFE-FL", 96000, 1, 7)):
+                self._add("fixed_asset", title=title_, site=by_code.get(code), amount=cost,
+                          in_service_on=self.today - timedelta(days=int(365.25 * years_ago)), life_years=life)
+            self._add("ncr", title="Pressure transducer drift above tolerance", site=by_code.get("GTN-LL"),
+                      product="Levelogger 5", batch="TRD-02", severity="Major", due=day_(-3))
+            self._add("ncr", status="contained", title="Label misprint on sonde cases", site=by_code.get("AUS-EU"),
+                      severity="Minor", due=day_(10))
+            self._add("capa", title="Add drift screening to final test", site=by_code.get("GTN-LL"),
+                      ncr="NCR-0001", root_cause="Supplier lot outside spec", due=day_(14))
 
     def _planning_extras(self):
         """Intercompany transfer, a loaded line, RFQ emails and subscription tiers. Each step runs once."""

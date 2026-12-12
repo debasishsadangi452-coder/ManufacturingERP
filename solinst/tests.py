@@ -300,3 +300,93 @@ class PlanningAndOrdersTests(TestCase):
         if store:
             out = rules.answer(store, "executive summary")
             self.assertNotIn("What needs attention", out["response"])
+
+
+class InforParityTests(TestCase):
+    """MRP, available-to-promise, ABC, fixed assets and quality actions."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_solinst_demo", password="Demo-12345-x", stdout=StringIO())
+        cls.admin = User.objects.get(username="admin@solinstdemo")
+        cls.company = cls.admin.company
+
+    def api(self, user=None):
+        c = APIClient()
+        c.force_authenticate(user or self.admin)
+        return c
+
+    def test_mrp_explodes_bom_and_nets_stock(self):
+        from solinst import mrp
+        from sales.models import Customer, SalesOrder, SalesOrderItem
+        item = Item.objects.filter(company=self.company, category="finished_good", bom__isnull=False).first()
+        self.assertIsNotNone(item)
+        before = {r["item_id"]: r["net"] for r in mrp.mrp(self.company)}
+        so = SalesOrder.objects.create(customer=Customer.objects.filter(company=self.company).first(), status="confirmed")
+        SalesOrderItem.objects.create(sales_order=so, item=item, quantity=5000, unit_price=1)
+        after = {r["item_id"]: r for r in mrp.mrp(self.company)}
+        self.assertEqual(after[item.id]["action"], "Make")
+        self.assertGreater(after[item.id]["net"], 4000)
+        grew = [i for i, r in after.items() if i != item.id and r["net"] > before.get(i, 0)]
+        self.assertTrue(grew, "components of the product should be needed")
+
+    def test_mrp_is_read_only_and_role_checked(self):
+        self.assertEqual(self.api().get("/api/solinst/mrp/").status_code, 200)
+        sales = User.objects.filter(company=self.company, role="sales").first()
+        if sales:
+            self.assertEqual(self.api(sales).get("/api/solinst/mrp/").status_code, 403)
+
+    def test_mrp_requisition_is_a_draft(self):
+        from solinst import mrp
+        if not any(r["action"] == "Buy" for r in mrp.mrp(self.company)):
+            self.skipTest("demo has nothing to buy")
+        r = self.api().post("/api/solinst/mrp/", {}, format="json")
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(r.json()["status"], "draft")
+
+    def test_atp(self):
+        item = Item.objects.filter(company=self.company, category="finished_good").first()
+        ok = self.api().get(f"/api/solinst/atp/?item={item.id}&quantity=1").json()
+        self.assertIn("by_site", ok)
+        huge = self.api().get(f"/api/solinst/atp/?item={item.id}&quantity=99999999").json()
+        self.assertFalse(huge["can_promise_now"])
+        self.assertEqual(self.api().get(f"/api/solinst/atp/?item={item.id}&quantity=abc").status_code, 400)
+        self.assertEqual(self.api().get("/api/solinst/atp/?item=0").status_code, 404)
+
+    def test_abc_classes_cover_all_value(self):
+        from solinst import mrp
+        rows = mrp.abc_analysis(self.company)
+        self.assertTrue(rows)
+        self.assertEqual(rows[0]["class"], "A")
+        self.assertAlmostEqual(sum(r["share_pct"] for r in rows), 100, delta=1)
+
+    def test_assets_and_quality_actions(self):
+        from suite import services as suite
+        call_command("seed_solinst_suite", stdout=StringIO())
+        assets = suite.fixed_assets(self.company)
+        self.assertEqual(len(assets), 4)
+        for a in assets:
+            self.assertAlmostEqual(a["cost"], a["depreciated"] + a["net_book_value"], places=1)
+            self.assertGreaterEqual(a["net_book_value"], 0)
+        actions = suite.quality_actions(self.company)
+        self.assertTrue(actions[0]["overdue"])
+        call_command("seed_solinst_suite", stdout=StringIO())
+        self.assertEqual(len(suite.fixed_assets(self.company)), 4)  # idempotent
+
+    def test_insights_shows_new_sections_by_role(self):
+        call_command("seed_solinst_suite", stdout=StringIO())
+        data = self.api().get("/api/suite/insights/").json()
+        for key in ("mrp", "abc", "fixed_assets", "quality_actions", "capacity"):
+            self.assertIn(key, data)
+        sales = User.objects.filter(company=self.company, role="sales").first()
+        if sales:
+            self.assertNotIn("fixed_assets", self.api(sales).get("/api/suite/insights/").json())
+
+    def test_chat_new_rules(self):
+        from ai_assistant import rules
+        call_command("seed_solinst_suite", stdout=StringIO())
+        for q in ("run mrp", "show fixed assets", "open ncrs", "abc analysis"):
+            self.assertIsNotNone(rules.answer(self.admin, q), q)
+        item = Item.objects.filter(company=self.company, category="finished_good").first()
+        out = rules.answer(self.admin, f"can we promise 1 {item.name}")
+        self.assertIsNotNone(out)

@@ -84,3 +84,19 @@ Product names, SKUs, prices and the six factory sites are illustrative demo data
 Existing deployments pick up the new demo data by running `python manage.py seed_solinst_suite` (idempotent). The migration `solinst/0002` adds `transfer_price`.
 
 Still not built: a live connector to Solinst's own systems (needs credentials), real manuals (need the content), an LLM over manuals (needs working AI credits), and measured impact targets (need baselines).
+
+## Infor parity review (SyteLine-style capabilities)
+
+| Infor capability | Status |
+|---|---|
+| Multi-site, multi-entity, intercompany | Built: six sites, entities, transfer price, margin by entity |
+| MRP (net requirements, multi-level BOM) | Built, simplified: open orders and reorder points less stock and open POs; one unit per item; WIP not counted; draft requisition from the result |
+| Available to promise | Built: per factory on hand plus open production |
+| Capacity check | Built: per line, one shift |
+| Inventory ABC analysis | Built (by stock value) |
+| Fixed assets and depreciation | Built: straight line, no residual value, no disposals accounting |
+| Quality: NCR and CAPA | Built as registers with status flow and overdue flags |
+| Serial and lot traceability, recall scope | Built |
+| CPQ, RFQ to order, approval | Built |
+| Financials (GL, AP, AR, bank, tax) | Existing accounting, procurement and sales modules |
+| Not built | Multi-currency and exchange rates, finite-capacity scheduling (APS), warehouse bins and picking waves, MES machine data, PLM/CAD, Infor OS/ION connectors |

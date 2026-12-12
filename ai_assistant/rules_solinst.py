@@ -174,7 +174,74 @@ def support(user, text, m):
     return "\n\n".join(f"{a['answer']}\n_Source: {a['source']}_" for a in answers) or None
 
 
+def mrp_plan(user, text, m):
+    from solinst import mrp
+    from solinst.models import Site
+
+    if not Site.objects.filter(company=user.company).exists():
+        return None
+    if not allowed(user, "store", "production", "finance"):
+        return denied("see the MRP plan")
+    rows = mrp.mrp(user.company)
+    if not rows:
+        return "Nothing to buy or make: stock and open purchase orders cover every order."
+    return _list("MRP: what to buy or make", [f"{r['action']} {r['item']}: {r['net']:g} (on hand {r['on_hand']:g}, "
+                                             f"on order {r['on_order']:g}, lead {r['lead_time_days']} d)" for r in rows])
+
+
+def promise(user, text, m):
+    from inventory.models import Item
+    from solinst import mrp
+    from solinst.models import Site
+
+    if not Site.objects.filter(company=user.company).exists():
+        return None
+    item, problem = find_one(Item.objects.filter(company=user.company, category="finished_good"), m.group("name"))
+    if not item:
+        return None
+    r = mrp.atp(user, item, float(m.group("qty")))
+    where = ", ".join(f"{x['site']} {x['available']:g}" for x in r["by_site"] if x["available"])
+    return f"**{r['verdict']}** for {r['requested']:g} x {item.name}. On hand {r['on_hand']:g}" + (f" ({where})" if where else "") + "."
+
+
+def abc(user, text, m):
+    from solinst import mrp
+    from solinst.models import Site
+
+    if not Site.objects.filter(company=user.company).exists():
+        return None
+    if not allowed(user, "store", "finance"):
+        return denied("see the ABC analysis")
+    rows = [r for r in mrp.abc_analysis(user.company) if r["class"] == "A"]
+    return _list("Class A items (about 80% of stock value)", [f"{r['item']}: {r['value']:,.0f} ({r['share_pct']}%)" for r in rows]) if rows else None
+
+
+def assets(user, text, m):
+    from suite import services as suite
+
+    if not allowed(user, "finance", "production"):
+        return denied("see fixed assets")
+    rows = suite.fixed_assets(user.company)
+    return _list("Fixed assets", [f"{r['asset']} ({r['site']}): net book value {r['net_book_value']:,.0f} of {r['cost']:,.0f}"
+                                  for r in rows]) if rows else None
+
+
+def quality_actions(user, text, m):
+    from suite import services as suite
+
+    rows = suite.quality_actions(user.company)
+    if not rows:
+        return None
+    return _list("Open quality actions", [f"{r['number']} {r['title']} ({r['site']})" + (" - OVERDUE" if r["overdue"] else "")
+                                           for r in rows])
+
+
 RULES = [
+    (r"\bmrp\b|\bmaterial requirements?\b|\bwhat (?:should|do) we (?:need to )?(?:buy|order)\b", mrp_plan),
+    (r"\bcan we (?:promise|deliver|ship|supply)\s+(?P<qty>\d+(?:\.\d+)?)\s*(?:x|units? of)?\s*(?P<name>[\w+\-. ]{3,60})", promise),
+    (r"\babc (?:analysis|class\w*)\b|\bclass a items\b", abc),
+    (r"\bfixed assets?\b|\bdepreciation\b|\bnet book value\b", assets),
+    (r"\bncrs?\b|\bcapas?\b|\bnon-?conformances?\b|\bcorrective actions?\b", quality_actions),
     (r"\bcalibrations?\b.*\b(?:due|overdue|expired|expiring|attention)\b|\b(?:overdue|due)\b.*\bcalibrat|\bcalibrations? (?:status|list)\b", calibration),
     (r"\b(?:factories|factory (?:overview|status|summary|list))\b|\b(?:our|all|the) (?:plants|sites)\b", factories),
     (r"(?P<name>[\w+\-. ]{3,60}?)\s+(?:by|across|per|in each)\s+(?:factory|factories|site|sites|plant|plants)\b", stock_by_factory),

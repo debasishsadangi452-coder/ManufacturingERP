@@ -94,3 +94,28 @@ def _risk_rows(company):
     from suite.services import supplier_risk
 
     return supplier_risk(company)
+
+
+@transaction.atomic
+def requisition_from_mrp(user):
+    """A draft requisition for everything the MRP run says to buy. Items to make are left to production."""
+    from .mrp import mrp
+
+    buys = [r for r in mrp(user.company) if r["action"] == "Buy"]
+    if not buys:
+        raise ValidationError("The MRP run has nothing to buy.")
+    warehouse = (Warehouse.objects.filter(company=user.company, warehouse_type="raw_material").order_by("id").first()
+                 or Warehouse.objects.filter(company=user.company).order_by("id").first())
+    requisition = PurchaseRequisition.objects.create(
+        company=user.company, warehouse=warehouse, status="draft", created_by=user,
+        notes="Raised from the MRP run: open orders and reorder points, less stock and open purchase orders.")
+    for row in buys:
+        item = Item.objects.get(pk=row["item_id"])
+        qty = max(float(item.minimum_order_quantity or 0), row["net"])
+        price = (VendorPriceList.objects.filter(item=item).order_by("-id").values_list("unit_price", flat=True).first()
+                 or item.purchase_cost or 0)
+        PurchaseRequisitionItem.objects.create(
+            requisition=requisition, item=item, required_quantity=qty + row["on_hand"], available_quantity=row["on_hand"],
+            shortage_quantity=qty, uom=item.unit, estimated_unit_price=price,
+            notes=f"Lead time {row['lead_time_days']} days, arrives by {row['arrives_by']}")
+    return {"requisition": requisition.requisition_number, "lines": len(buys), "status": "draft"}

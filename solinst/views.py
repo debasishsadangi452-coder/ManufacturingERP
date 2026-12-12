@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 
 from inventory.models import Item
 
-from . import orders, planning, reports, services
+from . import mrp, orders, planning, reports, services
 from .models import Instrument, Site, StockTransfer
 
 READ = ("admin", "sales", "store", "quality", "production", "finance")
@@ -206,6 +206,25 @@ class RequisitionView(_Base):
         if ids is not None and not (isinstance(ids, list) and all(isinstance(i, int) for i in ids)):
             raise ValidationError({"materials": "Send a list of item ids."})
         return Response(orders.requisition_from_risk(u, ids), status=201)
+
+
+class MRPView(_Base):
+    def get(self, request):
+        return Response(mrp.mrp(self.user(("admin", "store", "production", "finance")).company))
+
+    def post(self, request):
+        return Response(orders.requisition_from_mrp(self.user(("admin", "store"))), status=201)
+
+
+class ATPView(_Base):
+    def get(self, request):
+        u = self.user()
+        item = get_object_or_404(Item, pk=request.query_params.get("item") or 0, company=u.company)
+        try:
+            qty = float(request.query_params.get("quantity", 1))
+        except ValueError:
+            raise ValidationError({"quantity": "Must be a number."})
+        return Response(mrp.atp(u, item, qty))
 
 
 class RFQView(_Base):

@@ -1,5 +1,5 @@
 import re
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
@@ -232,6 +232,37 @@ def failure_modes(company):
     return sorted(rows, key=lambda v: -v["count"])
 
 
+def fixed_assets(company):
+    """Straight-line depreciation to today: cost, charge so far and net book value per asset."""
+    today = timezone.localdate()
+    out = []
+    for r in Record.objects.filter(company=company, kind="fixed_asset").select_related("site").order_by("number"):
+        try:
+            start = date.fromisoformat(r.data.get("in_service_on", ""))
+            life = max(float(r.data.get("life_years") or 0), 0.1)
+        except ValueError:
+            continue
+        cost = float(r.amount or 0)
+        years = max(0.0, (today - start).days / 365.25)
+        charge = 0.0 if r.status == "disposed" else min(cost, cost * years / life)
+        out.append({"number": r.number, "asset": r.title, "site": r.site.code if r.site else "-", "status": r.status,
+                    "cost": round(cost, 2), "depreciated": round(charge, 2),
+                    "net_book_value": 0.0 if r.status == "disposed" else round(cost - charge, 2),
+                    "annual_charge": round(cost / life, 2)})
+    return out
+
+
+def quality_actions(company):
+    """Open NCRs and CAPAs, with the ones past their date first."""
+    today = timezone.localdate()
+    rows = []
+    for r in Record.objects.filter(company=company, kind__in=["ncr", "capa"]).exclude(status="closed").select_related("site"):
+        rows.append({"number": r.number, "title": r.title, "site": r.site.code if r.site else "-", "status": r.status,
+                     "severity": r.data.get("severity", ""), "due": r.due.isoformat() if r.due else "",
+                     "overdue": bool(r.due and r.due < today)})
+    return sorted(rows, key=lambda x: (not x["overdue"], x["due"] or "9999"))
+
+
 def subscriptions(company):
     """Recurring device revenue by tier, and what renews in the next 60 days."""
     soon = timezone.localdate() + timedelta(days=60)
@@ -247,12 +278,17 @@ def subscriptions(company):
 
 
 def insights(user):
-    from solinst import planning
+    from solinst import mrp, planning
 
     company = user.company
     out = {"delivery_risk": delivery_risk(company), "supplier_risk": supplier_risk(company),
            "capacity": planning.capacity_check(company), "transitions": transitions(company),
-           "failure_modes": failure_modes(company)}
+           "failure_modes": failure_modes(company), "quality_actions": quality_actions(company)}
+    if user.role in ("admin", "store", "production", "finance"):
+        out["mrp"] = mrp.mrp(company)
+        out["abc"] = mrp.abc_analysis(company)[:25]
+    if user.role in ("admin", "finance", "production"):
+        out["fixed_assets"] = fixed_assets(company)
     if user.role in ("admin", "finance", "sales"):
         out["subscriptions"] = subscriptions(company)
     if user.role in ("admin", "finance"):

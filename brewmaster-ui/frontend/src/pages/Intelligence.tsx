@@ -57,6 +57,13 @@ export default function Intelligence() {
       {created && <span className="text-xs text-muted-foreground">{created.reference} for {created.customer}: {created.next}</span>}
     </div>
   );
+  const finished = useQuery({ queryKey: ["sl-finished"], queryFn: async () => (await api.get("/api/inventory/items/")).data });
+  const [atpItem, setAtpItem] = useState("");
+  const [atpQty, setAtpQty] = useState("10");
+  const atp = useMutation({
+    mutationFn: () => get(`atp/?item=${atpItem}&quantity=${atpQty}`),
+    onError: (e) => toast.error(apiError(e)),
+  });
   const toggle = (s: string) => setSensors((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s]));
 
   return (
@@ -68,6 +75,7 @@ export default function Intelligence() {
             <TabsTrigger value="forecast">Demand &amp; replenishment</TabsTrigger>
             <TabsTrigger value="configure">Configure &amp; quote</TabsTrigger>
             <TabsTrigger value="rfq">RFQ to quotation</TabsTrigger>
+            <TabsTrigger value="atp">Can we promise it?</TabsTrigger>
           </TabsList>
 
           {isExec && (
@@ -118,6 +126,27 @@ export default function Intelligence() {
                     {quote.data.problems.map((p: string) => <p key={p} className="text-destructive">{p}</p>)}
                     {quote.data.lines.map((l: any) => <p key={l.description}>{l.description}: {usd(l.amount)}</p>)}
                     <p className="font-medium">Unit {usd(quote.data.unit_price)} × {quote.data.quantity} = {usd(quote.data.total)} {quote.data.valid ? <Badge>valid</Badge> : <Badge variant="destructive">not valid</Badge>}</p>
+                  </div>
+                )}
+              </CardContent></Card>
+          </TabsContent>
+
+          <TabsContent value="atp">
+            <Card><CardHeader><CardTitle className="text-base">Available to promise</CardTitle></CardHeader>
+              <CardContent className="space-y-3">
+                <div className="flex flex-wrap gap-2">
+                  <select className="h-9 rounded-md border bg-background px-2 text-sm" value={atpItem} onChange={(e) => setAtpItem(e.target.value)}>
+                    <option value="">Product…</option>
+                    {((finished.data?.results ?? finished.data) ?? []).filter((i: any) => i.category === "finished_good").map((i: any) => <option key={i.id} value={i.id}>{i.name}</option>)}
+                  </select>
+                  <Input className="w-28" value={atpQty} onChange={(e) => setAtpQty(e.target.value)} />
+                  <Button disabled={!atpItem || atp.isPending} onClick={() => atp.mutate()}>Check</Button>
+                </div>
+                {atp.data && (
+                  <div className="space-y-1 text-sm">
+                    <p className="font-medium">{atp.data.verdict}</p>
+                    <p>On hand {atp.data.on_hand} · in production {atp.data.in_production}</p>
+                    {atp.data.by_site.filter((s: any) => s.available > 0).map((s: any) => <p key={s.site}>{s.site} {s.name}: {s.available}</p>)}
                   </div>
                 )}
               </CardContent></Card>
