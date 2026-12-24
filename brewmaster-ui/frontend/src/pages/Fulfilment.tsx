@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getSalesOrders } from "@/lib/api";
+import { RoutePlanner } from "@/components/solinst/RoutePlanner";
 import {
   allocateOrder, apiError, createDispatch, dispatchStep, getFgInventory, getOrderFulfilment, openDocument,
   releaseAllocation, type DocumentType,
@@ -60,6 +61,7 @@ function OrderPanel({ orderId }: { orderId: number }) {
 
   return (
     <div className="space-y-4">
+      <RoutePlanner key={orderId} orderId={orderId} status={data.status} />
       <Card>
         <CardHeader className="flex-row items-center justify-between pb-2">
           <CardTitle className="text-sm">SO-{data.sales_order} · {data.customer} · {data.status}</CardTitle>
@@ -206,7 +208,7 @@ function FgInventory() {
             ))}
           </tbody>
         </table>
-        <p className="p-3 text-xs text-muted-foreground">Available = on hand − allocated. QA pending, rejected, quarantine and rework units are never sellable.</p>
+        <p className="p-3 text-xs text-muted-foreground">Available stock excludes active allocations, protected service spares and stock awaiting QA release.</p>
       </CardContent>
     </Card>
   );

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,6 +12,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import api from "@/lib/api";
 import { apiError } from "@/lib/trackB";
 import { MainLayout } from "@/components/layout/MainLayout";
+import { BillingPanel } from "@/components/solinst/BillingPanel";
 
 const get = async (path: string, params?: Record<string, string>) =>
   (await api.get(`/api/suite/${path}`, { params })).data;
@@ -262,6 +263,7 @@ const MODULES: [string, string, string][] = [
 ];
 
 export default function Suite({ group }: { group: "hr" | "business" }) {
+  const [params] = useSearchParams();
   const { user } = useAuth();
   const isHR = ["admin", "hr"].includes(user?.role ?? "");
   const meta = useQuery({ queryKey: ["suite-meta", group], queryFn: () => get("registers/", { group }) });
@@ -276,14 +278,17 @@ export default function Suite({ group }: { group: "hr" | "business" }) {
       <div className="mx-auto w-full max-w-6xl space-y-4 p-4 sm:p-6">
         {meta.isError && <p className="text-sm text-destructive">Could not load this page.</p>}
         {meta.data && (
-          <Tabs defaultValue={!hr && !canInsights ? "support" : first}>
+          <Tabs defaultValue={!hr && ["admin", "finance"].includes(user?.role ?? "") && params.get("tab") === "billing"
+            ? "billing" : !hr && !canInsights ? "support" : first}>
             <TabsList className="h-auto flex-wrap justify-start">
               {hr && isHR && <TabsTrigger value="overview">Overview</TabsTrigger>}
               {!hr && canInsights && <TabsTrigger value="insights">Insights</TabsTrigger>}
+              {!hr && ["admin", "finance"].includes(user?.role ?? "") && <TabsTrigger value="billing">Cloud billing</TabsTrigger>}
               {!hr && <TabsTrigger value="support">Support answers</TabsTrigger>}
               {registers.map((r) => <TabsTrigger key={r.kind} value={r.kind}>{r.label}</TabsTrigger>)}
               {!hr && <TabsTrigger value="modules">All modules</TabsTrigger>}
             </TabsList>
+            {!hr && ["admin", "finance"].includes(user?.role ?? "") && <TabsContent value="billing"><BillingPanel /></TabsContent>}
             {hr && isHR && <TabsContent value="overview"><HROverview /></TabsContent>}
             {!hr && canInsights && <TabsContent value="insights"><Insights /></TabsContent>}
             {!hr && <TabsContent value="support"><Support /></TabsContent>}

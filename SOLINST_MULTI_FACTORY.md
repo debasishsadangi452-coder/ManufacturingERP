@@ -84,7 +84,7 @@ Product names, SKUs, prices and the six factory sites are illustrative demo data
 | Printable monitoring report | Instruments, "Printable report" | HTML to print or save as PDF. |
 | Chat | Chatbot | Calibration due, factories, "<item> by factory", replenishment, supplier risk, late orders, line capacity, transitions, executive summary, intercompany, entity margins, headcount, troubleshooting. Rule-based, no LLM. |
 
-On an existing deployment, run `python manage.py seed_solinst_suite` in the Solinst service to add the sample RFQs, intercompany transfer, line load, candidates, fixed assets, and quality actions. The command is safe to repeat. The migration `solinst/0002` adds `transfer_price`.
+On an existing deployment, run `python manage.py seed_solinst_suite` in the Solinst service to add the sample RFQs, intercompany transfer, line load, candidates, fixed assets, and quality actions. Then run `python manage.py migrate` followed by `python manage.py seed_solinst_workflows` to add the extended distribution, serial, calibration, order, and subscription examples. Both seed commands are safe to repeat. The migrations add the intercompany transfer price, calibration measurements, subscriptions, and GBP currency choice.
 
 Still not built: a live connector to Solinst's own systems (needs credentials), real manuals (need the content), an LLM over manuals (needs working AI credits), and measured impact targets (need baselines).
 
@@ -102,7 +102,7 @@ Still not built: a live connector to Solinst's own systems (needs credentials), 
 | Serial and lot traceability, recall scope | Built |
 | CPQ, RFQ to order, approval | Built |
 | Financials (GL, AP, AR, bank, tax) | Existing accounting, procurement and sales modules |
-| Not built | Multi-currency and exchange rates, finite-capacity scheduling (APS), warehouse bins and picking waves, MES machine data, PLM/CAD, Infor OS/ION connectors |
+| Limited | GBP customer and quote support, plus configured CAD/USD/GBP reporting conversion. GL remains in the tenant base currency. APS, warehouse bins and picking waves, MES machine data, PLM/CAD, and Infor OS/ION connectors are not built. |
 
 ## Factory selector (admin)
 
@@ -127,3 +127,34 @@ per-factory version would be misleading.
 
 The **Factories** page always lists every factory (so the admin can add, edit, close and switch). Choosing a
 factory there takes effect on the other pages. Stock transfers can still name any two factories while one is chosen.
+
+## Extended demo workflows
+
+Run `python manage.py migrate` and then `python manage.py seed_solinst_workflows` in the Solinst environment.
+The second command adds an illustrative UK distribution site, two customer orders, a Levelogger 6 work order
+with component consumption and finished lots, Cloud and SIM plans, configured demo exchange and tax rates,
+and a product manual reference. Repeat runs keep the existing records.
+
+| Screen | Walkthrough |
+|---|---|
+| Intelligence → Executive | Switch between all entities and Solinst UK, and between CAD, USD and GBP. Review net invoiced sales, production, subscriptions, calibration, and inventory by entity. Check the demand forecast and Levelogger changeover with the service-spares reserve. |
+| Intelligence → Configure & quote | Choose a Eureka model, cable and sensors. Add LevelSender and the annual Cloud offer. Save the quote, print or save it as PDF, then create its hardware order for approval. The agreed service offer stays on the quote and the Cloud plan is activated against the serial in billing. |
+| Fulfilment → Orders | Select the confirmed Pacific Basin Monitoring Demo order. Compare split and single-warehouse delivery, or simulate Austin being unavailable. Review the recommendation, then create warehouse pick lists if you want to demonstrate the fulfilment flow. |
+| Instruments → Build & calibration | Select the Levelogger 6 work order. Review the consumed component lots. Select `DEMO-LL6-CAL`, record firmware, and generate or link serials. Sign a calibration with measured and reference pressure readings, then print or save its certificate. |
+| Business Suite → Cloud billing | Prepare the annual demo invoice. Include the delivered hardware order for the same customer to see hardware, freight, subscription, tax, and the posted journal together. Review or post the intercompany transfer clearing journal. |
+| Instruments → Service portal | Look up the sample Levelogger serial ending in `-8841` or the Pacific Basin customer. Open the lifecycle, log a repair, and draft a repair quote or a warranty replacement order. Ask about barometric compensation to see a linked reference to the manufacturer’s guide. |
+
+Warehouse recommendations use available stock after open pick-list commitments, configured safety stock
+and protected service spares. Distances are straight-line estimates between the selected hubs and demo
+destinations. The team can use the existing dispatch workflow for address, carrier and delivery confirmation.
+
+FX uses the tenant’s configured reporting rates. Finance selects an effective tax code for each plan.
+Intercompany clearing entries record due-to and due-from balances in the shared ledger. Calibration certificates
+record test results and the technician’s sign-off as internal documents.
+[GST/HST place-of-supply guidance](https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-place-supply.html)
+
+Finance can run **Process due invoices and reminders** in Cloud billing, or schedule
+`python manage.py process_solinst_cloud --slug solinstdemo` to run daily. The job creates internal reminders,
+bills due subscription periods and recognizes completed service periods. Posting uses the open accounting
+period and existing approval rules. The sample manual answer is a short paraphrase with a source link.
+[Solinst Levelogger 6 guide](https://www.solinst.com/instruments/dataloggers-and-telemetry-systems/3001-levelogger/operating-instructions/quick-start-guide/)

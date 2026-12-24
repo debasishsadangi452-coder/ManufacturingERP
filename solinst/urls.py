@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import views, workflow_views as workflows
 
 urlpatterns = [
     path("overview/", views.OverviewView.as_view()),
@@ -23,4 +23,22 @@ urlpatterns = [
     path("supplier-risk/requisition/", views.RequisitionView.as_view()),
     path("instruments/<int:pk>/report/", views.InstrumentReportView.as_view()),
     path("executive/", views.ExecutiveView.as_view()),
+    path("control-tower/", workflows.ControlTowerView.as_view()),
+    path("quote-config/draft/", workflows.ConfigDraftView.as_view()),
+    path("quote-config/draft/<int:pk>/convert/", workflows.ConfigConvertView.as_view()),
+    path("routing/<int:pk>/", workflows.RouteOrderView.as_view()),
+    path("build/", workflows.BuildOrdersView.as_view()),
+    path("build/<int:pk>/", workflows.BuildOrderView.as_view()),
+    path("instruments/<int:pk>/calibration/", workflows.SignCalibrationView.as_view()),
+    path("certificates/<int:pk>/", workflows.CalibrationDocumentView.as_view()),
+    path("service/lookup/", workflows.ServiceLookupView.as_view()),
+    path("service/manual/", workflows.DeviceManualView.as_view()),
+    path("service/<int:pk>/", workflows.ServiceInstrumentView.as_view()),
+    path("service/<int:pk>/repairs/<int:repair_id>/document/", workflows.RepairDocumentView.as_view()),
+    path("billing/", workflows.BillingView.as_view()),
+    path("billing/process/", workflows.ProcessBillingView.as_view()),
+    path("billing/plans/<int:pk>/invoice/", workflows.SubscriptionInvoiceView.as_view()),
+    path("billing/plans/<int:pk>/status/", workflows.SubscriptionStatusView.as_view()),
+    path("billing/invoices/<int:pk>/recognize/", workflows.RecognizeCloudView.as_view()),
+    path("billing/transfers/<int:pk>/post/", workflows.PostTransferView.as_view()),
 ]

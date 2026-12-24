@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react";
+import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   BookOpen,
@@ -2529,6 +2530,9 @@ export default function Accounting() {
   return (
     <MainLayout title="Accounting" subtitle="General ledger, receivables, payables and automatic posting">
       <div className="space-y-6 p-6">
+        <div className="flex justify-end">
+          <Button asChild variant="outline"><Link to="/business?tab=billing">Cloud and SIM billing</Link></Button>
+        </div>
         <div className="flex items-center justify-end gap-2 text-xs text-muted-foreground" aria-live="polite">
           <span className="relative flex h-2 w-2">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />

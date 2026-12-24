@@ -1,6 +1,6 @@
 # Solinst multi-factory demo: script and comparison
 
-Allow 30 minutes for the walkthrough and 5 minutes for setup. All names, prices, people and readings are invented demo data.
+Allow 45 minutes for the walkthrough and 5 minutes for setup. All names, prices, people and readings are invented demo data.
 
 ## Before you start (5 minutes)
 1. On the Solinst Railway service, run `python manage.py seed_solinst_suite` if the sample RFQs, candidates, or quality actions are missing. The command is safe to repeat.
@@ -35,6 +35,27 @@ The Factories page always lists all six so you can switch and manage them.
 
 Close with the executive summary (`/intelligence`, first tab) and ask what they want to see next.
 
+
+## Extended customer workflows (15 minutes)
+
+Prepare these examples in the isolated Solinst demo service with `python manage.py migrate` and
+`python manage.py seed_solinst_workflows`. The seed command is repeatable and adds an illustrative UK
+entity/site, a Levelogger work order and serials, subscription plans, calibration readings, configured demo
+exchange and tax rates, and a sourced guide answer.
+
+| # | Workflow | Where and action |
+|---|---|---|
+| 12 | Entity and currency control tower | In Intelligence, open Executive. Filter to Solinst UK, change the reporting currency to GBP, and review invoiced sales, inventory by entity, due calibration and demand/changeover suggestions. |
+| 13 | Eureka CPQ quote | In Intelligence, Configure & quote. Select the Manta+ model, 150 m cable, Fluorometer and LevelSender. Save and print the quote; create the hardware order for approval. The Cloud offer remains a quote line until a serial is activated in billing. |
+| 14 | Warehouse routing | In Fulfilment, open the Pacific Basin routing demo order. Compare split warehouses, select the single warehouse option, simulate a site stockout, then create pick lists for the recommended source warehouses. Distances are hub-to-destination estimates. |
+| 15 | Build, serial and calibration | In Instruments, open Build & calibration. Inspect component lots, select the Levelogger work order and finished lot, record firmware and generate serials. Enter measured/reference readings, sign the calibration and print its internal certificate. |
+| 16 | Subscription, invoice and GL | In Business Suite, Cloud billing. Activate a plan for a serial, then prepare the annual invoice. Include the sample delivered hardware order to show equipment, freight, subscription, configured tax, and posted accounting entries together. Review the due-to/due-from intercompany journal. |
+| 17 | Service and support | In Instruments, Service portal. Search the serial ending `-8841`, review its lifecycle, log a repair and create a repair quote or warranty replacement. Ask about barometric compensation to show the linked Solinst guide. |
+
+Invoices, subscriptions and calibration certificates are internal demo records. The certificate records results
+and a technician's sign-off; it does not claim independent lab accreditation. The manual response is a short
+paraphrase linked to the official guide.
+
 ## Comparison with Infor (SyteLine / CloudSuite Industrial)
 
 Honest position: this is a working, focused prototype of the core manufacturing flow. Infor is a mature suite with decades of depth. Do not claim equivalence.
@@ -47,7 +68,7 @@ Honest position: this is a working, focused prototype of the core manufacturing 
 | Available to promise | Yes | Yes, per factory plus open production | No allocation to customers |
 | Serial, batch, recall | Yes | Yes, with calibration and field monitoring | Built for this use case |
 | CPQ | Yes | Configure-and-quote, RFQ to order | Small rule set |
-| Financials | Full GL, multi-currency | Existing accounting, AP, AR, tax modules | **No multi-currency** |
+| Financials | Full GL, multi-currency | Existing GL, AP, AR and tax modules; configured reporting conversion for CAD, USD and GBP | GL journals stay in the tenant base currency; no consolidation eliminations |
 | Fixed assets | Yes | Straight line only | No residual value or disposal accounting |
 | Quality | Full QMS | NCR and CAPA registers, calibration | No inspection plans or SPC |
 | HR | Separate Infor HCM | Simple registers plus Workforce | No payroll tax, benefits carriers, learning content |

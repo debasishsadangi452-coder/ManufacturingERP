@@ -4,7 +4,7 @@ inventory / sales tables, so companies that set nothing up here are unaffected.
 """
 from django.db import models
 
-CURRENCIES = [("USD", "US Dollar"), ("EUR", "Euro"), ("CAD", "Canadian Dollar")]
+CURRENCIES = [("USD", "US Dollar"), ("EUR", "Euro"), ("CAD", "Canadian Dollar"), ("GBP", "British Pound")]
 LANGUAGES = [("en", "English"), ("fr", "Français"), ("es", "Español")]
 SEGMENTS = [("d2c", "Direct to consumer"), ("b2b", "B2B enterprise / partner")]
 PACKAGING = [("retail", "Retail box"), ("bulk", "Bulk polybag")]

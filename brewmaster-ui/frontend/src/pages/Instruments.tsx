@@ -8,6 +8,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import api from "@/lib/api";
 import { MainLayout } from "@/components/layout/MainLayout";
+import { useSearchParams } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
+import { BuildCalibration } from "@/components/solinst/BuildCalibration";
+import { ServicePortal } from "@/components/solinst/ServicePortal";
+import { openCalibration } from "@/components/solinst/workflows";
+import { toast } from "sonner";
 
 async function openReport(id: number) {
   const win = window.open("", "_blank");
@@ -32,6 +38,12 @@ function Sparkline({ points }: { points: number[] }) {
 }
 
 export default function Instruments() {
+  const [params] = useSearchParams();
+  const { user } = useAuth();
+  const canBuild = ["admin", "production", "quality"].includes(user?.role ?? "");
+  const canService = ["admin", "sales", "quality", "production", "store"].includes(user?.role ?? "");
+  const firstTab = params.get("tab") === "build" && canBuild ? "build"
+    : params.get("tab") === "service" && canService ? "service" : "units";
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState<number | null>(null);
   const list = useQuery({ queryKey: ["sl-instruments", search], queryFn: () => get("instruments/", { search }) });
@@ -42,10 +54,12 @@ export default function Instruments() {
   return (
     <MainLayout title="Instruments" subtitle="Serial traceability, calibration and field monitoring">
       <div className="mx-auto w-full max-w-6xl space-y-6 p-4 sm:p-6">
-        <Tabs defaultValue="units">
+        <Tabs defaultValue={firstTab}>
           <TabsList>
             <TabsTrigger value="units">Serialised instruments</TabsTrigger>
             <TabsTrigger value="due">Calibration due ({due.data?.length ?? 0})</TabsTrigger>
+            {canBuild && <TabsTrigger value="build">Build &amp; calibration</TabsTrigger>}
+            {canService && <TabsTrigger value="service">Service portal</TabsTrigger>}
           </TabsList>
 
           <TabsContent value="units" className="space-y-4">
@@ -73,7 +87,11 @@ export default function Instruments() {
                 <CardContent className="space-y-4 text-sm">
                   <div>
                     <p className="mb-1 font-medium">Calibration certificates</p>
-                    {d.certificates.map((c: any) => <p key={c.cert_number}>{c.cert_number}: {c.calibrated_on}, due {c.due_on}, <Badge variant={c.result === "pass" ? "default" : "destructive"}>{c.result}</Badge></p>)}
+                    {d.certificates.map((c: any) => <p key={c.id}>
+                      <button type="button" className="text-primary underline" onClick={() => openCalibration(c.id)
+                        .catch(() => toast.error("Could not open certificate"))}>{c.cert_number}</button>
+                      {" · "}{c.calibrated_on}, due {c.due_on}, <Badge variant={c.result === "pass" ? "default" : "destructive"}>{c.result}</Badge>
+                    </p>)}
                   </div>
                   {d.same_batch_units.length > 0 && (
                     <div><p className="mb-1 font-medium">Recall scope: {d.same_batch_units.length} other unit(s) from batch {d.batch}</p>
@@ -109,6 +127,8 @@ export default function Instruments() {
               </Table>
             </CardContent></Card>
           </TabsContent>
+          {canBuild && <TabsContent value="build"><BuildCalibration initialOrder={params.get("order") ?? ""} /></TabsContent>}
+          {canService && <TabsContent value="service"><ServicePortal /></TabsContent>}
         </Tabs>
       </div>
     </MainLayout>

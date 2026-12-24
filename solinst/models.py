@@ -88,6 +88,8 @@ class Instrument(models.Model):
     customer = models.CharField(max_length=160, blank=True, default="")
     location = models.CharField(max_length=160, blank=True, default="", help_text="Monitoring well / station.")
     batch = models.CharField(max_length=40, blank=True, default="", help_text="Component batch used in the build.")
+    hardware_serial = models.OneToOneField("hardware.SerialNumber", null=True, blank=True, on_delete=models.SET_NULL,
+                                           related_name="instrument")
 
     class Meta:
         unique_together = ("company", "serial")
@@ -101,9 +103,10 @@ class CalibrationCert(models.Model):
     due_on = models.DateField()
     result = models.CharField(max_length=10, choices=[("pass", "Pass"), ("fail", "Fail")], default="pass")
     technician = models.CharField(max_length=80, blank=True, default="")
+    measurements = models.JSONField(default=list, blank=True)
 
     class Meta:
-        ordering = ["-calibrated_on"]
+        ordering = ["-calibrated_on", "-id"]
 
 
 class Reading(models.Model):
@@ -130,3 +133,34 @@ class SellThrough(models.Model):
 
     class Meta:
         ordering = ["month"]
+
+
+class CloudSubscription(models.Model):
+    company = _company_fk()
+    instrument = models.ForeignKey(Instrument, on_delete=models.PROTECT, related_name="cloud_plans")
+    customer = models.ForeignKey("sales.Customer", on_delete=models.PROTECT, related_name="cloud_plans")
+    sim_id = models.CharField(max_length=60)
+    plan = models.CharField(max_length=100)
+    interval = models.CharField(max_length=8, choices=[("monthly", "Monthly"), ("annual", "Annual")])
+    charge = models.DecimalField(max_digits=10, decimal_places=2)
+    tax_code = models.ForeignKey("accounting.TaxCode", null=True, blank=True, on_delete=models.PROTECT)
+    starts_on = models.DateField()
+    renews_on = models.DateField()
+    reminder_days = models.PositiveSmallIntegerField(default=14)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["renews_on", "id"]
+        constraints = [models.UniqueConstraint(fields=["company", "sim_id"], name="solinst_unique_sim")]
+
+
+class CloudBill(models.Model):
+    subscription = models.ForeignKey(CloudSubscription, on_delete=models.PROTECT, related_name="bills")
+    invoice = models.OneToOneField("sales.Invoice", on_delete=models.PROTECT, related_name="cloud_bill")
+    period_start = models.DateField()
+    period_end = models.DateField()
+    deferred_amount = models.DecimalField(max_digits=12, decimal_places=2)
+    recognized_entry = models.OneToOneField("accounting.JournalEntry", null=True, blank=True, on_delete=models.PROTECT)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["subscription", "period_start"], name="solinst_unique_cloud_period")]

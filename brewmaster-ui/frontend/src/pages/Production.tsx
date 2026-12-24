@@ -641,6 +641,9 @@ export default function Production() {
   return (
     <MainLayout title="Production" subtitle="Production planning, work orders, and line performance">
       <div className="space-y-8 pb-20">
+        <div className="flex justify-end">
+          <Button variant="outline" onClick={() => navigate("/instruments?tab=build")}>Instrument builds and calibration</Button>
+        </div>
 
         {/* Operational Health Metrics */}
         {canModify && <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">

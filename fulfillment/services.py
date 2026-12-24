@@ -56,20 +56,22 @@ def allocated_open(item, company, exclude_order=None, only_order=None):
 
 def free_fg(item, company):
     """QA-approved FG not allocated to any order."""
-    return max(physical_fg(item, company) - allocated_open(item, company), 0)
+    return available_for_order(item, company)
 
 
 def available_for_order(item, company, order=None):
     """FG this order may ship: free stock plus what is allocated to it."""
-    if order is None:
-        return free_fg(item, company)
-    return max(physical_fg(item, company) - allocated_open(item, company, exclude_order=order), 0)
+    from solinst.control_tower import protected_spares
+
+    return max(physical_fg(item, company) - allocated_open(item, company, exclude_order=order)
+               - protected_spares(company, item.sku), 0)
 
 
 def fg_inventory(company):
     """TB-05 visibility: produced / QA buckets / allocated / available / dispatched per FG item."""
     from inventory.models import Batch, Item
     from quality.models import QualityCheck
+    from solinst.control_tower import protected_spares
 
     rows = []
     items = Item.objects.filter(company=company, category="finished_good").order_by("name")
@@ -87,6 +89,7 @@ def fg_inventory(company):
             item=item, dispatch__status__in=("dispatched", "delivered")).aggregate(t=Sum("quantity"))["t"] or 0
         physical = physical_fg(item, company)
         allocated = allocated_open(item, company)
+        protected = protected_spares(company, item.sku)
         rows.append({
             "item_id": item.id,
             "item": item.name,
@@ -99,7 +102,8 @@ def fg_inventory(company):
             "qa_rework": rework_now,
             "on_hand": physical,
             "allocated": allocated,
-            "available": max(physical - allocated, 0),
+            "protected_spares": protected,
+            "available": max(physical - allocated - protected, 0),
             "dispatched": dispatched,
             "warehouses": [
                 {"warehouse": s.warehouse.name, "quantity": s.quantity}
@@ -129,6 +133,8 @@ def allocate(order, user=None, lines=None):
         raise ValidationError(f"SO-{order.id} is {order.status}; nothing can be allocated.")
     company = _company(order)
     wanted = {int(l["order_item_id"]): float(l["quantity"]) for l in (lines or []) if l.get("quantity") not in (None, "")}
+    item_ids = order.salesorderitem_set.values_list("item_id", flat=True)
+    list(Stock.objects.select_for_update().filter(warehouse__company=company, item__in=item_ids).order_by("pk"))
     created, messages = [], []
     for order_item in order.salesorderitem_set.select_related("item").select_for_update():
         need = _line_open_need(order_item)

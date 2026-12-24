@@ -11,6 +11,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import api from "@/lib/api";
 import { apiError } from "@/lib/trackB";
 import { MainLayout } from "@/components/layout/MainLayout";
+import { ConfigQuote } from "@/components/solinst/ConfigQuote";
+import { ControlTower } from "@/components/solinst/ControlTower";
 
 const get = async (path: string) => (await api.get(`/api/solinst/${path}`)).data;
 const usd = (n: number) => n.toLocaleString(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 0 });
@@ -19,17 +21,8 @@ export default function Intelligence() {
   const { user } = useAuth();
   const isExec = ["admin", "finance"].includes(user?.role ?? "");
   const forecast = useQuery({ queryKey: ["sl-forecast"], queryFn: () => get("forecast/") });
-  const config = useQuery({ queryKey: ["sl-config"], queryFn: () => get("quote-config/") });
   const exec = useQuery({ queryKey: ["sl-exec"], queryFn: () => get("executive/"), enabled: isExec });
 
-  const [sonde, setSonde] = useState("Manta+ 30");
-  const [sensors, setSensors] = useState<string[]>(["pH"]);
-  const [cable, setCable] = useState("20");
-  const [qty, setQty] = useState("1");
-  const quote = useMutation({
-    mutationFn: () => api.post("/api/solinst/quote-config/", { sonde, sensors, cable_m: cable, quantity: qty }).then((r) => r.data),
-    onError: (e) => toast.error(apiError(e)),
-  });
   const [rfqText, setRfqText] = useState("10 x Levelogger 5 M10\n3 x Eureka Manta+ 20 Sonde");
   const rfq = useMutation({
     mutationFn: () => api.post("/api/solinst/rfq/", { text: rfqText }).then((r) => r.data),
@@ -41,10 +34,7 @@ export default function Intelligence() {
   const [customer, setCustomer] = useState("");
   const [created, setCreated] = useState<any>(null);
   const makeOrder = useMutation({
-    mutationFn: (kind: "quote" | "rfq") =>
-      kind === "quote"
-        ? api.post("/api/solinst/quote-config/order/", { customer, sonde, sensors, cable_m: cable, quantity: qty }).then((r) => r.data)
-        : api.post("/api/solinst/rfq/order/", { customer, text: rfqText }).then((r) => r.data),
+    mutationFn: () => api.post("/api/solinst/rfq/order/", { customer, text: rfqText }).then((r) => r.data),
     onSuccess: (d) => { setCreated(d); toast.success(`${d.reference} created, waiting for approval`); },
     onError: (e) => toast.error(apiError(e)),
   });
@@ -64,7 +54,6 @@ export default function Intelligence() {
     mutationFn: () => get(`atp/?item=${atpItem}&quantity=${atpQty}`),
     onError: (e) => toast.error(apiError(e)),
   });
-  const toggle = (s: string) => setSensors((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s]));
 
   return (
     <MainLayout title="Intelligence" subtitle="Forecasts, configure-to-order quoting and RFQ drafting">
@@ -79,7 +68,8 @@ export default function Intelligence() {
           </TabsList>
 
           {isExec && (
-            <TabsContent value="exec" className="space-y-3">
+            <TabsContent value="exec" className="space-y-4">
+              <ControlTower />
               <Card><CardHeader><CardTitle className="text-base">What needs attention</CardTitle></CardHeader>
                 <CardContent><ul className="list-disc space-y-1 pl-5 text-sm">{(exec.data?.headlines ?? []).map((h: string) => <li key={h}>{h}</li>)}</ul></CardContent></Card>
             </TabsContent>
@@ -102,33 +92,7 @@ export default function Intelligence() {
           </TabsContent>
 
           <TabsContent value="configure">
-            <Card><CardHeader><CardTitle className="text-base">Eureka sonde configurator</CardTitle></CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex flex-wrap items-center gap-3">
-                  <select className="rounded-md border bg-background p-2 text-sm" value={sonde} onChange={(e) => setSonde(e.target.value)}>
-                    {Object.keys(config.data?.sondes ?? {}).map((s) => <option key={s}>{s}</option>)}
-                  </select>
-                  <Input className="w-28" type="number" value={cable} onChange={(e) => setCable(e.target.value)} placeholder="Cable m" />
-                  <Input className="w-24" type="number" value={qty} onChange={(e) => setQty(e.target.value)} placeholder="Qty" />
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {Object.keys(config.data?.sensors ?? {}).map((s) => (
-                    <Button key={s} size="sm" variant={sensors.includes(s) ? "default" : "outline"} onClick={() => toggle(s)}>{s}</Button>
-                  ))}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button onClick={() => quote.mutate()} disabled={quote.isPending}>Validate &amp; price</Button>
-                  {canOrder && <Button variant="outline" disabled={!customer || !quote.data?.valid || makeOrder.isPending} onClick={() => makeOrder.mutate("quote")}>Create order for approval</Button>}
-                </div>
-                {customerPicker}
-                {quote.data && (
-                  <div className="space-y-1 text-sm">
-                    {quote.data.problems.map((p: string) => <p key={p} className="text-destructive">{p}</p>)}
-                    {quote.data.lines.map((l: any) => <p key={l.description}>{l.description}: {usd(l.amount)}</p>)}
-                    <p className="font-medium">Unit {usd(quote.data.unit_price)} × {quote.data.quantity} = {usd(quote.data.total)} {quote.data.valid ? <Badge>valid</Badge> : <Badge variant="destructive">not valid</Badge>}</p>
-                  </div>
-                )}
-              </CardContent></Card>
+            <ConfigQuote customers={(customers.data?.results ?? customers.data) ?? []} canOrder={canOrder} />
           </TabsContent>
 
           <TabsContent value="atp">
@@ -167,7 +131,7 @@ export default function Intelligence() {
                 <textarea className="h-32 w-full rounded-md border bg-background p-2 text-sm" value={rfqText} onChange={(e) => setRfqText(e.target.value)} />
                 <div className="flex flex-wrap gap-2">
                   <Button onClick={() => rfq.mutate()} disabled={rfq.isPending}>Draft quotation</Button>
-                  {canOrder && <Button variant="outline" disabled={!customer || !rfq.data || makeOrder.isPending} onClick={() => makeOrder.mutate("rfq")}>Create order for approval</Button>}
+                  {canOrder && <Button variant="outline" disabled={!customer || !rfq.data || makeOrder.isPending} onClick={() => makeOrder.mutate()}>Create order for approval</Button>}
                 </div>
                 {customerPicker}
                 {rfq.data && (

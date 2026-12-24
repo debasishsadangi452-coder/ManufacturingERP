@@ -170,28 +170,25 @@ class QuoteConfigView(_Base):
     def get(self, request):
         self.user()
         return Response({"sondes": services.SONDES, "sensors": services.SENSORS, "conflicts": services.CONFLICTS,
-                         "cable_per_m": services.CABLE_PER_M, "max_cable_m": services.MAX_CABLE_M})
+                         "cable_per_m": services.CABLE_PER_M, "max_cable_m": services.MAX_CABLE_M,
+                         "cable_choices": services.CABLE_CHOICES})
 
     def post(self, request):
         self.user()
-        d = request.data
-        try:
-            return Response(services.configure_quote(d.get("sonde", ""), list(d.get("sensors", [])),
-                                                     float(d.get("cable_m", 0)), int(d.get("quantity", 1))))
-        except (TypeError, ValueError):
-            raise ValidationError("cable_m and quantity must be numbers.")
+        from .workflow_views import ConfigInput, clean
+        data = clean(ConfigInput, request.data)
+        data["qty"] = data.pop("quantity")
+        return Response(services.configure_quote(**data))
 
 
 class QuoteOrderView(_Base):
     roles = ("admin", "sales")
 
     def post(self, request):
-        u, d = self.user(self.roles), request.data
-        try:
-            return Response(orders.order_from_quote(u, d.get("customer"), d.get("sonde", ""), list(d.get("sensors", [])),
-                                                    float(d.get("cable_m", 0)), int(d.get("quantity", 1))), status=201)
-        except (TypeError, ValueError):
-            raise ValidationError("cable_m and quantity must be numbers.")
+        from .workflow_views import ConfigDraftInput, clean
+        u = self.user(self.roles)
+        data = clean(ConfigDraftInput, request.data)
+        return Response(orders.order_from_quote(u, data.pop("customer"), **data), status=201)
 
 
 class RFQOrderView(_Base):

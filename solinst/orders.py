@@ -3,6 +3,7 @@ configured quotes and RFQs become sales orders awaiting approval, and material
 risks become draft purchase requisitions."""
 import re
 from decimal import Decimal
+from hashlib import sha256
 
 from django.db import transaction
 from django.db.models import Sum
@@ -10,7 +11,8 @@ from rest_framework.exceptions import ValidationError
 
 from inventory.models import Item, Stock, Warehouse
 from procurement.models import PurchaseRequisition, PurchaseRequisitionItem, VendorPriceList
-from sales.models import Customer, InboundOrderEmail, SalesOrder, SalesOrderItem
+from sales.models import Customer, InboundOrderEmail, Quotation, SalesOrder, SalesOrderItem
+from sales.quotations import convert_to_order, save_quotation
 
 from . import services
 
@@ -36,18 +38,71 @@ def _order(customer, lines):
 
 
 @transaction.atomic
-def order_from_quote(user, customer_id, sonde, sensors, cable_m, quantity):
-    quote = services.configure_quote(sonde, sensors, cable_m, quantity)
+def _configured_lines(user, sonde, sensors, cable_m, quantity, telemetry=False, cloud=False):
+    quote = services.configure_quote(sonde, sensors, cable_m, quantity, telemetry, cloud)
     if not quote["valid"]:
         raise ValidationError({"configuration": quote["problems"]})
+    suffix = "; with LevelSender 5" if telemetry else ""
+    name = f"Eureka {sonde} Sonde: {', '.join(sorted(sensors)) or 'no sensors'}; {cable_m:g} m cable{suffix}"
+    sku = "CFG-" + re.sub(r"[^A-Z0-9]+", "", sonde.upper()) + "-" + sha256(name.encode()).hexdigest()[:12]
+    price = Decimal(str(quote["hardware_unit_price"]))
+    item, _ = Item.objects.get_or_create(company=user.company, name=name[:200], defaults={
+        "sku": sku, "category": "finished_good", "unit": "each", "erp_classification": "finished_good",
+        "selling_price": price, "lead_time_days": quote["lead_time_days"],
+    })
+    lines = [(item, quantity, price)]
+    if cloud:
+        from .cloud_billing import catalog_item
+        price = Decimal(str(quote["subscription_unit_price"]))
+        lines.append((catalog_item(user.company), quantity, price))
+    return lines
+
+
+@transaction.atomic
+def order_from_quote(user, customer_id, sonde, sensors, cable_m, quantity, telemetry=False, cloud=False):
     customer = _customer(user, customer_id)
-    name = f"Eureka {sonde} Sonde: {', '.join(sensors) or 'no sensors'}; {cable_m:g} m cable"[:200]
-    sku = "CFG-" + re.sub(r"[^A-Z0-9]+", "", sonde.upper()) + "-" + str(abs(hash(name)) % 10 ** 6)
-    item, _ = Item.objects.get_or_create(
-        company=user.company, sku=sku,
-        defaults={"name": name, "category": "finished_good", "unit": "each", "erp_classification": "finished_good",
-                  "selling_price": Decimal(str(quote["unit_price"]))})
-    return _order(customer, [(item, quantity, Decimal(str(quote["unit_price"])))])
+    lines = _configured_lines(user, sonde, sensors, cable_m, quantity, telemetry, cloud)
+    result = _order(customer, [line for line in lines if line[0].sku != "SVC-CLOUD"])
+    if cloud:
+        SalesOrder.objects.filter(pk=result["order_id"]).update(custom_specifications=(
+            f"Includes a quoted Cloud and SIM offer for {quantity} devices. Activate each subscription after serial assignment."
+        ))
+    return result
+
+
+@transaction.atomic
+def save_configured_quote(user, customer, options):
+    return save_quotation(user.company, user, {
+        "customer": customer,
+        "items": [{"item": item.pk, "quantity": qty, "unit_price": price}
+                  for item, qty, price in _configured_lines(user, **options)],
+        "notes": "Configured Eureka instrument",
+    })
+
+
+@transaction.atomic
+def order_from_saved_quote(user, quote_id):
+    quote = Quotation.objects.select_for_update().filter(pk=quote_id, company=user.company).first()
+    if not quote or quote.is_expired or quote.status == "rejected":
+        raise ValidationError("Select a current quotation from this company.")
+    order = quote.converted_order
+    if order is None:
+        service = quote.lines.filter(item__sku="SVC-CLOUD").first()
+        if service:
+            result = _order(quote.customer, [(line.item, line.quantity, line.unit_price)
+                                             for line in quote.lines.exclude(pk=service.pk).select_related("item")])
+            order = SalesOrder.objects.get(pk=result["order_id"])
+            order.customer_order_reference = quote.quote_number
+            order.custom_specifications = f"Activate Cloud and SIM service for {service.quantity:g} units after serial assignment."
+            order.save(update_fields=["customer_order_reference", "custom_specifications"])
+            quote.converted_order, quote.status = order, "converted"
+            quote.save(update_fields=["converted_order", "status", "updated_at"])
+        else:
+            order = convert_to_order(quote, user=user)
+            order.status = "pending_approval"
+            order.save(update_fields=["status"])
+    return {"order_id": order.pk, "reference": str(order), "status": order.status,
+            "customer": order.customer.name, "next": "Open it from Sales Orders."}
 
 
 @transaction.atomic

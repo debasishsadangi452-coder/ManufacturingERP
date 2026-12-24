@@ -78,12 +78,13 @@ REGISTERS = {
          f("spent", "Spent to date", "number"), f("due", "Target date", "date")],
         ("admin", "sales", "production", "finance"), ("admin", "production", "sales")),
     "service_order": register(
-        "business", "Service & repairs", "Repairs and field service, classified by failure mode.", "SRV",
+        "business", "Service & repairs", "Repairs and field service, classified by failure mode.", "RMA",
         {"open": ["scheduled", "cancelled"], "scheduled": ["done", "cancelled"], "done": [], "cancelled": []},
         [title("Issue"), f("serial", "Instrument serial"),
          f("failure_mode", "Failure mode", "select",
-           ["Pressure sensor drift", "Battery", "Cable / connector", "Water ingress", "Firmware", "No fault found"]),
-         SITE, f("due", "Scheduled", "date")], ("admin", "sales", "quality", "production", "store")),
+           ["Pressure sensor drift", "Battery", "Cable / connector", "Water ingress", "Firmware", "No fault found", "Recalibration"]),
+         SITE, f("notes", "Inspection notes", "textarea"), f("due", "Scheduled", "date")],
+        ("admin", "sales", "quality", "production", "store")),
     "engineering_change": register(
         "business", "Engineering changes", "Product design changes (PLM).", "ECO",
         {"draft": ["review"], "review": ["approved", "draft"], "approved": ["released"], "released": []},
@@ -93,6 +94,8 @@ REGISTERS = {
         "business", "Product transitions", "Phase out an old product and plan its replacement.", "TRN",
         {"planned": ["running_out"], "running_out": ["complete"], "complete": []},
         [title("Replacement product"), f("old_sku", "SKU being replaced", required=True),
+         f("reserved_spares", "Protected service spares", "number"),
+         f("starting_stock", "Stock at start of changeover", "number"),
          f("due", "Launch date", "date", required=True)], ("admin", "production", "sales", "store")),
     "subscription": register(
         "business", "Device subscriptions", "Cloud and SIM data plans to renew.", "SUB",
@@ -126,6 +129,7 @@ REGISTERS = {
     "article": register(
         "business", "Knowledge base", "Troubleshooting notes used to answer support questions.", "KB",
         {"published": ["archived"], "archived": ["published"]},
-        [title("Topic"), f("product", "Product"), f("body", "Answer", "textarea", required=True)],
+        [title("Topic"), f("product", "Product"), f("body", "Answer", "textarea", required=True),
+         f("source_url", "Manual URL"), f("source_section", "Manual section")],
         EVERYONE, ("admin", "quality", "sales")),
 }

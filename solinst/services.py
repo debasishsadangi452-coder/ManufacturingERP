@@ -273,7 +273,7 @@ def trace_instrument(instrument):
         "built_at": {"code": instrument.site.code, "name": instrument.site.name}, "built_on": instrument.built_on,
         "firmware": instrument.firmware, "batch": instrument.batch, "customer": instrument.customer,
         "location": instrument.location, "calibration_state": state,
-        "certificates": [{"cert_number": c.cert_number, "calibrated_on": c.calibrated_on, "due_on": c.due_on,
+        "certificates": [{"id": c.pk, "cert_number": c.cert_number, "calibrated_on": c.calibrated_on, "due_on": c.due_on,
                           "result": c.result, "technician": c.technician} for c in instrument.certs.all()],
         "same_batch_units": siblings,
     }
@@ -354,6 +354,8 @@ def seasonal_forecast(company, item, months=3):
     if len(series) < 12:
         return {"item": item.name, "months": [], "note": "Needs 12+ months of sell-through."}
     overall = statistics.fmean(series.values())
+    if overall <= 0:
+        return {"item": item.name, "months": [], "note": "No recorded demand."}
     index = {m: statistics.fmean(v) / overall for m, v in by_month.items()}
     keys = sorted(series)
     base = statistics.fmean(series[k] for k in keys[-12:])
@@ -403,15 +405,18 @@ SONDES = {
 SENSORS = {
     "Temperature/Conductivity": 480, "pH": 395, "ORP": 360, "Dissolved Oxygen (optical)": 1180,
     "Turbidity": 1020, "Chlorophyll a": 2300, "Ammonium": 740, "Chloride": 720, "Nitrate": 760,
-    "Depth (vented)": 640,
+    "Depth (vented)": 640, "Fluorometer": 2460,
 }
 # Ion-selective electrodes that interfere with each other when co-located.
 CONFLICTS = [("Ammonium", "Chloride"), ("Nitrate", "Chloride")]
 CABLE_PER_M = 7.5
-MAX_CABLE_M = 100
+MAX_CABLE_M = 150
+CABLE_CHOICES = (30, 50, 100, 150)
+CLOUD_PRICE = 360
+LEVELSENDER_PRICE = 1850
 
 
-def configure_quote(sonde, sensors, cable_m, qty=1):
+def configure_quote(sonde, sensors, cable_m, qty=1, telemetry=False, cloud=False):
     problems = []
     spec = SONDES.get(sonde)
     if not spec:
@@ -426,14 +431,27 @@ def configure_quote(sonde, sensors, cable_m, qty=1):
     for a, b in CONFLICTS:
         if a in sensors and b in sensors:
             problems.append(f"{a} and {b} electrodes interfere with each other; use a separate sonde.")
-    if not 1 <= cable_m <= MAX_CABLE_M:
-        problems.append(f"Cable length must be between 1 and {MAX_CABLE_M} m.")
+    max_cable = MAX_CABLE_M if sonde != "Manta+ 20" and "Depth (vented)" not in sensors else 100
+    if not 1 <= cable_m <= max_cable:
+        problems.append(f"Choose a cable from 1 to {max_cable} m for this configuration.")
+    if cloud and not telemetry:
+        problems.append("Add LevelSender 5 to include a Cloud and SIM plan.")
     lines = [{"description": sonde, "amount": spec["base"]}]
     lines += [{"description": f"{s} sensor", "amount": SENSORS[s]} for s in sensors]
     lines.append({"description": f"Cable {cable_m:g} m", "amount": round(cable_m * CABLE_PER_M, 2)})
+    if telemetry:
+        lines.append({"description": "LevelSender 5", "amount": LEVELSENDER_PRICE})
+    hardware = round(sum(l["amount"] for l in lines), 2)
+    if cloud:
+        lines.append({"description": "Cloud and SIM plan (one year)", "amount": CLOUD_PRICE})
     unit = round(sum(l["amount"] for l in lines), 2)
+    base_weight = {"Manta+ 20": 1.5, "Manta+ 30": 2.2, "Manta+ 35": 2.8}[sonde]
+    weight = base_weight + .12 * len(sensors) + .055 * cable_m + (.45 if telemetry else 0)
     return {"valid": not problems, "problems": problems, "lines": lines, "unit_price": unit,
-            "quantity": qty, "total": round(unit * qty, 2), "currency": "USD"}
+            "quantity": qty, "total": round(unit * qty, 2), "currency": "USD",
+            "hardware_unit_price": hardware, "subscription_unit_price": CLOUD_PRICE if cloud else 0,
+            "weight_kg": round(weight * qty, 2),
+            "lead_time_days": 10 + (5 if "Fluorometer" in sensors else 0) + (3 if cable_m > 100 else 0)}
 
 
 # ---------------------------------------------------------------- RFQ text -> draft quotation
