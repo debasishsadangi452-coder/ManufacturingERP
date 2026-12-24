@@ -46,6 +46,7 @@ export default function Factories() {
     queryClient.invalidateQueries({ queryKey: ["sl-transfers"] });
     queryClient.invalidateQueries({ queryKey: ["sl-overview"] });
     queryClient.invalidateQueries({ queryKey: ["sl-site"] });
+    queryClient.invalidateQueries({ queryKey: ["factory-selector"] });
   };
   const create = useMutation({
     mutationFn: () => api.post("/api/solinst/transfers/", form),

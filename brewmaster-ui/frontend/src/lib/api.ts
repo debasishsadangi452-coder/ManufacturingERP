@@ -20,7 +20,7 @@ api.interceptors.request.use(
         if (token) {
             config.headers.Authorization = `Bearer ${token}`;
         }
-        // An admin's chosen factory narrows what every page shows. The Factories page itself
+        // Factory-aware endpoints read the admin's choice. The Factories page itself
         // always lists all of them, so the admin can still add, edit and switch.
         const factory = localStorage.getItem('active_factory');
         if (factory && window.location.pathname !== '/factories' && config.headers['X-Factory'] === undefined) {

@@ -71,10 +71,12 @@ class SiteDetailView(_Base):
         site = self.site(u, pk)
         stock = services.site_stock(site)
         items = Item.objects.filter(id__in=stock.keys()).order_by("name")
+        lines = list(site.lines.values_list("id", "name"))
         return Response({
             **services.site_summary(site),
             "warehouses": [w.name for w in site.warehouses.all()],
-            "lines": [l.name for l in site.lines.all()],
+            "lines": [name for _, name in lines],
+            "line_ids": [line_id for line_id, _ in lines],
             "stock": [{"item_id": i.id, "sku": i.sku, "name": i.name, "quantity": stock[i.id],
                        "reorder_point": float(i.reorder_point or 0),
                        "low": bool(i.reorder_point and stock[i.id] < float(i.reorder_point))} for i in items],

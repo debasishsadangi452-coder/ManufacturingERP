@@ -440,6 +440,15 @@ class FactorySelectorTests(TestCase):
         rows = self.call(self.admin, "/api/solinst/sites/", self.site("AUS-EU").id).json()
         self.assertEqual(len(rows), 6)
 
+    def test_factory_detail_identifies_dashboard_stock_and_work_order_lines(self):
+        site = self.site("GTN-LL")
+        response = self.call(self.admin, f"/api/solinst/sites/{site.id}/", site.id)
+        self.assertEqual(response.status_code, 200)
+        detail = response.json()
+        self.assertEqual(set(detail["line_ids"]), set(site.lines.values_list("id", flat=True)))
+        self.assertEqual({row["item_id"] for row in detail["stock"]}, set(services.site_stock(site)))
+        self.assertEqual(detail["skus"], len(detail["stock"]))
+
     def test_calibration_and_line_load_are_scoped(self):
         call_command("seed_solinst_suite", stdout=StringIO())
         gtn = self.site("GTN-LL")

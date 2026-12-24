@@ -10,12 +10,36 @@ import { InventoryTable } from "@/components/dashboard/InventoryTable";
 import { OeeBreakdown } from "@/components/dashboard/OeeBreakdown";
 import { RecentActivity } from "@/components/dashboard/RecentActivity";
 import { SalesOrderProfit } from "@/components/dashboard/SalesOrderProfit";
-import { getItems, getProductionOrders, getStock, getNotifications } from "@/lib/api";
+import api, { getItems, getProductionOrders, getStock, getNotifications } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFactorySelection } from "@/hooks/useFactorySelection";
 import { format } from "date-fns";
+
+interface FactoryDashboardData {
+  skus: number;
+  open_work_orders: number;
+  low_stock: number;
+  line_ids: number[];
+  stock: { item_id: number; name: string; quantity: number; low: boolean }[];
+}
+
+type DashboardStockRow = {
+  name: string;
+  quantity: number;
+  unit: string;
+  status: "critical" | "low" | "ok";
+};
 
 const Index = () => {
   const { user } = useAuth();
+  const { factory, isResolving } = useFactorySelection();
+  const factoryId = factory?.id;
+  const isFactoryView = factoryId !== undefined || isResolving;
+  const { data: factoryData, isError: factoryError } = useQuery({
+    queryKey: ["sl-site", factoryId],
+    queryFn: async () => (await api.get<FactoryDashboardData>(`/api/solinst/sites/${factoryId}/`)).data,
+    enabled: factoryId !== undefined,
+  });
   const { data: items = [] } = useQuery({
     queryKey: ['items'],
     queryFn: async () => (await getItems()).data
@@ -28,52 +52,63 @@ const Index = () => {
 
   const { data: stock = [] } = useQuery({
     queryKey: ['stock'],
-    queryFn: async () => (await getStock()).data
+    queryFn: async () => (await getStock()).data,
+    enabled: !isFactoryView,
   });
 
   const { data: notifications = [] } = useQuery({
     queryKey: ['notifications', 'all'],
     queryFn: async () => (await getNotifications()).data,
-    enabled: !!user,
+    enabled: !!user && !isFactoryView,
   });
 
-  const activeOrders = orders.filter((o: any) => o.status !== 'completed').length;
-  const lowStockAlerts = stock.filter((s: any) => s.quantity < 100).length;
+  const dashboardOrders = isFactoryView
+    ? orders.filter((order: any) => factoryData?.line_ids?.includes(order.line))
+    : orders;
+  const activeOrders = isFactoryView
+    ? factoryData?.open_work_orders
+    : orders.filter((order: any) => order.status !== 'completed').length;
+  const lowStockAlerts = isFactoryView
+    ? factoryData?.low_stock
+    : stock.filter((row: any) => row.quantity < 100).length;
   const today = format(new Date(), "EEEE, dd MMMM yyyy");
 
   const itemName = (id: number) => items.find((i: any) => i.id === id)?.name || `Item ${id}`;
+  const itemUnit = (id: number) => items.find((i: any) => i.id === id)?.unit || 'units';
+  const dashboardStock: DashboardStockRow[] = isFactoryView
+    ? (factoryData?.stock ?? []).map((row) => ({
+        name: row.name,
+        quantity: row.quantity,
+        unit: itemUnit(row.item_id),
+        status: row.low ? 'low' : 'ok',
+      }))
+    : stock.map((row: any) => {
+        const quantity = parseFloat(row.quantity || 0);
+        return {
+          name: itemName(row.item),
+          quantity,
+          unit: itemUnit(row.item),
+          status: quantity < 100 ? 'critical' : quantity < 200 ? 'low' : 'ok',
+        };
+      });
 
-  const topItems = stock
+  const topItems = dashboardStock
     .slice()
-    .sort((a: any, b: any) => parseFloat(b.quantity || 0) - parseFloat(a.quantity || 0))
-    .slice(0, 5)
-    .map((s: any) => ({
-      name: itemName(s.item),
-      quantity: parseFloat(s.quantity || 0),
-      unit: items.find((i: any) => i.id === s.item)?.unit || 'units',
-    }));
+    .sort((a, b) => b.quantity - a.quantity)
+    .slice(0, 5);
 
-  const recentOrders = orders.slice(0, 5).map((o: any) => ({
+  const recentOrders = dashboardOrders.slice(0, 5).map((o: any) => ({
     id: `WO-${o.id}`,
-    product: itemName(o.item),
+    product: o.recipe_name || itemName(o.item),
     quantity: parseFloat(o.quantity || 0),
-    status: (o.status === 'completed' ? 'completed' : o.status === 'in_progress' ? 'running' : 'pending') as "completed" | "running" | "pending",
+    status: (o.status === 'completed' ? 'completed' : ['running', 'in_progress'].includes(o.status) ? 'running' : 'pending') as "completed" | "running" | "pending",
   }));
-
-  const inventoryRows = stock.slice(0, 8).map((s: any) => {
-    const qty = parseFloat(s.quantity || 0);
-    return {
-      name: itemName(s.item),
-      quantity: qty,
-      unit: items.find((i: any) => i.id === s.item)?.unit || 'units',
-      status: (qty < 100 ? 'critical' : qty < 200 ? 'low' : 'ok') as "critical" | "low" | "ok",
-    };
-  });
 
   return (
     <MainLayout
       title="Operations Dashboard"
       subtitle={today}
+      isLoading={isFactoryView && !factoryData && !factoryError}
     >
       <div className="space-y-6 pb-8">
 
@@ -81,37 +116,39 @@ const Index = () => {
         <QuickActions />
 
         {/* KPI Row */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {factoryError && <p role="alert" className="text-sm text-destructive">Could not load data for {factory?.name}.</p>}
+        <div className={`grid gap-4 sm:grid-cols-2 ${isFactoryView ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
           <MetricCard
             title="Total SKUs"
-            value={items.length}
-            change={5}
+            value={isFactoryView ? (factoryData?.skus ?? "—") : items.length}
+            change={isFactoryView ? undefined : 5}
             changeLabel="vs last month"
             variant="primary"
           />
           <MetricCard
             title="Active Work Orders"
-            value={activeOrders}
-            change={-12}
+            value={activeOrders ?? "—"}
+            change={isFactoryView ? undefined : -12}
             changeLabel="vs last week"
             variant="info"
           />
           <MetricCard
             title="Low Stock Alerts"
-            value={lowStockAlerts}
-            variant={lowStockAlerts > 0 ? "warning" : "success"}
+            value={lowStockAlerts ?? "—"}
+            variant={(lowStockAlerts ?? 0) > 0 ? "warning" : "success"}
           />
-          <MetricCard title="Quality Pass Rate" value="99.4" unit="%" variant="success" />
+          {!isFactoryView && <MetricCard title="Quality Pass Rate" value="99.4" unit="%" variant="success" />}
         </div>
 
         {/* Chart + Top Items + OEE */}
-        <div className="grid gap-6 lg:grid-cols-[2fr_1fr_1fr]">
-          <ProductionChart />
+        <div className={`grid gap-6 ${isFactoryView ? "" : "lg:grid-cols-[2fr_1fr_1fr]"}`}>
+          {!isFactoryView && <ProductionChart />}
           <TopItems items={topItems} />
-          <OeeBreakdown />
+          {!isFactoryView && <OeeBreakdown />}
         </div>
 
         {/* Sales against production cost (cost figures are for management roles) */}
+        {isFactoryView && <h2 className="text-sm font-semibold">Company-wide financials</h2>}
         {["admin", "finance", "sales", "production"].includes(user?.role || "") && <SalesCostChart />}
 
         {user?.role === "admin" && <SalesOrderProfit />}
@@ -119,7 +156,7 @@ const Index = () => {
         {/* Inventory table + Recent Orders */}
         <div className="grid gap-6 lg:grid-cols-3">
           <div className="lg:col-span-2">
-            <InventoryTable items={inventoryRows} />
+            <InventoryTable items={dashboardStock.slice(0, 8)} />
           </div>
           <div>
             <RecentOrders orders={recentOrders} />
@@ -127,7 +164,7 @@ const Index = () => {
         </div>
 
         {/* Recent Activity */}
-        <RecentActivity notifications={notifications} />
+        {!isFactoryView && <RecentActivity notifications={notifications} />}
 
       </div>
     </MainLayout>

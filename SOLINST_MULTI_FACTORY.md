@@ -109,6 +109,9 @@ Still not built: a live connector to Solinst's own systems (needs credentials), 
 An admin sees a **Factory** bar at the top of every page. Choose one factory and the pages narrow to it; choose
 **All factories** to remove the filter. The choice is remembered in the browser.
 
+The Operations Dashboard uses the selected factory for SKU count, work orders, low-stock alerts, and inventory.
+Its financial charts cover the whole company.
+
 How it works: the browser sends the chosen factory id in the `X-Factory` header. `solinst/auth.py` reads it after
 login and only for admins; it can narrow what is shown and never widens access. A closed, unknown or non-numeric id
 is ignored. Non-admins are never affected (they stay limited by their `SiteAccess` rows).
