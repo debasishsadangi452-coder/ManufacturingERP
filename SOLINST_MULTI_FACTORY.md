@@ -61,8 +61,11 @@ replaced with real manuals.
 
 ## Deploying on Railway
 1. New service from this repo, branch `solinst-multi-factory` (do not change the production service).
-2. Variables: `DATABASE_URL` (the same database, reference variable), `DB_SCHEMA=solinst`,
-   `SECRET_KEY`, `ALLOWED_HOSTS=<the new service domain>`, optional `GEMINI_API_KEY` / `GROQ_API_KEY`.
+2. Set `DATABASE_URL` to the Postgres reference variable, `DB_SCHEMA` to the isolated demo schema,
+   `DJANGO_SECRET_KEY` to a service-specific randomly generated secret of at least 32 bytes, and
+   `ALLOWED_HOSTS` to the service domain. New installations default to `solinst`. The existing
+   Railway service **ManufacturingERP Copy** uses `solonist`, so retain that value when redeploying it.
+   `GEMINI_API_KEY` and `GROQ_API_KEY` are optional for the rule-based walkthrough.
 3. Deploy. In the service shell run `sh generate_solinst_demo.sh` once.
 4. Log in as `admin@solinstdemo` with the printed password.
 
@@ -81,7 +84,7 @@ Product names, SKUs, prices and the six factory sites are illustrative demo data
 | Printable monitoring report | Instruments, "Printable report" | HTML to print or save as PDF. |
 | Chat | Chatbot | Calibration due, factories, "<item> by factory", replenishment, supplier risk, late orders, line capacity, transitions, executive summary, intercompany, entity margins, headcount, troubleshooting. Rule-based, no LLM. |
 
-Existing deployments pick up the new demo data by running `python manage.py seed_solinst_suite` (idempotent). The migration `solinst/0002` adds `transfer_price`.
+On an existing deployment, run `python manage.py seed_solinst_suite` in the Solinst service to add the sample RFQs, intercompany transfer, line load, candidates, fixed assets, and quality actions. The command is safe to repeat. The migration `solinst/0002` adds `transfer_price`.
 
 Still not built: a live connector to Solinst's own systems (needs credentials), real manuals (need the content), an LLM over manuals (needs working AI credits), and measured impact targets (need baselines).
 

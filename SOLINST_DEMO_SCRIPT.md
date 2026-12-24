@@ -1,12 +1,12 @@
 # Solinst multi-factory demo: script and comparison
 
-Time: about 25 minutes. All names, prices, people and readings are invented demo data (nothing is Solinst's real data).
+Allow 30 minutes for the walkthrough and 5 minutes for setup. All names, prices, people and readings are invented demo data.
 
 ## Before you start (5 minutes)
-1. Open the deployed site (your Railway address, login page at `/login`) and log in as `admin@solinstdemo` (password is the `SOLINST_PASSWORD` you set at deploy).
-2. Run `python manage.py seed_solinst_suite` once if the deployment is older than today. It is safe to repeat.
-3. Open these tabs ready: Factories, Instruments, Intelligence, Business Suite, HR & People, the chatbot.
-4. Have a second login ready for a factory-restricted user (for example `victor.production@solinstdemo`) to show roles.
+1. On the Solinst Railway service, run `python manage.py seed_solinst_suite` if the sample RFQs, candidates, or quality actions are missing. The command is safe to repeat.
+2. Open `/login` and sign in as `admin@solinstdemo` with the password used when the demo company was created. Accept the NDA if prompted.
+3. Sign in as `victor.production@solinstdemo` in a separate browser profile for the factory-restricted portion.
+4. Open Factories, Instruments, Intelligence, Business Suite, HR & People, and the chatbot. Start with **All factories** selected.
 
 ## The story in one line
 "One administrator runs six factories in one system, and every number from the shop floor to the executive summary comes from the same data."
@@ -21,17 +21,17 @@ The Factories page always lists all six so you can switch and manage them.
 
 | # | Minutes | Show | Where to go | Say | Click |
 |---|---|---|---|---|---|
-| 1 | 3 | **Factories** | `/factories` (sidebar: Factories) | Six sites, three legal entities, one login. The admin sees all; a plant user sees only their site. | Overview cards. Use the Factory bar to pick one site, then go to Instruments to show it narrowed. Then sign in as the restricted user. |
-| 2 | 2 | **Admin controls factories** | `/factories`: Add factory form; Edit and Close on each card; Closed factories card at the bottom | The admin can add, rename, close and reopen a factory from the panel. A new factory gets its warehouses and line automatically. | Add factory form, Edit, Close (note it refuses while transfers are open). |
-| 3 | 3 | **Stock moves between factories** | `/factories`: transfers section | Components and finished goods move site to site with a request, send and receive trail. Moves between different entities get a transfer price (cost + 15%). | Transfers list; open the intercompany one. |
+| 1 | 3 | **Factories** | `/factories` (sidebar: Factories) | Six sites, three legal entities, one login. The admin sees all; a plant user sees only their site. | Pick `GTN-LL` in the Factory bar, go to Instruments, and show the filtered list. Switch to the restricted browser profile to show its single factory. Return to the admin profile and select **All factories**. |
+| 2 | 2 | **Admin controls factories** | `/factories`: Add factory form; Edit and Close on each card; Closed factories card at the bottom | The admin can add, rename, close and reopen a factory from the panel. A new factory gets its warehouses and line automatically. | Open the Add factory and Edit forms. Use a rehearsal factory to show Close and Reopen. An open transfer blocks closure. |
+| 3 | 3 | **Stock moves between factories** | `/factories` → Transfers between sites, then `/business` → Insights → Intercompany transfers | Components and finished goods move site to site with a request, send and receive trail. Moves between different entities get a transfer price of cost plus 15%. | Show the `AUS-EU` → `KIT-SV` received transfer, then show the corresponding intercompany value in Insights. |
 | 4 | 4 | **Instruments: traceability and recall** | `/instruments` (sidebar: Instruments), tab Serialised instruments, search box | Search serial `LL5-M10-260006`. We see where it was built, firmware, component batch, calibration, and every other unit from that batch. | Open the serial; read "Recall scope". |
 | 5 | 3 | **Field monitoring** | `/instruments`: open a serial, Field monitoring section | Loggers `...260001`, `...260002`, `...260003` show a normal, a spike and a stuck sensor. The system flags the faults and projects the level. | Open each; click **Printable report**. |
 | 6 | 3 | **Intelligence: quote to order** | `/intelligence` (sidebar: Intelligence), tab Configure & quote; the order then appears on `/sales` | Configure a sonde with sensors and cable, the system rejects invalid combinations, prices it, and creates a sales order waiting for approval. | Configure & quote, pick customer, **Create order for approval**. |
-| 7 | 2 | **RFQ from email** | `/intelligence`, tab RFQ to quotation; the inbox is also at `/orders-from-email` | Load an inbound RFQ email, match lines to products, draft the quotation, raise the order. | RFQ tab, "Load from an inbound email". |
-| 8 | 2 | **Can we promise it?** | `/intelligence`, tab Can we promise it? | Ask for a quantity. It shows stock by factory, what is in production, and a yes or "after production". | Intelligence, ATP tab. |
-| 9 | 4 | **Business Suite, Insights** | `/business` (sidebar: Business Suite), tab Insights | One page of what needs action: orders stock cannot cover, MRP (what to buy or make), line load, material risk, margin by entity, intercompany, fixed assets, open quality actions. | Insights; press **Raise a draft requisition**. Point out nothing is ordered until a person approves. |
-| 10 | 2 | **HR & People** | `/people` (sidebar: HR & People), Candidates register; employees are at `/workforce` | Hiring a candidate creates the employee and onboarding tasks. Leave, training, safety, payroll are on the Workforce page. | Move a candidate to Hired. |
-| 11 | 2 | **Chatbot** | The chat assistant, opened from any page | Plain questions, answered from live data, and role-checked. | Ask: "which calibrations are overdue", "can we promise 10 <product>", "run mrp", "margin by entity", "open ncrs". Then ask a finance question as the restricted user to show it is refused. |
+| 7 | 2 | **RFQ from email** | `/intelligence`, tab RFQ to quotation; the inbox is also at `/orders-from-email` | Load an inbound RFQ email, match lines to products, draft the quotation, raise the order. | Select the Boreal Consulting email under **Load from an inbound email**, click **Draft quotation**, choose a customer, and click **Create order for approval**. |
+| 8 | 2 | **Can we promise it?** | `/intelligence`, tab Can we promise it? | Ask for a quantity. It shows stock by factory, what is in production, and whether we can promise the order. | Select **Levelogger 5 M10**, enter `10`, and click **Check**. |
+| 9 | 4 | **Business Suite, Insights** | `/business` (sidebar: Business Suite), tab Insights | One page of what needs action: orders stock cannot cover, MRP (what to buy or make), line load, material risk, margin by entity, intercompany, fixed assets, open quality actions. | Click **Raise a draft requisition for the MRP purchases**. Purchasing still requires approval. |
+| 10 | 2 | **HR & People** | `/people` (sidebar: HR & People), Recruitment register; employees are at `/workforce` | Hiring a candidate creates the employee and onboarding tasks. Leave, training, safety, payroll are on the Workforce page. | Change Daniel Brooks from Offer to Hired, then show the new tasks under Onboarding. |
+| 11 | 2 | **Chatbot** | The chat assistant, opened from any page | Plain questions, answered from live data, and role-checked. | Ask “which calibrations are overdue”, “can we promise 10 Levelogger 5 M10”, “run mrp”, “margin by entity”, and “open ncrs”. In the restricted browser profile, ask “margin by entity” to show the access check. |
 
 Close with the executive summary (`/intelligence`, first tab) and ask what they want to see next.
 
