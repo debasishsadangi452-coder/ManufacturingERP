@@ -119,9 +119,9 @@ class Command(BaseCommand):
         if not InboundOrderEmail.objects.filter(company=company, sender="buyer@boreal-consulting.example").exists():
             for sender, subject, body in (
                     ("buyer@boreal-consulting.example", "RFQ: loggers for the spring programme",
-                     "Hello,\nPlease quote:\n10 x Levelogger 5 M10\n4 x Barologger 5 M5\nThanks, Boreal Environmental"),
+                     "Hello,\nPlease quote:\n10 x Levelogger 5 M10\n4 x Barologger 5\nThanks, Boreal Environmental"),
                     ("procurement@hydro-prairie.example", "Quote request",
-                     "Please quote 3 x Manta+ 20 sonde and 2 x Water Level Meter 101.")):
+                     "Please quote:\n3 x Eureka Manta+ 20 Sonde\n2 x Model 101 Water Level Meter 30 m")):
                 InboundOrderEmail.objects.create(company=company, sender=sender, subject=subject, raw_body=body,
                                                  status="received")
         for r in Record.objects.filter(company=company, kind="subscription"):

@@ -259,6 +259,19 @@ class PlanningAndOrdersTests(TestCase):
             "customer": self.customer().id, "text": "5 x Levelogger 5 M10"}, format="json")
         self.assertEqual(r.status_code, 201, r.content)
 
+    def test_seeded_rfq_emails_match_both_products(self):
+        response = self.api().get("/api/solinst/rfq/emails/")
+        self.assertEqual(response.status_code, 200)
+        emails = {row["sender"]: row["body"] for row in response.json()}
+        for sender, expected_skus in (
+            ("buyer@boreal-consulting.example", ["LL5-M10", "BL5"]),
+            ("procurement@hydro-prairie.example", ["MANTA20", "M101-30"]),
+        ):
+            with self.subTest(sender=sender):
+                draft = self.api().post("/api/solinst/rfq/", {"text": emails[sender]}, format="json")
+                self.assertEqual(draft.status_code, 200, draft.content)
+                self.assertEqual([line["sku"] for line in draft.json()["lines"]], expected_skus)
+
     def test_requisition_is_a_draft(self):
         r = self.api().post("/api/solinst/supplier-risk/requisition/", {}, format="json")
         self.assertIn(r.status_code, (200, 201), r.content)
