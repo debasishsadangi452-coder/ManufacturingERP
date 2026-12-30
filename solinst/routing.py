@@ -20,6 +20,7 @@ HUBS = {
     "GTN-LL": (43.6502, -79.9049, "Canada"), "GTN-MT": (43.6502, -79.9049, "Canada"),
     "HAL-EL": (43.6300, -79.9500, "Canada"), "KIT-SV": (43.4516, -80.4925, "Canada"),
     "AUS-EU": (30.2672, -97.7431, "United States"), "SFE-FL": (35.6870, -105.9378, "United States"),
+    "SCAR": (43.8270, -79.2480, "Canada"),
     "UK-DI": (51.5072, -0.1276, "United Kingdom"),
 }
 DESTINATIONS = {

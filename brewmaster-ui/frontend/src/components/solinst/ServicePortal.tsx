@@ -122,7 +122,7 @@ export function ServicePortal() {
           <CardHeader><CardTitle className="text-base">Product manual answers</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             <form className="flex gap-2" onSubmit={event => { event.preventDefault(); ask.mutate(); }}>
-              <Input aria-label="Product manual question" placeholder="Barometric compensation for Levelogger 6"
+              <Input aria-label="Product manual question" placeholder="Ask about a product or service"
                 value={question} onChange={event => setQuestion(event.target.value)} />
               <Button disabled={question.trim().length < 3 || ask.isPending}>Ask</Button>
             </form>

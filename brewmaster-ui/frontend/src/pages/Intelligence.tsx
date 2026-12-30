@@ -23,7 +23,7 @@ export default function Intelligence() {
   const forecast = useQuery({ queryKey: ["sl-forecast"], queryFn: () => get("forecast/") });
   const exec = useQuery({ queryKey: ["sl-exec"], queryFn: () => get("executive/"), enabled: isExec });
 
-  const [rfqText, setRfqText] = useState("10 x Levelogger 5 M10\n3 x Eureka Manta+ 20 Sonde");
+  const [rfqText, setRfqText] = useState("");
   const rfq = useMutation({
     mutationFn: () => api.post("/api/solinst/rfq/", { text: rfqText }).then((r) => r.data),
     onError: (e) => toast.error(apiError(e)),
@@ -48,6 +48,10 @@ export default function Intelligence() {
     </div>
   );
   const finished = useQuery({ queryKey: ["sl-finished"], queryFn: async () => (await api.get("/api/inventory/items/")).data });
+  const catalogue: any[] = (finished.data?.results ?? finished.data) ?? [];
+  // The configurator prices Eureka sondes, so it only applies to a company that sells them.
+  const sellsSondes = catalogue.some((i) => i.sku?.startsWith("MANTA"));
+  const rfqExample = catalogue.filter((i) => i.category === "finished_good").slice(0, 2).map((i) => `10 x ${i.name}`).join("\n");
   const [atpItem, setAtpItem] = useState("");
   const [atpQty, setAtpQty] = useState("10");
   const atp = useMutation({
@@ -62,7 +66,7 @@ export default function Intelligence() {
           <TabsList className="flex-wrap">
             {isExec && <TabsTrigger value="exec">Executive</TabsTrigger>}
             <TabsTrigger value="forecast">Demand &amp; replenishment</TabsTrigger>
-            <TabsTrigger value="configure">Configure &amp; quote</TabsTrigger>
+            {sellsSondes && <TabsTrigger value="configure">Configure &amp; quote</TabsTrigger>}
             <TabsTrigger value="rfq">RFQ to quotation</TabsTrigger>
             <TabsTrigger value="atp">Can we promise it?</TabsTrigger>
           </TabsList>
@@ -91,9 +95,9 @@ export default function Intelligence() {
                 ))}</TableBody></Table></CardContent></Card>
           </TabsContent>
 
-          <TabsContent value="configure">
+          {sellsSondes && <TabsContent value="configure">
             <ConfigQuote customers={(customers.data?.results ?? customers.data) ?? []} canOrder={canOrder} />
-          </TabsContent>
+          </TabsContent>}
 
           <TabsContent value="atp">
             <Card><CardHeader><CardTitle className="text-base">Available to promise</CardTitle></CardHeader>
@@ -128,9 +132,9 @@ export default function Intelligence() {
                     {emails.data.map((m: any) => <option key={m.id} value={m.id}>{m.sender}: {m.subject}</option>)}
                   </select>
                 )}
-                <textarea className="h-32 w-full rounded-md border bg-background p-2 text-sm" value={rfqText} onChange={(e) => setRfqText(e.target.value)} />
+                <textarea className="h-32 w-full rounded-md border bg-background p-2 text-sm" placeholder={rfqExample} value={rfqText} onChange={(e) => setRfqText(e.target.value)} />
                 <div className="flex flex-wrap gap-2">
-                  <Button onClick={() => rfq.mutate()} disabled={rfq.isPending}>Draft quotation</Button>
+                  <Button onClick={() => rfq.mutate()} disabled={!rfqText.trim() || rfq.isPending}>Draft quotation</Button>
                   {canOrder && <Button variant="outline" disabled={!customer || !rfq.data || makeOrder.isPending} onClick={() => makeOrder.mutate()}>Create order for approval</Button>}
                 </div>
                 {customerPicker}
